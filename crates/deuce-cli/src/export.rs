@@ -50,6 +50,9 @@ pub struct RangeFile {
     pub post_draw_betting: bool,
     pub abstraction_version: u32,
     pub classes: Vec<ClassInfo>,
+    /// Fraction of all dealt hands in each display class (population weight), for
+    /// the population-weighted range visualization.
+    pub class_weights: BTreeMap<String, f64>,
     pub ranges: SpotRanges,
     pub draws: DrawSolution,
 }
@@ -130,6 +133,17 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
         })
         .collect();
 
+    // population weight per display class (sum of pre-bucket priors)
+    let mut class_weights = BTreeMap::new();
+    for hc in HandClass::ALL {
+        let w: f64 = PreBucket::ALL
+            .iter()
+            .filter(|b| b.display_class() == hc)
+            .map(|b| model.pre_prior[b.index()])
+            .sum();
+        class_weights.insert(hc.slug().to_string(), round4(w));
+    }
+
     RangeFile {
         format: spot.format.slug().to_string(),
         depth_bb: spot.depth_bb as u32,
@@ -139,6 +153,7 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
         post_draw_betting: spot.has_post_draw_betting(),
         abstraction_version: model.abstraction_version,
         classes,
+        class_weights,
         ranges: SpotRanges {
             rfi,
             bb_3bet,

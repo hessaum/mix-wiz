@@ -2,7 +2,7 @@
 //! Usage: cargo run -p deuce-sixmax --release --example six [iters]
 
 use deuce_game::{Format, PreBucket};
-use deuce_sixmax::{rfi_history, SixMaxConfig, SixMaxSolver, POSITIONS};
+use deuce_sixmax::{rfi_history, BucketTable, SixMaxConfig, SixMaxSolver, POSITIONS};
 
 fn main() {
     let iters: u64 = std::env::args()
@@ -11,9 +11,10 @@ fn main() {
         .unwrap_or(300_000);
 
     let cfg = SixMaxConfig::new(Format::Cash, 6, 100);
+    let table = BucketTable::build();
     let mut solver = SixMaxSolver::new(cfg);
     let t = std::time::Instant::now();
-    solver.solve(iters, 12345);
+    solver.solve(&table, iters, 12345);
     println!(
         "6-max cash 100bb | {iters} MCCFR iters in {:.1}s | infosets={}\n",
         t.elapsed().as_secs_f64(),

@@ -12,11 +12,94 @@
 //! (high fidelity short, approximate deep). The card deal and draws are seeded, so
 //! a given (config, iters, seed) is reproducible.
 
-use deuce_abstract::{classify, SplitMix64};
+use deuce_abstract::SplitMix64;
 use deuce_eval::{eval5, Card};
-use deuce_game::analysis::{natural_n, quick_keep};
+use deuce_game::analysis::quick_keep;
 use deuce_game::{classify_refined, Format};
+use rayon::prelude::*;
 use std::collections::HashMap;
+
+/// Precomputed hand -> (refined bucket, natural draw count) lookup, indexed by the
+/// colexicographic rank of the 5-card combination. Built once and shared across
+/// solves so MCCFR iterations avoid re-classifying hands (the dominant cost).
+pub struct BucketTable {
+    bucket: Vec<u8>,
+    draw_n: Vec<u8>,
+    binom: [[u32; 6]; 53],
+    /// hands grouped by refined bucket index, for stratified sampling.
+    pools: Vec<Vec<[Card; 5]>>,
+}
+
+impl BucketTable {
+    pub fn build() -> BucketTable {
+        let mut binom = [[0u32; 6]; 53];
+        for n in 0..53usize {
+            binom[n][0] = 1;
+            for k in 1..6usize {
+                let mut v = 0u64;
+                if n > 0 {
+                    v = binom[n - 1][k] as u64 + binom[n - 1][k - 1] as u64;
+                }
+                binom[n][k] = v as u32;
+            }
+        }
+        let hands = deuce_game::all_hands(); // lexicographic order
+        // classify in parallel, preserving order
+        let pairs: Vec<(u8, u8)> = hands
+            .par_iter()
+            .map(|&h| {
+                let pre = classify_refined(h);
+                let n = deuce_game::analysis::natural_n(pre.display_class()) as u8;
+                (pre.index() as u8, n)
+            })
+            .collect();
+        // index by colex; all_hands is generated in ascending-combination order,
+        // which equals colex order, so we can index directly.
+        let bucket: Vec<u8> = pairs.iter().map(|p| p.0).collect();
+        let draw_n = pairs.iter().map(|p| p.1).collect();
+        let nbuckets = deuce_game::PreBucket::ALL.len();
+        let mut pools: Vec<Vec<[Card; 5]>> = vec![Vec::new(); nbuckets];
+        for (h, &b) in hands.iter().zip(bucket.iter()) {
+            pools[b as usize].push(*h);
+        }
+        BucketTable {
+            bucket,
+            draw_n,
+            binom,
+            pools,
+        }
+    }
+
+    pub fn num_buckets(&self) -> usize {
+        self.pools.len()
+    }
+
+    #[inline]
+    fn colex(&self, hand: &[Card; 5]) -> usize {
+        let mut idx = [
+            hand[0].index() as usize,
+            hand[1].index() as usize,
+            hand[2].index() as usize,
+            hand[3].index() as usize,
+            hand[4].index() as usize,
+        ];
+        idx.sort_unstable();
+        let mut r = 0u32;
+        for k in 0..5 {
+            r += self.binom[idx[k]][k + 1];
+        }
+        r as usize
+    }
+
+    #[inline]
+    pub fn bucket_of(&self, hand: &[Card; 5]) -> u8 {
+        self.bucket[self.colex(hand)]
+    }
+    #[inline]
+    pub fn draw_n_of(&self, hand: &[Card; 5]) -> usize {
+        self.draw_n[self.colex(hand)] as usize
+    }
+}
 
 pub const MAX_SEATS: usize = 6;
 
@@ -109,15 +192,24 @@ fn raise_to(cfg: &SixMaxConfig, raises: u8, bet_to: f64) -> f64 {
 }
 
 /// Legal actions at the current state (indices into [fold, call, raise]).
+///
+/// Open-limping is disallowed (no GTO 2-7 open-limps): when no one has raised yet,
+/// a non-big-blind player may only fold or raise. The big blind with its option
+/// may check (call) or raise. Once there is a raise, calling is allowed normally.
 fn legal_actions(cfg: &SixMaxConfig, s: &State) -> Vec<usize> {
     let p = s.to_act;
     let mut acts = Vec::with_capacity(3);
-    // Fold is legal unless checking is free (already matched with no bet to call).
     let facing = s.bet_to - s.invested[p];
+    let no_raise_yet = s.raises == 0;
+    let is_bb = p == cfg.bb_seat();
+
     if facing > 1e-9 {
         acts.push(FOLD);
     }
-    acts.push(CALL); // call or check
+    // CALL/check: not allowed as an open-limp (no raise yet and not the BB option).
+    if !(no_raise_yet && !is_bb) {
+        acts.push(CALL);
+    }
     // Raise if under the cap and there is room above the current bet.
     if s.raises < cfg.raise_cap && cfg.eff > s.bet_to + 1e-9 {
         acts.push(RAISE);
@@ -213,18 +305,24 @@ impl SixMaxSolver {
         }
     }
 
-    /// Run `iters` external-sampling MCCFR iterations (alternating traverser).
-    pub fn solve(&mut self, iters: u64, seed: u64) {
+    /// Run `iters` external-sampling MCCFR iterations.
+    ///
+    /// Uses **stratified traverser-bucket sampling**: the traverser rotates over
+    /// seats and its private hand is forced to cycle uniformly over all buckets, so
+    /// rare-but-strong classes (e.g. pat 7s, 0.16% of hands) train as often as
+    /// common ones. This only changes *how often* each regret is updated, not the
+    /// update's expectation (opponents are still dealt by frequency), so it is
+    /// unbiased while dramatically improving convergence on rare buckets.
+    pub fn solve(&mut self, table: &BucketTable, iters: u64, seed: u64) {
         let mut rng = SplitMix64::new(seed);
+        let nb = table.num_buckets();
         for t in 0..iters {
-            let hands = deal(&mut rng, self.cfg.seats);
-            let buckets: Vec<u8> = hands
-                .iter()
-                .map(|&h| classify_refined(h).index() as u8)
-                .collect();
             let traverser = (t as usize) % self.cfg.seats;
+            let target_bucket = ((t as usize) / self.cfg.seats) % nb;
+            let hands = deal_stratified(&mut rng, self.cfg.seats, traverser, target_bucket, table);
+            let buckets: Vec<u8> = hands.iter().map(|h| table.bucket_of(h)).collect();
             let root = State::root(&self.cfg);
-            self.es(&root, traverser, &hands, &buckets, &mut rng);
+            self.es(&root, traverser, &hands, &buckets, table, &mut rng);
         }
     }
 
@@ -234,10 +332,11 @@ impl SixMaxSolver {
         traverser: usize,
         hands: &[[Card; 5]],
         buckets: &[u8],
+        table: &BucketTable,
         rng: &mut SplitMix64,
     ) -> f64 {
         if is_terminal(s) {
-            return terminal_util(&self.cfg, s, traverser, hands, rng);
+            return terminal_util(&self.cfg, s, traverser, hands, table, rng);
         }
         let p = s.to_act;
         let actions = legal_actions(&self.cfg, s);
@@ -264,7 +363,7 @@ impl SixMaxSolver {
             let mut node_util = 0.0;
             for (i, &a) in actions.iter().enumerate() {
                 let child = apply(&self.cfg, s, a);
-                util[i] = self.es(&child, traverser, hands, buckets, rng);
+                util[i] = self.es(&child, traverser, hands, buckets, table, rng);
                 node_util += strat[i] * util[i];
             }
             let node = self.nodes.get_mut(&key).unwrap();
@@ -291,7 +390,7 @@ impl SixMaxSolver {
                 }
             }
             let child = apply(&self.cfg, s, actions[chosen]);
-            self.es(&child, traverser, hands, buckets, rng)
+            self.es(&child, traverser, hands, buckets, table, rng)
         }
     }
 
@@ -316,20 +415,43 @@ impl SixMaxSolver {
     }
 }
 
-fn deal(rng: &mut SplitMix64, seats: usize) -> Vec<[Card; 5]> {
-    let mut deck: Vec<Card> = (0..52u8).map(Card::from_index).collect();
-    // partial Fisher-Yates for the first seats*5 cards
-    let need = seats * 5;
+/// Deal `seats` hands: the traverser's hand is forced to be a random member of
+/// `target_bucket`'s pool; the other seats are dealt randomly from the remainder.
+fn deal_stratified(
+    rng: &mut SplitMix64,
+    seats: usize,
+    traverser: usize,
+    target_bucket: usize,
+    table: &BucketTable,
+) -> Vec<[Card; 5]> {
+    let mut used = [false; 52];
+    let mut hands = vec![[Card::from_index(0); 5]; seats];
+
+    let pool = &table.pools[target_bucket];
+    let th = pool[rng.below(pool.len())];
+    for c in &th {
+        used[c.index() as usize] = true;
+    }
+    hands[traverser] = th;
+
+    let mut deck: Vec<Card> = (0..52u8)
+        .filter(|&i| !used[i as usize])
+        .map(Card::from_index)
+        .collect();
+    let need = (seats - 1) * 5;
     for i in 0..need {
         let j = i + rng.below(deck.len() - i);
         deck.swap(i, j);
     }
-    (0..seats)
-        .map(|s| {
-            let o = s * 5;
-            [deck[o], deck[o + 1], deck[o + 2], deck[o + 3], deck[o + 4]]
-        })
-        .collect()
+    let mut off = 0;
+    for s in 0..seats {
+        if s == traverser {
+            continue;
+        }
+        hands[s] = [deck[off], deck[off + 1], deck[off + 2], deck[off + 3], deck[off + 4]];
+        off += 5;
+    }
+    hands
 }
 
 /// Utility (bb) to `traverser` at a terminal state: a fold-out award or an
@@ -339,6 +461,7 @@ fn terminal_util(
     s: &State,
     traverser: usize,
     hands: &[[Card; 5]],
+    table: &BucketTable,
     rng: &mut SplitMix64,
 ) -> f64 {
     let pot = s.pot(cfg);
@@ -367,7 +490,7 @@ fn terminal_util(
     let mut keeps: Vec<Vec<Card>> = Vec::new();
     let mut counts: Vec<usize> = Vec::new();
     for &i in &active {
-        let n = natural_n(classify(hands[i]));
+        let n = table.draw_n_of(&hands[i]);
         keeps.push(quick_keep(hands[i], 5 - n));
         counts.push(n);
     }

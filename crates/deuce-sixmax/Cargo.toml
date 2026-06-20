@@ -12,3 +12,4 @@ deuce-abstract = { path = "../deuce-abstract" }
 deuce-game = { path = "../deuce-game" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+rayon = { workspace = true }
