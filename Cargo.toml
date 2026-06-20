@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/deuce-eval",
+    "crates/deuce-abstract",
 ]
 
 [workspace.package]
