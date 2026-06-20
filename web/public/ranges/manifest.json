@@ -1,0 +1,20 @@
+{
+  "abstraction_version": 1,
+  "iterations": 8000,
+  "cash_depths": [
+    200,
+    150,
+    100,
+    50,
+    25
+  ],
+  "mtt_depths": [
+    100,
+    75,
+    50,
+    40,
+    30,
+    20,
+    10
+  ]
+}
