@@ -8,6 +8,11 @@ export interface ClassInfo {
   label: string;
 }
 
+export interface DrawSolution {
+  oop: ClassTable;
+  ip: ClassTable;
+}
+
 export interface RangeFile {
   format: string;
   depth_bb: number;
@@ -22,7 +27,29 @@ export interface RangeFile {
     bb_3bet: ClassTable;
     opener_vs_3bet: ClassTable;
   };
+  draws: DrawSolution;
 }
+
+// equity_research.json: table[class][numOpponents][oppDraw] = hero equity share
+export interface EquityResearch {
+  samples: number;
+  table: Record<string, Record<string, Record<string, number>>>;
+}
+
+// Draw-action render order + colors (pat -> draw1 -> draw2 -> draw3).
+export const DRAW_ACTIONS: { key: string; label: string; color: string }[] = [
+  { key: "pat", label: "Pat", color: "#27c093" },
+  { key: "draw1", label: "Draw 1", color: "#3d8bfd" },
+  { key: "draw2", label: "Draw 2", color: "#c79a3d" },
+  { key: "draw3", label: "Draw 3", color: "#b5546a" },
+];
+
+export const OPP_DRAW_LABELS: Record<string, string> = {
+  pat: "vs Pat",
+  draw1: "vs Draw 1",
+  draw2: "vs Draw 2",
+  draw3: "vs Draw 3",
+};
 
 export interface Manifest {
   abstraction_version: number;
@@ -69,5 +96,11 @@ export async function loadManifest(): Promise<Manifest> {
 export async function loadSpot(format: Format, depth: number): Promise<RangeFile> {
   const res = await fetch(`${base}ranges/${format}_${depth}bb.json`);
   if (!res.ok) throw new Error(`failed to load ${format} ${depth}bb`);
+  return res.json();
+}
+
+export async function loadEquityResearch(): Promise<EquityResearch> {
+  const res = await fetch(`${base}ranges/equity_research.json`);
+  if (!res.ok) throw new Error("failed to load equity research");
   return res.json();
 }

@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { RangeChart } from "./components/RangeChart";
 import { HandLookup } from "./components/HandLookup";
 import { Quiz } from "./components/Quiz";
+import { DrawStrategy } from "./components/DrawStrategy";
+import { EquityPanel } from "./components/EquityPanel";
 import {
+  loadEquityResearch,
   loadManifest,
   loadSpot,
+  SPOT_ACTIONS,
   SPOT_LABELS,
+  type EquityResearch,
   type Format,
   type Manifest,
   type RangeFile,
@@ -14,18 +19,21 @@ import {
 import "./App.css";
 
 const SPOTS: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
+type Tab = "strategy" | "draws" | "equity" | "trainer";
 
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [research, setResearch] = useState<EquityResearch | null>(null);
   const [format, setFormat] = useState<Format>("cash");
   const [depth, setDepth] = useState<number>(100);
   const [spot, setSpot] = useState<SpotKey>("rfi");
-  const [mode, setMode] = useState<"chart" | "quiz">("chart");
+  const [tab, setTab] = useState<Tab>("strategy");
   const [range, setRange] = useState<RangeFile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
+    loadEquityResearch().then(setResearch).catch(() => {});
   }, []);
 
   const depths = useMemo(() => {
@@ -33,7 +41,6 @@ export default function App() {
     return format === "cash" ? manifest.cash_depths : manifest.mtt_depths;
   }, [manifest, format]);
 
-  // keep depth valid when switching format
   useEffect(() => {
     if (depths.length && !depths.includes(depth)) {
       setDepth(depths.includes(100) ? 100 : depths[0]);
@@ -43,9 +50,7 @@ export default function App() {
   useEffect(() => {
     if (!depths.includes(depth)) return;
     setRange(null);
-    loadSpot(format, depth)
-      .then(setRange)
-      .catch((e) => setError(String(e)));
+    loadSpot(format, depth).then(setRange).catch((e) => setError(String(e)));
   }, [format, depth, depths]);
 
   return (
@@ -55,17 +60,7 @@ export default function App() {
           <h1>
             Deuce-to-Seven <span>GTO</span>
           </h1>
-          <p className="tagline">
-            2-7 Single Draw solver · opening, 3-bet &amp; 3-bet-call ranges · CFR+
-          </p>
-        </div>
-        <div className="seg-toggle">
-          <button className={mode === "chart" ? "on" : ""} onClick={() => setMode("chart")}>
-            Ranges
-          </button>
-          <button className={mode === "quiz" ? "on" : ""} onClick={() => setMode("quiz")}>
-            Trainer
-          </button>
+          <p className="tagline">2-7 Single Draw solver · CFR+ · heads-up + multiway equity</p>
         </div>
       </header>
 
@@ -104,29 +99,32 @@ export default function App() {
         </div>
       </section>
 
+      {range && <Breadcrumb spot={spot} depth={depth} format={format} />}
+
       {range && (
         <section className="badges">
-          <Badge
-            label="Opener EV"
-            value={`${range.opener_ev_bb >= 0 ? "+" : ""}${range.opener_ev_bb.toFixed(3)} bb`}
-          />
+          <Badge label="Opener EV" value={`${range.opener_ev_bb >= 0 ? "+" : ""}${range.opener_ev_bb.toFixed(3)} bb`} />
           <Badge label="Exploitability" value={`${range.exploitability_mbb.toFixed(2)} mbb`} />
-          <Badge
-            label="Post-draw betting"
-            value={range.post_draw_betting ? "modeled" : "check-down (short)"}
-          />
+          <Badge label="Post-draw" value={range.post_draw_betting ? "modeled" : "check-down"} />
           <Badge label="CFR+ iters" value={range.iterations.toLocaleString()} />
         </section>
       )}
 
+      <nav className="tabs">
+        {(["strategy", "draws", "equity", "trainer"] as Tab[]).map((t) => (
+          <button key={t} className={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>
+            {t === "strategy" ? "Strategy" : t === "draws" ? "Draw solution" : t === "equity" ? "Equity vs draws" : "Trainer"}
+          </button>
+        ))}
+      </nav>
+
       <main className="main">
         {!range && !error && <div className="loading">Loading solved table…</div>}
-        {range && mode === "chart" && (
+
+        {range && tab === "strategy" && (
           <div className="content-grid">
             <div className="panel">
-              <h2>
-                {SPOT_LABELS[spot]} — {format.toUpperCase()} {depth}bb
-              </h2>
+              <h2>{SPOT_LABELS[spot]} — {format.toUpperCase()} {depth}bb</h2>
               <RangeChart range={range} spot={spot} />
             </div>
             <aside className="panel side">
@@ -134,7 +132,26 @@ export default function App() {
             </aside>
           </div>
         )}
-        {range && mode === "quiz" && (
+
+        {range && tab === "draws" && (
+          <div className="panel">
+            <h2>Draw solution — {format.toUpperCase()} {depth}bb</h2>
+            <DrawStrategy range={range} />
+          </div>
+        )}
+
+        {range && tab === "equity" && (
+          <div className="panel">
+            <h2>Theoretical equity vs opponent draws</h2>
+            {research ? (
+              <EquityPanel research={research} classes={range.classes} />
+            ) : (
+              <div className="muted">Equity research not available (run `deuce solve-all`).</div>
+            )}
+          </div>
+        )}
+
+        {range && tab === "trainer" && (
           <div className="panel quiz-panel">
             <Quiz range={range} spot={spot} />
           </div>
@@ -144,11 +161,45 @@ export default function App() {
       <footer className="foot">
         <p>
           <strong>Honest scope:</strong> v1 RFI is a <em>late-position vs the big blind</em> opening
-          range, not full-ring positional RFI (multiway tightness is a planned extension). Solved with
-          real CFR+ over an abstracted game (13 pre-draw buckets, exact draw transitions, equity-table
-          showdowns); deep-stack ranges approximate post-draw play with a single betting round.
+          range (heads-up subgame), not full-ring positional RFI. Solved with real CFR+ over an
+          abstracted game; deep-stack ranges model one post-draw betting round. Multiway figures are
+          equity research (not full multiway CFR betting solves).
         </p>
       </footer>
+    </div>
+  );
+}
+
+function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; format: Format }) {
+  const steps: { who: string; act: string; tone: string }[] = [];
+  if (spot === "rfi") {
+    steps.push({ who: "LP", act: "to act", tone: "live" });
+  } else if (spot === "bb_3bet") {
+    steps.push({ who: "LP", act: "open 2.5", tone: "done" });
+    steps.push({ who: "BB", act: "to act", tone: "live" });
+  } else {
+    steps.push({ who: "LP", act: "open 2.5", tone: "done" });
+    steps.push({ who: "BB", act: "3-bet 8.5", tone: "done" });
+    steps.push({ who: "LP", act: "to act", tone: "live" });
+  }
+  const acts = SPOT_ACTIONS[spot];
+  return (
+    <div className="breadcrumb">
+      <div className="line">
+        <span className="bc-meta">{format.toUpperCase()} · {depth}bb · HU subgame</span>
+        {steps.map((s, i) => (
+          <span key={i} className={`bc-step ${s.tone}`}>
+            <b>{s.who}</b> {s.act}
+          </span>
+        ))}
+      </div>
+      <div className="bc-actions">
+        {acts.map((a) => (
+          <span key={a.key} className="bc-action" style={{ borderColor: a.color }}>
+            {a.label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

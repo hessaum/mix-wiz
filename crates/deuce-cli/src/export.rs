@@ -6,11 +6,14 @@
 
 use deuce_abstract::HandClass;
 use deuce_game::abstraction::PreBucket;
+use deuce_game::precompute::NUM_PRE;
 use deuce_game::tree::NodeBody;
 use deuce_game::{build_tree, CardModel, Spot};
 use deuce_solver::{solve, Solution};
 use serde::Serialize;
 use std::collections::BTreeMap;
+
+const DRAW_LABELS: [&str; 4] = ["pat", "draw1", "draw2", "draw3"];
 
 /// One display class entry (for ordered UI rendering).
 #[derive(Serialize)]
@@ -29,6 +32,14 @@ pub struct SpotRanges {
     pub opener_vs_3bet: ClassTable,
 }
 
+/// Solved draw strategy (pat/draw1/draw2/draw3 per class) in the single-raised
+/// pot, for the out-of-position (BB) and in-position (opener) player.
+#[derive(Serialize)]
+pub struct DrawSolution {
+    pub oop: ClassTable,
+    pub ip: ClassTable,
+}
+
 #[derive(Serialize)]
 pub struct RangeFile {
     pub format: String,
@@ -40,6 +51,7 @@ pub struct RangeFile {
     pub abstraction_version: u32,
     pub classes: Vec<ClassInfo>,
     pub ranges: SpotRanges,
+    pub draws: DrawSolution,
 }
 
 fn round4(x: f64) -> f64 {
@@ -103,6 +115,13 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
         None => ClassTable::new(),
     };
 
+    // draw strategies in the single-raised (open-called) pot: bb_draw = call child of bb node
+    let bb_draw = match &tree.nodes[bb].body {
+        NodeBody::Decision { children, .. } => children[1],
+        _ => unreachable!(),
+    };
+    let draws = extract_draws(&sol, model, &tree, bb_draw);
+
     let classes = HandClass::ALL
         .iter()
         .map(|hc| ClassInfo {
@@ -125,7 +144,71 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
             bb_3bet,
             opener_vs_3bet,
         },
+        draws,
     }
+}
+
+/// Extract the OOP (BB) and IP (opener) draw strategies in the single-raised pot.
+/// `bb_draw` is BB's draw decision node; opener's draw decisions (one per BB draw
+/// action, since the count is public) are reach-weighted by BB's marginal draw mix.
+fn extract_draws(
+    sol: &Solution,
+    model: &CardModel,
+    tree: &deuce_game::Tree,
+    bb_draw: usize,
+) -> DrawSolution {
+    let oop = aggregate(sol, model, bb_draw, &DRAW_LABELS);
+
+    // BB's marginal probability of each draw action (prior-weighted over buckets).
+    let na = sol.nactions(bb_draw);
+    let mut pa = [0.0f64; 4];
+    let mut wsum = 0.0;
+    for b in 0..NUM_PRE {
+        let w = model.pre_prior[b];
+        wsum += w;
+        let s = sol.strategy(bb_draw, b);
+        for a in 0..na {
+            pa[a] += w * s[a];
+        }
+    }
+    if wsum > 0.0 {
+        for a in 0..na {
+            pa[a] /= wsum;
+        }
+    }
+
+    // opener's draw nodes are the children (transitions) of bb_draw.
+    let bb_children = match &tree.nodes[bb_draw].body {
+        NodeBody::Decision { children, .. } => children.clone(),
+        _ => unreachable!(),
+    };
+
+    // accumulate opener draw, weighted by BB's draw mix.
+    let mut ip_acc: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    for (a, &trans) in bb_children.iter().enumerate() {
+        let opener_draw = match &tree.nodes[trans].body {
+            NodeBody::Transition { child, .. } => *child,
+            _ => continue,
+        };
+        let t = aggregate(sol, model, opener_draw, &DRAW_LABELS);
+        for (slug, acts) in &t {
+            let row = ip_acc.entry(slug.clone()).or_default();
+            for (act, v) in acts {
+                *row.entry(act.clone()).or_insert(0.0) += pa[a] * v;
+            }
+        }
+    }
+    // round
+    let mut ip: ClassTable = BTreeMap::new();
+    for (slug, acts) in ip_acc {
+        let mut row = BTreeMap::new();
+        for (act, v) in acts {
+            row.insert(act, round4(v));
+        }
+        ip.insert(slug, row);
+    }
+
+    DrawSolution { oop, ip }
 }
 
 /// Manifest listing all available spots for the web app.

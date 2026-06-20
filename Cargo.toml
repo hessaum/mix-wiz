@@ -5,6 +5,7 @@ members = [
     "crates/deuce-abstract",
     "crates/deuce-game",
     "crates/deuce-solver",
+    "crates/deuce-sixmax",
     "crates/deuce-cli",
 ]
 

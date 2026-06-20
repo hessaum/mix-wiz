@@ -15,7 +15,8 @@ use deuce_solver::solve;
 use export::{export_spot, spot_filename, Manifest};
 use rayon::prelude::*;
 
-const DEFAULT_ITERS: u64 = 8000;
+const DEFAULT_ITERS: u64 = 60_000; // near-Nash: drives exploitability to ~0.01-0.05 mbb
+const EQUITY_SAMPLES: usize = 40_000;
 const MODEL_PATH: &str = "ranges/card_model.json";
 
 fn main() {
@@ -111,6 +112,15 @@ fn solve_all(iters: u64, outdir: &str) {
         serde_json::to_string_pretty(&manifest).unwrap(),
     )
     .expect("write manifest");
+
+    // Theoretical equity research: hero class vs K=1..3 opponents on each draw count.
+    eprintln!("computing equity research (multiway, vs draw counts)...");
+    let research = deuce_game::equity_research(EQUITY_SAMPLES, 0xDEC0DE);
+    std::fs::write(
+        format!("{outdir}/equity_research.json"),
+        serde_json::to_string_pretty(&research).unwrap(),
+    )
+    .expect("write equity research");
 
     for (spot, path, ev, expl) in &results {
         println!(

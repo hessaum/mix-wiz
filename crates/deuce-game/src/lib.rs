@@ -5,6 +5,7 @@
 //! that happens *outside* the solver hot loop; the solver only does array lookups.
 
 pub mod abstraction;
+pub mod analysis;
 pub mod config;
 pub mod equity_table;
 pub mod precompute;
@@ -20,5 +21,6 @@ pub use precompute::{
     all_hands, CardModel, DrawAction, TransitionMatrix, ABSTRACTION_VERSION, NUM_DRAW_ACTIONS,
     NUM_PRE,
 };
+pub use analysis::{equity_research, EquityResearch};
 pub use tree::{Matrix, Node, NodeBody, NodeId, Tree, TreeArena};
 pub use tree_build::build_tree;

@@ -15,25 +15,31 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 pub const NUM_PRE: usize = PreBucket::ALL.len();
-pub const NUM_DRAW_ACTIONS: usize = 3;
+pub const NUM_DRAW_ACTIONS: usize = 4;
 
-/// A draw decision: how many cards to discard.
+/// A draw decision: how many cards to discard (0..=3).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
 pub enum DrawAction {
     Pat,
     Draw1,
     Draw2,
+    Draw3,
 }
 
 impl DrawAction {
-    pub const ALL: [DrawAction; NUM_DRAW_ACTIONS] =
-        [DrawAction::Pat, DrawAction::Draw1, DrawAction::Draw2];
+    pub const ALL: [DrawAction; NUM_DRAW_ACTIONS] = [
+        DrawAction::Pat,
+        DrawAction::Draw1,
+        DrawAction::Draw2,
+        DrawAction::Draw3,
+    ];
 
     pub fn num_discard(self) -> usize {
         match self {
             DrawAction::Pat => 0,
             DrawAction::Draw1 => 1,
             DrawAction::Draw2 => 2,
+            DrawAction::Draw3 => 3,
         }
     }
 
@@ -46,6 +52,16 @@ impl DrawAction {
             DrawAction::Pat => "pat",
             DrawAction::Draw1 => "draw 1",
             DrawAction::Draw2 => "draw 2",
+            DrawAction::Draw3 => "draw 3",
+        }
+    }
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            DrawAction::Pat => "pat",
+            DrawAction::Draw1 => "draw1",
+            DrawAction::Draw2 => "draw2",
+            DrawAction::Draw3 => "draw3",
         }
     }
 }
@@ -164,8 +180,7 @@ fn best_draw_distribution(hand: [Card; 5], k: usize) -> [f64; NUM_POST] {
             }
             consider(&counts, beats, 47);
         }
-    } else {
-        debug_assert_eq!(k, 2);
+    } else if k == 2 {
         for di in 0..5 {
             for dj in (di + 1)..5 {
                 // kept = the other three cards
@@ -188,6 +203,30 @@ fn best_draw_distribution(hand: [Card; 5], k: usize) -> [f64; NUM_POST] {
                             beats += 1;
                         }
                         total += 1;
+                    }
+                }
+                consider(&counts, beats, total);
+            }
+        }
+    } else {
+        debug_assert_eq!(k, 3);
+        // keep 2 cards, draw 3: try every keep-pair (= discard the other 3).
+        for ki0 in 0..5 {
+            for ki1 in (ki0 + 1)..5 {
+                let kept = [hand[ki0], hand[ki1]];
+                let mut counts = [0u64; NUM_POST];
+                let mut beats = 0u64;
+                let mut total = 0u64;
+                for li in 0..47 {
+                    for lj in (li + 1)..47 {
+                        for lk in (lj + 1)..47 {
+                            let r = eval5([kept[0], kept[1], live[li], live[lj], live[lk]]);
+                            counts[post_bucket(r).index()] += 1;
+                            if r.beats(benchmark) {
+                                beats += 1;
+                            }
+                            total += 1;
+                        }
                     }
                 }
                 consider(&counts, beats, total);
@@ -243,7 +282,7 @@ pub struct CardModel {
     pub abstraction_version: u32,
 }
 
-pub const ABSTRACTION_VERSION: u32 = 1;
+pub const ABSTRACTION_VERSION: u32 = 2; // v2 adds the Draw3 action
 
 impl CardModel {
     /// Build the entire card model from scratch (deterministic).

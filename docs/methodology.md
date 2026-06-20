@@ -1,0 +1,82 @@
+# Methodology & honest scope
+
+This document describes how the solver works and, importantly, where it is exact versus
+approximate. Read it before trusting any number as "GTO."
+
+## 1. Hand evaluation (`deuce-eval`)
+
+Exact 2-7 (Deuce-to-Seven) lowball: ace strictly high (no wheel straight), straights and
+flushes count against you, best hand is `7-5-4-3-2`. The evaluator is **proof-grade**: it is
+validated over all 2,598,960 five-card hands, asserting per-category combination counts, the
+per-category and total (7,462) distinct-class counts, the unique global minimum (the wheel) and
+maximum (ace-high straight flush). `LowballRank` is a packed `u32` where smaller = better.
+
+## 2. Card abstraction (`deuce-game::abstraction`)
+
+- **Pre-draw solve buckets (13):** `Pat7, Pat8 smooth/rough, Pat9 smooth/rough, PatTen,
+  Draw1To7/8/9/Rough, Draw2 Strong/Weak, Draw3Plus`. The smooth/rough split (does the made hand
+  contain the card just below its top) is the strategically decisive axis. These 13 are
+  aggregated (prior-weighted) to **11 display classes** for the trainer.
+- **Post-draw buckets (10):** made-strength bins (`wheel, 7-low, smooth/rough 8, 9, 10, jack-high,
+  queen+ high, one pair, two-pair-or-worse`).
+
+## 3. Draw model (`deuce-abstract` + `deuce-game::precompute`)
+
+The draw is a **strategic decision** (`{pat, draw1, draw2, draw3}`), not a fixed heuristic, so the
+solver discovers snowing (patting a weak hand) and breaking. The card receipt is a chance node
+fed by a **transition matrix** `T[preBucket][drawAction] -> distribution over postBucket`,
+computed **exactly** by enumerating every completion for the best discard of each size over all
+2.6M hands (a one-time ~25-min precompute, cached as a ~9 KB JSON).
+
+## 4. Showdown equity table (`deuce-game::equity_table`)
+
+Post-draw hands are made, so a showdown is a direct rank compare. The `(postBucket, postBucket)`
+equity table is computed **exactly** over the 7,462 rank-classes weighted by combination counts
+(antisymmetric and monotone by construction). Inter-hand card removal is dropped for v1 (a
+documented refinement axis).
+
+## 5. Heads-up solver (`deuce-solver`)
+
+A **deterministic vector CFR+** engine (alternating updates, full chance enumeration, no RNG)
+over a generic game tree. Reach-probability vectors are carried down the tree and leaves are
+evaluated as the **reach-weighted expectation over the opponent's posterior** (never bucket
+priors); the draw's `pre -> post` bucket transition is applied as a matrix on the way down and its
+transpose on the way up. Validated on toy trees with hand-computed equilibria (polarized bluff
+game value 0.25; bluff/call 50%) before trusting 2-7 numbers.
+
+The two-player Opener(late-position)-vs-BB game yields all three deliverables in one solve: the
+opener RFI, the BB 3-bet, and the opener's response to a 3-bet. The tree is: capped pre-draw raise
+ladder → BB draw → opener draw → one post-draw betting round (depths ≥50bb) or a check-down
+equity leaf (≤40bb) → showdown.
+
+**Convergence:** every spot is solved to **< 0.1 mbb exploitability** (milli-big-blinds) — i.e.,
+essentially Nash for the abstracted game. The reported `exploitability_mbb` is the abstract-game
+value; the abstraction error (deterministic-discard within a draw count, coarse buckets, dropped
+card removal, single post-draw street) is separate and not captured by that number.
+
+## 6. Equity research (`deuce-game::analysis`)
+
+Deterministic Monte-Carlo (seeded) over real hands: the equity (pot share) of each hand class
+versus **K = 1, 2, 3 opponents** (heads-up through 4-handed) each on a given number of draws
+(`pat / draw1 / draw2 / draw3`). Hero draws optimally; opponents keep their best low base and draw.
+This is the "theoretical strength vs opponent draws" tool and the multiway research.
+
+## 7. Multiway 6-max preflop (`deuce-sixmax`)
+
+A separate **external-sampling MCCFR** solver for the full N≤6 pre-draw betting tree (every seat
+acts; fold/call/raise with a capped ladder, so all preflop action permutations are covered). The
+pot is settled with an all-in draw-equity leaf.
+
+**Honest caveats (important):**
+- CFR in >2 players converges to a strong, low-regret profile but is **not a provable Nash**
+  equilibrium (multiplayer games can lack a unique value / can cycle). Treat 6-max ranges as a
+  strong approximation, not certified GTO.
+- The all-in-equity leaf omits post-draw betting — high fidelity at short stacks, approximate deep.
+- Reproducible for a fixed `(config, iterations, seed)`.
+
+## 8. What is *not* claimed
+
+- Full-ring multiway 2-7 GTO to true equilibrium (intractable; nobody's solver does this exactly).
+- Exact card-removal/blocker effects at showdown (dropped for v1).
+- Multi-street post-draw betting trees (one abstracted street, deep stacks approximate).
+- A-5, Badeucy, Badacey, and 5-Card High Draw variants (planned; only 2-7 is implemented).

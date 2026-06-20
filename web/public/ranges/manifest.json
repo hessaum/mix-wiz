@@ -1,6 +1,6 @@
 {
-  "abstraction_version": 1,
-  "iterations": 8000,
+  "abstraction_version": 2,
+  "iterations": 60000,
   "cash_depths": [
     200,
     150,

@@ -36,11 +36,27 @@ cargo test --workspace --release   # full Rust suite (evaluator validated over a
 
 ## Status
 
-- [x] Phase 0 — workspace scaffold + toolchain
-- [x] Phase 1 — exact 2-7 evaluator (16 tests, exhaustive validation)
-- [ ] Phase 2 — abstraction + hand taxonomy
-- [ ] Phase 3 — game tree
-- [ ] Phase 4 — CFR solver
-- [ ] Phase 5 — batch solve + range export
-- [ ] Phase 6 — web trainer
-- [ ] Phase 7 — tests, docs, polish
+- [x] Exact 2-7 evaluator (exhaustively validated over all 2.6M hands)
+- [x] Card abstraction (13 pre-draw / 10 post-draw buckets) + exact equity table
+- [x] Draw model with a strategic `{pat, draw1, draw2, draw3}` decision + exact transition matrix
+- [x] Deterministic vector CFR+ heads-up solver (validated on toy trees)
+- [x] Batch solve + JSON export (all 12 cash/MTT depths, < 0.1 mbb exploitability)
+- [x] Draw 1/2/3 solutions per depth (OOP + IP)
+- [x] Equity research: hero class vs K=1..3 opponents on each draw count (heads-up → 4-handed)
+- [x] 6-max preflop MCCFR engine (all preflop action permutations; strong approximation)
+- [x] Web trainer (Strategy / Draw solution / Equity / Trainer tabs)
+
+### Planned / not yet done
+- Full GTO-Wizard visual parity; 6-max ranges wired into the web UI
+- A-5 Single Draw, Badeucy, Badacey, 5-Card High Draw variants (new evaluators; engine reusable)
+
+See `docs/methodology.md` for exactness vs approximation, and `docs/ADR/` for the design log.
+
+## CLI
+
+```sh
+cargo run -p deuce-cli --release -- build-model          # one-time card-model precompute (cached)
+cargo run -p deuce-cli --release -- solve-all 60000      # solve all spots -> ranges/*.json + equity_research.json
+cargo run -p deuce-cli --release -- inspect cash 100     # print a spot to the terminal
+cargo run -p deuce-sixmax --release --example six        # 6-max preflop sanity solve
+```
