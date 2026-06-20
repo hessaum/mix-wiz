@@ -9,6 +9,7 @@ pub mod config;
 pub mod equity_table;
 pub mod precompute;
 pub mod tree;
+pub mod tree_build;
 
 pub use abstraction::{
     classify_refined, post_bucket, post_bucket_of, PostBucket, PreBucket,
@@ -20,3 +21,4 @@ pub use precompute::{
     NUM_PRE,
 };
 pub use tree::{Matrix, Node, NodeBody, NodeId, Tree, TreeArena};
+pub use tree_build::build_tree;

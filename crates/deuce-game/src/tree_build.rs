@@ -1,0 +1,491 @@
+//! Builds the concrete 2-7 Single Draw game tree for an Opener(LP)-vs-BB spot.
+//!
+//! Structure: capped pre-draw raise ladder (fold / open / 3bet / 4bet / 5bet-jam)
+//! -> when betting closes, the DRAW phase (BB draws, then opener draws, each a
+//! public {pat,draw1,draw2} decision followed by a chance transition pre->post)
+//! -> one post-draw betting round (>=50bb with chips behind) or a check-down
+//! showdown -> equity-table showdown payoffs.
+//!
+//! Draw counts are public, so opener's draw + post-draw play branches on BB's
+//! observed draw count (no node sharing across BB's draw actions).
+
+use crate::abstraction::{PostBucket, PreBucket};
+use crate::config::{Format, Spot, BIG_BLIND, BB_ANTE, SMALL_BLIND};
+use crate::config::BetSizes;
+use crate::precompute::{CardModel, DrawAction, NUM_DRAW_ACTIONS};
+use crate::tree::{Matrix, NodeBody, NodeId, Tree, TreeArena};
+
+const NUM_PRE: usize = PreBucket::ALL.len();
+const NUM_POST: usize = PostBucket::ALL.len();
+const EPS: f64 = 1e-6;
+
+const OPENER: usize = 0;
+const BB: usize = 1;
+
+struct Ctx<'a> {
+    model: &'a CardModel,
+    sizes: BetSizes,
+    dead: f64, // dead money from folded players (SB)
+    eff: f64,  // effective stack (max each player can invest)
+}
+
+/// Build the full solve tree for `spot` using the precomputed `model`.
+pub fn build_tree(spot: Spot, model: &CardModel) -> Tree {
+    let sizes = BetSizes::for_spot(spot);
+    let dead = SMALL_BLIND;
+    let bb_init = BIG_BLIND
+        + match spot.format {
+            Format::Mtt => BB_ANTE,
+            Format::Cash => 0.0,
+        };
+    let eff = spot.depth_bb;
+    let ctx = Ctx {
+        model,
+        sizes,
+        dead,
+        eff,
+    };
+
+    let mut a = TreeArena::new();
+    // Pre-draw root: opener to act, opener invested 0, BB invested bb_init.
+    let invested = [0.0, bb_init];
+    let root = build_opener_open(&mut a, &ctx, invested);
+
+    let pre_prior = model.pre_prior.clone();
+    a.finish(root, [pre_prior.clone(), pre_prior])
+}
+
+// ---- pre-draw betting ----
+
+/// Opener's opening decision: Fold or Open.
+fn build_opener_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_PRE, NUM_PRE];
+    // Fold: opener gives up, BB wins the dead money.
+    let fold = fold_terminal(a, sp, 0.0, ctx.dead, "open:fold");
+    // Open to size (capped at all-in).
+    let open_to = cap(ctx.sizes.open_to, ctx.eff);
+    let mut inv = invested;
+    inv[OPENER] = open_to;
+    let after_open = build_bb_vs_open(a, ctx, inv);
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: OPENER,
+            children: vec![fold, after_open],
+        },
+        "opener-open",
+    )
+}
+
+/// BB facing the open: Fold, Call, 3bet.
+fn build_bb_vs_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_PRE, NUM_PRE];
+    let mut children = Vec::new();
+    let mut labels = Vec::new();
+
+    // Fold -> opener wins pot.
+    let (o_net, b_net) = fold_nets(ctx, invested, BB);
+    let fold = fold_terminal(a, sp, o_net, b_net, "bb:fold");
+    children.push(fold);
+    labels.push("fold");
+
+    // Call -> betting closes, go to draw.
+    let mut call_inv = invested;
+    call_inv[BB] = invested[OPENER];
+    let call = build_draw(a, ctx, call_inv);
+    children.push(call);
+    labels.push("call");
+
+    // 3bet (if room to raise).
+    if let Some(three_to) = raise_to(ctx, ctx.sizes.three_bet_to, invested[OPENER]) {
+        let mut inv = invested;
+        inv[BB] = three_to;
+        let child = build_opener_vs_3bet(a, ctx, inv);
+        children.push(child);
+        labels.push("3bet");
+    }
+
+    let _ = labels;
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: BB,
+            children,
+        },
+        "bb-vs-open",
+    )
+}
+
+/// Opener facing the 3-bet: Fold, Call, 4bet.
+fn build_opener_vs_3bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_PRE, NUM_PRE];
+    let mut children = Vec::new();
+
+    // Fold -> BB wins.
+    children.push(fold_terminal(
+        a,
+        sp,
+        -invested[OPENER],
+        pot(ctx, invested) - invested[BB],
+        "o:fold-v3b",
+    ));
+    // Call -> draw.
+    let mut call_inv = invested;
+    call_inv[OPENER] = invested[BB];
+    children.push(build_draw(a, ctx, call_inv));
+    // 4bet.
+    if let Some(four_to) = raise_to(ctx, ctx.sizes.four_bet_to, invested[BB]) {
+        let mut inv = invested;
+        inv[OPENER] = four_to;
+        children.push(build_bb_vs_4bet(a, ctx, inv));
+    }
+
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: OPENER,
+            children,
+        },
+        "opener-vs-3bet",
+    )
+}
+
+/// BB facing the 4-bet: Fold, Call, Jam.
+fn build_bb_vs_4bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_PRE, NUM_PRE];
+    let mut children = Vec::new();
+
+    children.push(fold_terminal(
+        a,
+        sp,
+        pot(ctx, invested) - invested[OPENER],
+        -invested[BB],
+        "bb:fold-v4b",
+    ));
+    let mut call_inv = invested;
+    call_inv[BB] = invested[OPENER];
+    children.push(build_draw(a, ctx, call_inv));
+    // Jam (all-in) if there is room.
+    if ctx.eff > invested[OPENER] + EPS {
+        let mut inv = invested;
+        inv[BB] = ctx.eff;
+        children.push(build_opener_vs_jam(a, ctx, inv));
+    }
+
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: BB,
+            children,
+        },
+        "bb-vs-4bet",
+    )
+}
+
+/// Opener facing the 5-bet jam: Fold or Call (all-in).
+fn build_opener_vs_jam(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_PRE, NUM_PRE];
+    let fold = fold_terminal(
+        a,
+        sp,
+        -invested[OPENER],
+        pot(ctx, invested) - invested[BB],
+        "o:fold-vjam",
+    );
+    let mut call_inv = invested;
+    call_inv[OPENER] = ctx.eff.min(invested[BB]); // call all-in
+    let call = build_draw(a, ctx, call_inv);
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: OPENER,
+            children: vec![fold, call],
+        },
+        "opener-vs-jam",
+    )
+}
+
+// ---- draw phase ----
+
+/// Both players are in for `invested`; build BB draw -> opener draw -> post-draw.
+fn build_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    // BB (OOP) draws first. Node space: both pre.
+    let sp = [NUM_PRE, NUM_PRE];
+    let mut bb_children = Vec::with_capacity(NUM_DRAW_ACTIONS);
+    for (ai, action) in DrawAction::ALL.iter().enumerate() {
+        // BB transition pre->post for this action.
+        let matrix = transition_matrix(ctx, ai);
+        // child of the transition is opener's draw decision (BB now post).
+        let opener_draw = build_opener_draw(a, ctx, invested);
+        let trans = a.push(
+            [NUM_PRE, NUM_PRE],
+            NodeBody::Transition {
+                player: BB,
+                matrix,
+                child: opener_draw,
+            },
+            format!("bb-draw-{}", action.label()),
+        );
+        bb_children.push(trans);
+    }
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: BB,
+            children: bb_children,
+        },
+        "bb-draw",
+    )
+}
+
+/// Opener's draw decision (opener pre = 13, BB already post = 10).
+fn build_opener_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_PRE, NUM_POST];
+    let mut children = Vec::with_capacity(NUM_DRAW_ACTIONS);
+    for (ai, action) in DrawAction::ALL.iter().enumerate() {
+        let matrix = transition_matrix(ctx, ai);
+        let post = build_post_draw(a, ctx, invested);
+        let trans = a.push(
+            [NUM_PRE, NUM_POST],
+            NodeBody::Transition {
+                player: OPENER,
+                matrix,
+                child: post,
+            },
+            format!("opener-draw-{}", action.label()),
+        );
+        children.push(trans);
+    }
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: OPENER,
+            children,
+        },
+        "opener-draw",
+    )
+}
+
+// ---- post-draw ----
+
+/// After both draws: a post-draw betting round (if depth/chips allow) else showdown.
+fn build_post_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let rem0 = ctx.eff - invested[OPENER];
+    let rem1 = ctx.eff - invested[BB];
+    let betting = post_draw_betting_enabled(ctx) && rem0 > EPS && rem1 > EPS;
+    if !betting {
+        return showdown(a, ctx, invested);
+    }
+    // OOP (BB) acts first: Check or Bet.
+    build_pd_oop_first(a, ctx, invested)
+}
+
+fn build_pd_oop_first(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_POST, NUM_POST];
+    // Check -> opener acts.
+    let check = build_pd_ip_after_check(a, ctx, invested);
+    // Bet.
+    let mut children = vec![check];
+    if let Some(bet_to) = bet_to(ctx, invested, BB) {
+        let mut inv = invested;
+        inv[BB] = bet_to;
+        let after = build_pd_vs_bet(a, ctx, inv, OPENER);
+        children.push(after);
+    }
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: BB,
+            children,
+        },
+        "pd-bb",
+    )
+}
+
+fn build_pd_ip_after_check(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_POST, NUM_POST];
+    // Opener: Check (showdown) or Bet.
+    let check = showdown(a, ctx, invested);
+    let mut children = vec![check];
+    if let Some(bet_to) = bet_to(ctx, invested, OPENER) {
+        let mut inv = invested;
+        inv[OPENER] = bet_to;
+        let after = build_pd_vs_bet(a, ctx, inv, BB);
+        children.push(after);
+    }
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: OPENER,
+            children,
+        },
+        "pd-opener-check",
+    )
+}
+
+/// `caller` faces a bet from the other player: Fold, Call, or Jam.
+fn build_pd_vs_bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2], caller: usize) -> NodeId {
+    let sp = [NUM_POST, NUM_POST];
+    let bettor = 1 - caller;
+    let mut children = Vec::new();
+
+    // Fold: bettor wins.
+    let (o_net, b_net) = fold_nets(ctx, invested, caller);
+    children.push(fold_terminal(a, sp, o_net, b_net, "pd-fold"));
+
+    // Call: match, showdown.
+    let mut call_inv = invested;
+    call_inv[caller] = invested[bettor].min(ctx.eff);
+    children.push(showdown(a, ctx, call_inv));
+
+    // Jam (raise all-in) if there is room beyond the current bet.
+    if ctx.eff > invested[bettor] + EPS {
+        let mut inv = invested;
+        inv[caller] = ctx.eff;
+        let after = build_pd_vs_jam(a, ctx, inv, bettor);
+        children.push(after);
+    }
+
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: caller,
+            children,
+        },
+        "pd-vs-bet",
+    )
+}
+
+/// `caller` faces an all-in jam: Fold or Call.
+fn build_pd_vs_jam(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2], caller: usize) -> NodeId {
+    let sp = [NUM_POST, NUM_POST];
+    let jammer = 1 - caller;
+    let (o_net, b_net) = fold_nets(ctx, invested, caller);
+    let fold = fold_terminal(a, sp, o_net, b_net, "pd-fold-vjam");
+    let mut call_inv = invested;
+    call_inv[caller] = invested[jammer].min(ctx.eff);
+    let call = showdown(a, ctx, call_inv);
+    a.push(
+        sp,
+        NodeBody::Decision {
+            player: caller,
+            children: vec![fold, call],
+        },
+        "pd-vs-jam",
+    )
+}
+
+// ---- terminals ----
+
+fn showdown(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [NUM_POST, NUM_POST];
+    let p = pot(ctx, invested);
+    let mut p0 = vec![vec![0.0; NUM_POST]; NUM_POST];
+    let mut p1 = vec![vec![0.0; NUM_POST]; NUM_POST];
+    for b0 in 0..NUM_POST {
+        for b1 in 0..NUM_POST {
+            let eq0 = ctx.model.equity.share[b0][b1]; // opener equity
+            p0[b0][b1] = eq0 * p - invested[OPENER];
+            p1[b0][b1] = (1.0 - eq0) * p - invested[BB];
+        }
+    }
+    a.push(sp, NodeBody::Terminal { p0, p1 }, "showdown")
+}
+
+fn fold_terminal(
+    a: &mut TreeArena,
+    sp: [usize; 2],
+    opener_net: f64,
+    bb_net: f64,
+    label: &str,
+) -> NodeId {
+    let p0 = vec![vec![opener_net; sp[1]]; sp[0]];
+    let p1 = vec![vec![bb_net; sp[1]]; sp[0]];
+    a.push(sp, NodeBody::Terminal { p0, p1 }, label.to_string())
+}
+
+// ---- helpers ----
+
+fn pot(ctx: &Ctx, invested: [f64; 2]) -> f64 {
+    invested[OPENER] + invested[BB] + ctx.dead
+}
+
+/// Net results when `folder` folds. The folder always has the lower investment
+/// (they declined to match a bet), so the winner reclaims their own chips as part
+/// of the pot: `winner_net = pot - invested[winner] = invested[folder] + dead`,
+/// `folder_net = -invested[folder]`.
+fn fold_nets(ctx: &Ctx, invested: [f64; 2], folder: usize) -> (f64, f64) {
+    let winner = 1 - folder;
+    let p = pot(ctx, invested);
+    let mut net = [0.0; 2];
+    net[winner] = p - invested[winner];
+    net[folder] = -invested[folder];
+    (net[OPENER], net[BB])
+}
+
+fn post_draw_betting_enabled(ctx: &Ctx) -> bool {
+    // Mirrors Spot::has_post_draw_betting via the effective stack threshold.
+    ctx.eff >= 50.0
+}
+
+/// A raise "to" target, capped at the effective stack; `None` if there is no room
+/// to raise above the current level.
+fn raise_to(ctx: &Ctx, target: f64, current_to: f64) -> Option<f64> {
+    if ctx.eff <= current_to + EPS {
+        return None;
+    }
+    Some(target.min(ctx.eff).max(current_to))
+}
+
+fn cap(v: f64, eff: f64) -> f64 {
+    v.min(eff)
+}
+
+/// Post-draw bet "to" amount for `player`, or `None` if no chips to bet.
+fn bet_to(ctx: &Ctx, invested: [f64; 2], player: usize) -> Option<f64> {
+    let rem = ctx.eff - invested[player];
+    if rem <= EPS {
+        return None;
+    }
+    let p = pot(ctx, invested);
+    let bet = (ctx.sizes.post_draw_bet_frac * p).min(rem);
+    Some(invested[player] + bet)
+}
+
+/// The 13x10 transition matrix `T[pre][post]` for draw action index `ai`.
+fn transition_matrix(ctx: &Ctx, ai: usize) -> Matrix {
+    (0..NUM_PRE)
+        .map(|pre| ctx.model.transition.t[pre][ai].clone())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tiny_model() -> CardModel {
+        // Load the cached model; tests require it to be built once.
+        CardModel::load("../../ranges/card_model.json")
+            .or_else(|| CardModel::load("ranges/card_model.json"))
+            .expect("run `cargo run -p deuce-game --release --example build_model` first")
+    }
+
+    #[test]
+    fn tree_builds_and_is_bounded() {
+        let m = tiny_model();
+        for spot in Spot::all_for(Format::Cash) {
+            let tree = build_tree(spot, &m);
+            assert!(tree.nodes.len() > 10);
+            let isets = tree.infoset_count();
+            assert!(
+                isets < 100_000,
+                "infoset count {isets} too large for depth {}",
+                spot.depth_bb
+            );
+        }
+        for spot in Spot::all_for(Format::Mtt) {
+            let tree = build_tree(spot, &m);
+            assert!(tree.infoset_count() < 100_000);
+        }
+    }
+}
