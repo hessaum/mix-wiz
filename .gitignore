@@ -1,0 +1,7 @@
+/target
+**/*.rs.bk
+Cargo.lock
+node_modules
+web/dist
+.DS_Store
+*.log
