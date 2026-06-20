@@ -1,0 +1,20 @@
+[package]
+name = "deuce-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Batch solver + range exporter + spot inspector for the 2-7 GTO solver."
+
+[[bin]]
+name = "deuce"
+path = "src/main.rs"
+
+[dependencies]
+deuce-eval = { path = "../deuce-eval" }
+deuce-abstract = { path = "../deuce-abstract" }
+deuce-game = { path = "../deuce-game" }
+deuce-solver = { path = "../deuce-solver" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }

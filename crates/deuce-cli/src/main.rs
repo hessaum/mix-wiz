@@ -1,0 +1,203 @@
+//! `deuce` — command line for the 2-7 Single Draw GTO solver.
+//!
+//! Commands:
+//!   deuce build-model [path]              build + cache the card model
+//!   deuce solve-all [iters] [outdir]      solve every spot, write range JSON + manifest
+//!   deuce solve <cash|mtt> <depth> [it]   solve one spot, write its JSON
+//!   deuce inspect <cash|mtt> <depth> [it] solve one spot, print ranges to the terminal
+
+mod export;
+
+use deuce_game::abstraction::PreBucket;
+use deuce_game::tree::NodeBody;
+use deuce_game::{build_tree, CardModel, Format, Spot, CASH_DEPTHS, MTT_DEPTHS};
+use deuce_solver::solve;
+use export::{export_spot, spot_filename, Manifest};
+use rayon::prelude::*;
+
+const DEFAULT_ITERS: u64 = 8000;
+const MODEL_PATH: &str = "ranges/card_model.json";
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cmd = args.first().map(|s| s.as_str()).unwrap_or("help");
+    match cmd {
+        "build-model" => build_model(args.get(1).map(|s| s.as_str())),
+        "solve-all" => solve_all(
+            parse_iters(args.get(1)),
+            args.get(2).map(|s| s.as_str()).unwrap_or("ranges"),
+        ),
+        "solve" => solve_one(&args, false),
+        "inspect" => solve_one(&args, true),
+        _ => {
+            eprintln!("{}", USAGE);
+            std::process::exit(1);
+        }
+    }
+}
+
+const USAGE: &str = "\
+deuce — 2-7 Single Draw GTO solver
+
+  deuce build-model [path]                 build + cache the card model
+  deuce solve-all [iters] [outdir]         solve every spot -> JSON + manifest
+  deuce solve <cash|mtt> <depth> [iters]   solve one spot -> JSON
+  deuce inspect <cash|mtt> <depth> [iters] solve one spot -> terminal";
+
+fn parse_iters(s: Option<&String>) -> u64 {
+    s.and_then(|s| s.parse().ok()).unwrap_or(DEFAULT_ITERS)
+}
+
+fn parse_format(s: &str) -> Format {
+    match s.to_lowercase().as_str() {
+        "cash" => Format::Cash,
+        "mtt" => Format::Mtt,
+        other => {
+            eprintln!("unknown format '{other}' (expected cash|mtt)");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn load_model() -> CardModel {
+    CardModel::load(MODEL_PATH).unwrap_or_else(|| {
+        eprintln!("card model not found at {MODEL_PATH}; building it (one-time, ~3min)...");
+        let m = CardModel::load_or_build(MODEL_PATH);
+        eprintln!("done.");
+        m
+    })
+}
+
+fn build_model(path: Option<&str>) {
+    let path = path.unwrap_or(MODEL_PATH);
+    let t = std::time::Instant::now();
+    let m = CardModel::build();
+    m.save(path).expect("save model");
+    eprintln!("built + saved {path} in {:.1}s", t.elapsed().as_secs_f64());
+}
+
+fn all_spots() -> Vec<Spot> {
+    let mut v = Spot::all_for(Format::Cash);
+    v.extend(Spot::all_for(Format::Mtt));
+    v
+}
+
+fn solve_all(iters: u64, outdir: &str) {
+    let model = load_model();
+    std::fs::create_dir_all(outdir).expect("create outdir");
+    let spots = all_spots();
+
+    let t = std::time::Instant::now();
+    // Parallelize ACROSS spots; each solve is single-threaded + deterministic.
+    let results: Vec<(Spot, String, f64, f64)> = spots
+        .par_iter()
+        .map(|&spot| {
+            let rf = export_spot(spot, &model, iters);
+            let json = serde_json::to_string_pretty(&rf).expect("serialize");
+            let path = format!("{outdir}/{}", spot_filename(spot));
+            std::fs::write(&path, json).expect("write spot json");
+            (spot, path, rf.opener_ev_bb, rf.exploitability_mbb)
+        })
+        .collect();
+
+    let manifest = Manifest {
+        abstraction_version: model.abstraction_version,
+        iterations: iters,
+        cash_depths: CASH_DEPTHS.to_vec(),
+        mtt_depths: MTT_DEPTHS.to_vec(),
+    };
+    std::fs::write(
+        format!("{outdir}/manifest.json"),
+        serde_json::to_string_pretty(&manifest).unwrap(),
+    )
+    .expect("write manifest");
+
+    for (spot, path, ev, expl) in &results {
+        println!(
+            "{:<5} {:>3}bb  EV {:+.3}  expl {:>6.2} mbb  -> {}",
+            spot.format.slug(),
+            spot.depth_bb as u32,
+            ev,
+            expl,
+            path
+        );
+    }
+    println!(
+        "\nsolved {} spots ({} iters each) in {:.1}s -> {}/manifest.json",
+        results.len(),
+        iters,
+        t.elapsed().as_secs_f64(),
+        outdir
+    );
+}
+
+fn solve_one(args: &[String], print_only: bool) {
+    let format = parse_format(args.get(1).map(|s| s.as_str()).unwrap_or("cash"));
+    let depth: u32 = args
+        .get(2)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or_else(|| {
+            eprintln!("missing depth (bb)");
+            std::process::exit(1);
+        });
+    let iters = parse_iters(args.get(3));
+    let model = load_model();
+    let spot = Spot::new(format, depth);
+
+    if print_only {
+        inspect(spot, &model, iters);
+        return;
+    }
+    let rf = export_spot(spot, &model, iters);
+    let path = format!("ranges/{}", spot_filename(spot));
+    std::fs::create_dir_all("ranges").ok();
+    std::fs::write(&path, serde_json::to_string_pretty(&rf).unwrap()).unwrap();
+    println!(
+        "{} {}bb: EV {:+.3} bb, expl {:.2} mbb -> {}",
+        spot.format.slug(),
+        depth,
+        rf.opener_ev_bb,
+        rf.exploitability_mbb,
+        path
+    );
+}
+
+fn inspect(spot: Spot, model: &CardModel, iters: u64) {
+    let tree = build_tree(spot, model);
+    let sol = solve(&tree, iters);
+    println!(
+        "{} {}bb | nodes={} infosets={} | EV {:+.4} bb | expl {:.2} mbb\n",
+        spot.format.slug(),
+        spot.depth_bb as u32,
+        tree.nodes.len(),
+        tree.infoset_count(),
+        sol.opener_ev_bb,
+        sol.exploitability_mbb
+    );
+    let root = tree.root;
+    println!("== Opener RFI ==");
+    for (i, b) in PreBucket::ALL.iter().enumerate() {
+        println!(
+            "  {:<22} open {:>5.1}%",
+            b.label(),
+            sol.strategy(root, i)[1] * 100.0
+        );
+    }
+    let bb = match &tree.nodes[root].body {
+        NodeBody::Decision { children, .. } => children[1],
+        _ => unreachable!(),
+    };
+    println!("\n== BB vs open ==");
+    let na = sol.nactions(bb);
+    for (i, b) in PreBucket::ALL.iter().enumerate() {
+        let s = sol.strategy(bb, i);
+        let p3 = if na >= 3 { s[2] } else { 0.0 };
+        println!(
+            "  {:<22} fold {:>5.1}%  call {:>5.1}%  3bet {:>5.1}%",
+            b.label(),
+            s[0] * 100.0,
+            s[1] * 100.0,
+            p3 * 100.0
+        );
+    }
+}

@@ -1,0 +1,217 @@
+{
+  "format": "cash",
+  "depth_bb": 100,
+  "iterations": 8000,
+  "opener_ev_bb": 0.4028,
+  "exploitability_mbb": 0.0791,
+  "post_draw_betting": true,
+  "abstraction_version": 1,
+  "classes": [
+    {
+      "slug": "pat7",
+      "label": "Pat 7"
+    },
+    {
+      "slug": "pat8",
+      "label": "Pat 8"
+    },
+    {
+      "slug": "pat9",
+      "label": "Pat 9"
+    },
+    {
+      "slug": "pat10",
+      "label": "Pat 10"
+    },
+    {
+      "slug": "draw1_7",
+      "label": "1-card draw to 7"
+    },
+    {
+      "slug": "draw1_8",
+      "label": "1-card draw to 8"
+    },
+    {
+      "slug": "draw1_9",
+      "label": "1-card draw to 9"
+    },
+    {
+      "slug": "draw1_10",
+      "label": "1-card draw to 10"
+    },
+    {
+      "slug": "draw2_strong",
+      "label": "2-card draw (7/8)"
+    },
+    {
+      "slug": "draw2_weak",
+      "label": "2-card draw (9/10)"
+    },
+    {
+      "slug": "draw3_plus",
+      "label": "trash / 3+ draw"
+    }
+  ],
+  "ranges": {
+    "rfi": {
+      "draw1_10": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "draw1_7": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "draw1_8": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "draw1_9": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "draw2_strong": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "draw2_weak": {
+        "fold": 0.7968,
+        "open": 0.2032
+      },
+      "draw3_plus": {
+        "fold": 1.0,
+        "open": 0.0
+      },
+      "pat10": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "pat7": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "pat8": {
+        "fold": 0.0,
+        "open": 1.0
+      },
+      "pat9": {
+        "fold": 0.0,
+        "open": 1.0
+      }
+    },
+    "bb_3bet": {
+      "draw1_10": {
+        "3bet": 0.0367,
+        "call": 0.9633,
+        "fold": 0.0
+      },
+      "draw1_7": {
+        "3bet": 0.988,
+        "call": 0.012,
+        "fold": 0.0
+      },
+      "draw1_8": {
+        "3bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      },
+      "draw1_9": {
+        "3bet": 0.3508,
+        "call": 0.6492,
+        "fold": 0.0
+      },
+      "draw2_strong": {
+        "3bet": 0.0006,
+        "call": 0.9994,
+        "fold": 0.0
+      },
+      "draw2_weak": {
+        "3bet": 0.089,
+        "call": 0.4554,
+        "fold": 0.4556
+      },
+      "draw3_plus": {
+        "3bet": 0.0,
+        "call": 0.0,
+        "fold": 1.0
+      },
+      "pat10": {
+        "3bet": 0.9999,
+        "call": 0.0001,
+        "fold": 0.0
+      },
+      "pat7": {
+        "3bet": 0.9999,
+        "call": 0.0001,
+        "fold": 0.0
+      },
+      "pat8": {
+        "3bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      },
+      "pat9": {
+        "3bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      }
+    },
+    "opener_vs_3bet": {
+      "draw1_10": {
+        "4bet": 0.0508,
+        "call": 0.0,
+        "fold": 0.9492
+      },
+      "draw1_7": {
+        "4bet": 0.0001,
+        "call": 0.9999,
+        "fold": 0.0
+      },
+      "draw1_8": {
+        "4bet": 0.2331,
+        "call": 0.7669,
+        "fold": 0.0
+      },
+      "draw1_9": {
+        "4bet": 0.0251,
+        "call": 0.7673,
+        "fold": 0.2076
+      },
+      "draw2_strong": {
+        "4bet": 0.0001,
+        "call": 0.6466,
+        "fold": 0.3533
+      },
+      "draw2_weak": {
+        "4bet": 0.0001,
+        "call": 0.0,
+        "fold": 0.9999
+      },
+      "draw3_plus": {
+        "4bet": 0.0484,
+        "call": 0.0033,
+        "fold": 0.9483
+      },
+      "pat10": {
+        "4bet": 0.9998,
+        "call": 0.0002,
+        "fold": 0.0
+      },
+      "pat7": {
+        "4bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      },
+      "pat8": {
+        "4bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      },
+      "pat9": {
+        "4bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      }
+    }
+  }
+}
