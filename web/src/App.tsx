@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { RangeChart } from "./components/RangeChart";
+import { RangeStrip } from "./components/RangeStrip";
 import { HandLookup } from "./components/HandLookup";
 import { Quiz } from "./components/Quiz";
 import { DrawStrategy } from "./components/DrawStrategy";
 import { EquityPanel } from "./components/EquityPanel";
+import { SixMaxView } from "./components/SixMaxView";
 import {
   loadEquityResearch,
   loadManifest,
+  loadSixMax,
+  loadSixMaxManifest,
   loadSpot,
   SPOT_ACTIONS,
   SPOT_LABELS,
@@ -14,12 +18,15 @@ import {
   type Format,
   type Manifest,
   type RangeFile,
+  type SixMaxFile,
+  type SixMaxManifest,
   type SpotKey,
 } from "./lib/ranges";
 import "./App.css";
 
 const SPOTS: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
 type Tab = "strategy" | "draws" | "equity" | "trainer";
+type TableMode = "hu" | "sixmax";
 
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -30,11 +37,25 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("strategy");
   const [range, setRange] = useState<RangeFile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tableMode, setTableMode] = useState<TableMode>("hu");
+  const [sixManifest, setSixManifest] = useState<SixMaxManifest | null>(null);
+  const [sixSpot, setSixSpot] = useState<string>("");
+  const [sixFile, setSixFile] = useState<SixMaxFile | null>(null);
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
     loadEquityResearch().then(setResearch).catch(() => {});
+    loadSixMaxManifest().then((m) => {
+      setSixManifest(m);
+      if (m && m.spots.length) setSixSpot(m.spots[0]);
+    }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!sixSpot) return;
+    setSixFile(null);
+    loadSixMax(sixSpot).then(setSixFile).catch(() => {});
+  }, [sixSpot]);
 
   const depths = useMemo(() => {
     if (!manifest) return [];
@@ -60,12 +81,45 @@ export default function App() {
           <h1>
             Deuce-to-Seven <span>GTO</span>
           </h1>
-          <p className="tagline">2-7 Single Draw solver · CFR+ · heads-up + multiway equity</p>
+          <p className="tagline">2-7 Single Draw solver · CFR+ · heads-up + 6-max + multiway equity</p>
+        </div>
+        <div className="seg-toggle">
+          <button className={tableMode === "hu" ? "on" : ""} onClick={() => setTableMode("hu")}>
+            Heads-up
+          </button>
+          <button
+            className={tableMode === "sixmax" ? "on" : ""}
+            onClick={() => setTableMode("sixmax")}
+            disabled={!sixManifest}
+          >
+            6-max
+          </button>
         </div>
       </header>
 
       {error && <div className="error">Could not load ranges: {error}</div>}
 
+      {tableMode === "sixmax" && (
+        <section className="sixmax-wrap">
+          <div className="control">
+            <label>6-max spot</label>
+            <div className="chips">
+              {sixManifest?.spots.map((s) => (
+                <button key={s} className={`chip ${sixSpot === s ? "on" : ""}`} onClick={() => setSixSpot(s)}>
+                  {s.replace("_", " ").toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="panel" style={{ marginTop: 14 }}>
+            <h2>6-max preflop GTO — {sixSpot.replace("_", " ").toUpperCase()}</h2>
+            {sixFile ? <SixMaxView file={sixFile} /> : <div className="loading">Loading 6-max…</div>}
+          </div>
+        </section>
+      )}
+
+      {tableMode === "hu" && (
+      <>
       <section className="controls">
         <div className="control">
           <label>Format</label>
@@ -125,6 +179,8 @@ export default function App() {
           <div className="content-grid">
             <div className="panel">
               <h2>{SPOT_LABELS[spot]} — {format.toUpperCase()} {depth}bb</h2>
+              <RangeStrip range={range} spot={spot} />
+              <div className="divider" />
               <RangeChart range={range} spot={spot} />
             </div>
             <aside className="panel side">
@@ -157,6 +213,8 @@ export default function App() {
           </div>
         )}
       </main>
+      </>
+      )}
 
       <footer className="foot">
         <p>

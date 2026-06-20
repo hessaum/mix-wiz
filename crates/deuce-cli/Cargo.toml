@@ -15,6 +15,7 @@ deuce-eval = { path = "../deuce-eval" }
 deuce-abstract = { path = "../deuce-abstract" }
 deuce-game = { path = "../deuce-game" }
 deuce-solver = { path = "../deuce-solver" }
+deuce-sixmax = { path = "../deuce-sixmax" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 rayon = { workspace = true }

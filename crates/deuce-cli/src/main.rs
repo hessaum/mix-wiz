@@ -7,6 +7,7 @@
 //!   deuce inspect <cash|mtt> <depth> [it] solve one spot, print ranges to the terminal
 
 mod export;
+mod sixmax_export;
 
 use deuce_game::abstraction::PreBucket;
 use deuce_game::tree::NodeBody;
@@ -30,6 +31,7 @@ fn main() {
         ),
         "solve" => solve_one(&args, false),
         "inspect" => solve_one(&args, true),
+        "sixmax" => sixmax(parse_iters(args.get(1))),
         _ => {
             eprintln!("{}", USAGE);
             std::process::exit(1);
@@ -170,6 +172,49 @@ fn solve_one(args: &[String], print_only: bool) {
         rf.exploitability_mbb,
         path
     );
+}
+
+const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;
+
+fn sixmax(iters_arg: u64) {
+    use deuce_sixmax::BucketTable;
+    let iters = if iters_arg == DEFAULT_ITERS {
+        SIXMAX_DEFAULT_ITERS
+    } else {
+        iters_arg
+    };
+    let model = load_model();
+    eprintln!("building 6-max bucket table...");
+    let table = BucketTable::build();
+    std::fs::create_dir_all("ranges").ok();
+
+    // Representative depths (6-max preflop solves are expensive).
+    let spots: Vec<(Format, u32)> = vec![
+        (Format::Cash, 100),
+        (Format::Cash, 50),
+        (Format::Mtt, 40),
+        (Format::Mtt, 20),
+        (Format::Mtt, 10),
+    ];
+    let mut manifest_depths: Vec<(String, u32)> = Vec::new();
+    for (fmt, depth) in spots {
+        let t = std::time::Instant::now();
+        let f = sixmax_export::export_sixmax(fmt, depth, &table, &model, iters);
+        let path = format!("ranges/sixmax_{}_{}bb.json", fmt.slug(), depth);
+        std::fs::write(&path, serde_json::to_string_pretty(&f).unwrap()).unwrap();
+        manifest_depths.push((fmt.slug().to_string(), depth));
+        println!(
+            "6-max {} {}bb solved ({iters} iters) in {:.1}s -> {}",
+            fmt.slug(),
+            depth,
+            t.elapsed().as_secs_f64(),
+            path
+        );
+    }
+    // small manifest of available 6-max spots
+    let mani = serde_json::json!({ "spots": manifest_depths.iter().map(|(f,d)| format!("{}_{}bb", f, d)).collect::<Vec<_>>() });
+    std::fs::write("ranges/sixmax_manifest.json", serde_json::to_string_pretty(&mani).unwrap()).unwrap();
+    println!("wrote ranges/sixmax_manifest.json");
 }
 
 fn inspect(spot: Spot, model: &CardModel, iters: u64) {

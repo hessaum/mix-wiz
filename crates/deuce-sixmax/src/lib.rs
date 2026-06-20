@@ -535,3 +535,31 @@ pub fn rfi_history(seat: usize) -> u128 {
     }
     h
 }
+
+/// Build a history code from an in-order sequence of action constants.
+pub fn node_history(actions: &[usize]) -> u128 {
+    let mut h: u128 = 1;
+    for &a in actions {
+        h = h * 4 + (a as u128 + 1);
+    }
+    h
+}
+
+/// History for the node where `responder` faces a single open from `opener`
+/// (everyone between folds). `responder` must act after `opener`.
+pub fn vs_open_history(opener: usize, responder: usize) -> u128 {
+    let mut acts = Vec::new();
+    for _ in 0..opener {
+        acts.push(FOLD);
+    }
+    acts.push(RAISE); // opener opens
+    for _ in (opener + 1)..responder {
+        acts.push(FOLD);
+    }
+    node_history(&acts)
+}
+
+/// Action constants (exposed for read-out / labeling).
+pub const A_FOLD: usize = FOLD;
+pub const A_CALL: usize = CALL;
+pub const A_RAISE: usize = RAISE;

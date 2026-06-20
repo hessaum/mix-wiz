@@ -22,6 +22,7 @@ export interface RangeFile {
   post_draw_betting: boolean;
   abstraction_version: number;
   classes: ClassInfo[];
+  class_weights: Record<string, number>;
   ranges: {
     rfi: ClassTable;
     bb_3bet: ClassTable;
@@ -102,5 +103,42 @@ export async function loadSpot(format: Format, depth: number): Promise<RangeFile
 export async function loadEquityResearch(): Promise<EquityResearch> {
   const res = await fetch(`${base}ranges/equity_research.json`);
   if (!res.ok) throw new Error("failed to load equity research");
+  return res.json();
+}
+
+// ---- 6-max ----
+export interface SixMaxFile {
+  format: string;
+  depth_bb: number;
+  seats: number;
+  iterations: number;
+  positions: string[];
+  classes: ClassInfo[];
+  class_weights: Record<string, number>;
+  rfi: Record<string, ClassTable>; // position -> {class -> {fold, open}}
+  vs_open: Record<string, ClassTable>; // "OPENER_v_RESPONDER" -> {class -> {fold,call,3bet}}
+  note: string;
+}
+export interface SixMaxManifest {
+  spots: string[]; // e.g. ["cash_100bb", "mtt_40bb", ...]
+}
+export const RFI_ACTIONS = [
+  { key: "open", label: "Open", color: "#27c093" },
+  { key: "fold", label: "Fold", color: "#3a4255" },
+];
+export const RESPONSE_ACTIONS = [
+  { key: "3bet", label: "3-bet", color: "#27c093" },
+  { key: "call", label: "Call", color: "#3d8bfd" },
+  { key: "fold", label: "Fold", color: "#3a4255" },
+];
+
+export async function loadSixMaxManifest(): Promise<SixMaxManifest | null> {
+  const res = await fetch(`${base}ranges/sixmax_manifest.json`);
+  if (!res.ok) return null;
+  return res.json();
+}
+export async function loadSixMax(spot: string): Promise<SixMaxFile> {
+  const res = await fetch(`${base}ranges/sixmax_${spot}.json`);
+  if (!res.ok) throw new Error(`failed to load 6-max ${spot}`);
   return res.json();
 }
