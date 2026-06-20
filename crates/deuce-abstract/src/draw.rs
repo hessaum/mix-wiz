@@ -82,7 +82,7 @@ pub fn live_deck(dead: &[Card]) -> Vec<Card> {
 }
 
 /// Enumerate every `k`-combination of `items`, calling `f` with each.
-pub(crate) fn for_each_combo<T: Copy>(items: &[T], k: usize, mut f: impl FnMut(&[T])) {
+pub fn for_each_combo<T: Copy>(items: &[T], k: usize, mut f: impl FnMut(&[T])) {
     let n = items.len();
     if k > n {
         return;

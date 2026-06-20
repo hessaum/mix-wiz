@@ -86,6 +86,12 @@ impl LowballRank {
         self.0
     }
 
+    /// Reconstruct a rank from a raw packed code previously returned by [`Self::code`].
+    #[inline]
+    pub fn from_code_raw(code: u32) -> LowballRank {
+        LowballRank(code)
+    }
+
     /// The hand category.
     #[inline]
     pub fn category(self) -> Category {
@@ -124,6 +130,9 @@ fn pack(cat: Category, tb: [u8; 5]) -> LowballRank {
 
 /// Evaluate exactly five cards, returning their 2-7 lowball rank.
 ///
+/// Allocation-free: this is the innermost primitive of every precompute pass, so
+/// it uses only fixed-size stack arrays (no `Vec`, no heap).
+///
 /// # Panics
 /// Panics (in debug) if the five cards are not distinct.
 pub fn eval5(cards: [Card; 5]) -> LowballRank {
@@ -147,42 +156,93 @@ pub fn eval5(cards: [Card; 5]) -> LowballRank {
         counts[r as usize] += 1;
     }
 
-    // Build (count, rank) groups sorted by count desc, then rank desc.
-    // This yields the high-poker priority order used as tiebreaks.
-    let mut groups: Vec<(u8, u8)> = Vec::with_capacity(5);
+    // Build (count, rank) groups in rank-descending order, then a tiny stable
+    // insertion sort by count descending. Result: high-poker priority order.
+    let mut groups: [(u8, u8); 5] = [(0, 0); 5];
+    let mut ng = 0usize;
     for rank in (2u8..=14).rev() {
         let c = counts[rank as usize];
         if c > 0 {
-            groups.push((c, rank));
+            groups[ng] = (c, rank);
+            ng += 1;
         }
     }
-    groups.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    // stable insertion sort by count desc (preserves rank-desc within equal count)
+    for i in 1..ng {
+        let cur = groups[i];
+        let mut j = i;
+        while j > 0 && groups[j - 1].0 < cur.0 {
+            groups[j] = groups[j - 1];
+            j -= 1;
+        }
+        groups[j] = cur;
+    }
 
-    let pattern: Vec<u8> = groups.iter().map(|g| g.0).collect();
+    let is_straight = ng == 5 && (ranks[0] - ranks[4] == 4);
 
-    // Distinct-rank hands may be straights / flushes.
-    let is_straight = groups.len() == 5 && (ranks[0] - ranks[4] == 4);
-
-    let (cat, tb_ranks): (Category, Vec<u8>) = match pattern.as_slice() {
-        [1, 1, 1, 1, 1] => match (is_straight, is_flush) {
-            (true, true) => (Category::StraightFlush, vec![ranks[0]]),
-            (false, true) => (Category::Flush, ranks.to_vec()),
-            (true, false) => (Category::Straight, vec![ranks[0]]),
-            (false, false) => (Category::HighCard, ranks.to_vec()),
+    // Category from the group structure.
+    let cat = match ng {
+        5 => match (is_straight, is_flush) {
+            (true, true) => Category::StraightFlush,
+            (false, true) => Category::Flush,
+            (true, false) => Category::Straight,
+            (false, false) => Category::HighCard,
         },
-        [2, 1, 1, 1] => (Category::OnePair, groups.iter().map(|g| g.1).collect()),
-        [2, 2, 1] => (Category::TwoPair, groups.iter().map(|g| g.1).collect()),
-        [3, 1, 1] => (Category::ThreeOfAKind, groups.iter().map(|g| g.1).collect()),
-        [3, 2] => (Category::FullHouse, groups.iter().map(|g| g.1).collect()),
-        [4, 1] => (Category::FourOfAKind, groups.iter().map(|g| g.1).collect()),
-        other => unreachable!("impossible 5-card pattern {other:?}"),
+        4 => Category::OnePair,                                    // 2,1,1,1
+        3 if groups[0].0 == 3 => Category::ThreeOfAKind,           // 3,1,1
+        3 => Category::TwoPair,                                    // 2,2,1
+        2 if groups[0].0 == 4 => Category::FourOfAKind,            // 4,1
+        2 => Category::FullHouse,                                  // 3,2
+        _ => unreachable!("impossible group count {ng}"),
     };
 
+    // Tiebreaks: straights/straight flushes need only the high card; all other
+    // categories use the group ranks in priority order (which for no-pair hands
+    // equals the five ranks descending).
     let mut tb = [0u8; 5];
-    for (i, r) in tb_ranks.into_iter().enumerate() {
-        tb[i] = r;
+    match cat {
+        Category::Straight | Category::StraightFlush => tb[0] = ranks[0],
+        _ => {
+            for i in 0..ng {
+                tb[i] = groups[i].1;
+            }
+        }
     }
     pack(cat, tb)
+}
+
+/// Enumerate every distinct 2-7 hand-strength class with its combination count.
+///
+/// Iterates all C(52,5) hands once and groups by [`LowballRank`]. Returns the
+/// 7,462 classes sorted best (lowest) to worst, each paired with the number of
+/// five-card combinations it contains. Used to build equity tables exactly.
+pub fn rank_classes() -> Vec<(LowballRank, u64)> {
+    use std::collections::HashMap;
+    let mut map: HashMap<u32, u64> = HashMap::with_capacity(8192);
+    for a in 0..52u8 {
+        for b in (a + 1)..52 {
+            for c in (b + 1)..52 {
+                for d in (c + 1)..52 {
+                    for e in (d + 1)..52 {
+                        let r = eval5([
+                            Card::from_index(a),
+                            Card::from_index(b),
+                            Card::from_index(c),
+                            Card::from_index(d),
+                            Card::from_index(e),
+                        ]);
+                        *map.entry(r.code()).or_insert(0) += 1;
+                    }
+                }
+            }
+        }
+    }
+    let mut out: Vec<(LowballRank, u64)> = map
+        .into_iter()
+        .map(|(code, n)| (LowballRank::from_code_raw(code), n))
+        .collect();
+    out.sort_by_key(|(r, _)| r.code());
+    out
 }
 
 /// Convenience wrapper for a 5-card slice.

@@ -1,0 +1,14 @@
+[package]
+name = "deuce-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Card abstraction, equity table, transition matrix, and betting-tree for the 2-7 solver."
+
+[dependencies]
+deuce-eval = { path = "../deuce-eval" }
+deuce-abstract = { path = "../deuce-abstract" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rayon = { workspace = true }

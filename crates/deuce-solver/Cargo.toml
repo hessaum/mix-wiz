@@ -1,0 +1,11 @@
+[package]
+name = "deuce-solver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Deterministic vector CFR+ engine for the 2-7 game tree, with exploitability."
+
+[dependencies]
+deuce-game = { path = "../deuce-game" }
+serde = { workspace = true }

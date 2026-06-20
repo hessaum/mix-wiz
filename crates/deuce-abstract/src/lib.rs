@@ -11,8 +11,8 @@ pub mod equity;
 pub mod taxonomy;
 
 pub use draw::{
-    default_benchmark, draw_distribution, is_x_low_or_better, live_deck, recommended_draw,
-    DrawDecision, DrawStats,
+    default_benchmark, draw_distribution, for_each_combo, is_x_low_or_better, live_deck,
+    recommended_draw, DrawDecision, DrawStats,
 };
 pub use equity::{equity_after_draw, equity_multiway, Equity, SplitMix64};
 pub use taxonomy::{best_low_high, classify, classify_with_dead, HandClass};

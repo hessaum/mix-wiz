@@ -1,0 +1,22 @@
+//! `deuce-game` — card abstraction, equity table, transition matrix, and the
+//! betting-tree definitions consumed by the CFR solver.
+//!
+//! All heavy card math (equity table, transition matrix) is a one-time precompute
+//! that happens *outside* the solver hot loop; the solver only does array lookups.
+
+pub mod abstraction;
+pub mod config;
+pub mod equity_table;
+pub mod precompute;
+pub mod tree;
+
+pub use abstraction::{
+    classify_refined, post_bucket, post_bucket_of, PostBucket, PreBucket,
+};
+pub use config::{BetSizes, Format, Spot, CASH_DEPTHS, MTT_DEPTHS};
+pub use equity_table::{EquityTable, NUM_POST};
+pub use precompute::{
+    all_hands, CardModel, DrawAction, TransitionMatrix, ABSTRACTION_VERSION, NUM_DRAW_ACTIONS,
+    NUM_PRE,
+};
+pub use tree::{Matrix, Node, NodeBody, NodeId, Tree, TreeArena};

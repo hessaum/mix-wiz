@@ -104,6 +104,22 @@ fn exhaustive_combo_and_class_counts() {
 }
 
 #[test]
+fn rank_classes_match_exhaustive_enumeration() {
+    let classes = deuce_eval::rank_classes();
+    assert_eq!(classes.len(), 7462, "must enumerate exactly 7462 classes");
+    // weights must sum to the total number of 5-card hands
+    let total: u64 = classes.iter().map(|(_, w)| *w).sum();
+    assert_eq!(total, 2_598_960);
+    // sorted best-first: the first class is the wheel with 1020 combos
+    assert_eq!(classes[0].1, 1020);
+    assert_eq!(classes[0].0.tiebreaks(), [7, 5, 4, 3, 2]);
+    // strictly increasing codes (distinct, sorted)
+    for w in classes.windows(2) {
+        assert!(w[0].0.code() < w[1].0.code());
+    }
+}
+
+#[test]
 fn the_wheel_is_the_unique_global_minimum() {
     // 7-5-4-3-2 offsuit must be the single best (lowest LowballRank) hand.
     let mut best: Option<LowballRank> = None;
