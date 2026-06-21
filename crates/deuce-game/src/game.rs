@@ -51,24 +51,27 @@ pub trait Game: Sync {
     /// `k` (the discard maximizing this game's objective), enumerated exactly over
     /// all completions. `k == 0` is a point mass at the made hand's post-bucket.
     fn best_draw_post_dist(&self, hand: [Card; 5], k: usize) -> Vec<f64>;
+
+    /// Build the post-bucket showdown equity table. Default: a single-winner table
+    /// from [`strength`](Self::strength). Split-pot games (Badeucy/Badacey) override
+    /// this to average two independent single-winner tables (low + badugi).
+    fn build_equity(&self) -> Vec<Vec<f64>> {
+        single_winner_equity(self.num_post(), |h| self.strength(h), |h| self.post_bucket(h))
+    }
 }
 
-use crate::precompute::{CardModel, DrawAction, TransitionMatrix, ABSTRACTION_VERSION};
-use crate::EquityTable;
-use rayon::prelude::*;
-
-/// Build the showdown equity table for a game: `share[a][b]` = pot share of a hand
-/// in post-bucket `a` versus one in post-bucket `b`. Computed exactly by grouping
-/// all hands into strength-classes (hands of equal strength share a post-bucket)
-/// and accumulating weighted win/tie over class pairs.
-pub fn build_equity_for(game: &dyn Game) -> Vec<Vec<f64>> {
-    let np = game.num_post();
+/// Build a single-winner post-bucket equity table from a strength function and a
+/// post-bucketing, grouping hands into strength-classes for an exact O(C^2) pass.
+pub fn single_winner_equity(
+    num_post: usize,
+    strength: impl Fn([Card; 5]) -> u32 + Sync,
+    post: impl Fn([Card; 5]) -> usize + Sync,
+) -> Vec<Vec<f64>> {
     let hands = crate::all_hands();
     let pairs: Vec<(u32, u8)> = hands
         .par_iter()
-        .map(|&h| (game.strength(h), game.post_bucket(h) as u8))
+        .map(|&h| (strength(h), post(h) as u8))
         .collect();
-
     use std::collections::HashMap;
     let mut map: HashMap<u32, (u8, u128)> = HashMap::with_capacity(8192);
     for (s, pb) in pairs {
@@ -78,16 +81,14 @@ pub fn build_equity_for(game: &dyn Game) -> Vec<Vec<f64>> {
     let mut classes: Vec<(u32, u8, u128)> =
         map.into_iter().map(|(s, (pb, w))| (s, pb, w)).collect();
     classes.sort_by_key(|c| c.0);
-    let n = classes.len();
 
-    let mut win = vec![vec![0u128; np]; np];
-    let mut tie = vec![vec![0u128; np]; np];
-    let mut tot = vec![vec![0u128; np]; np];
-    for i in 0..n {
-        let (si, pbi, wi) = classes[i];
-        let (pbi, wi) = (pbi as usize, wi);
-        for class_j in classes.iter() {
-            let (sj, pbj, wj) = (class_j.0, class_j.1 as usize, class_j.2);
+    let mut win = vec![vec![0u128; num_post]; num_post];
+    let mut tie = vec![vec![0u128; num_post]; num_post];
+    let mut tot = vec![vec![0u128; num_post]; num_post];
+    for &(si, pbi, wi) in &classes {
+        let pbi = pbi as usize;
+        for &(sj, pbj, wj) in &classes {
+            let pbj = pbj as usize;
             let w = wi * wj;
             tot[pbi][pbj] += w;
             if si > sj {
@@ -97,10 +98,9 @@ pub fn build_equity_for(game: &dyn Game) -> Vec<Vec<f64>> {
             }
         }
     }
-
-    let mut share = vec![vec![0.0f64; np]; np];
-    for a in 0..np {
-        for b in 0..np {
+    let mut share = vec![vec![0.0f64; num_post]; num_post];
+    for a in 0..num_post {
+        for b in 0..num_post {
             let t = tot[a][b];
             share[a][b] = if t == 0 {
                 0.5
@@ -111,6 +111,10 @@ pub fn build_equity_for(game: &dyn Game) -> Vec<Vec<f64>> {
     }
     share
 }
+
+use crate::precompute::{CardModel, DrawAction, TransitionMatrix, ABSTRACTION_VERSION};
+use crate::EquityTable;
+use rayon::prelude::*;
 
 /// Build the full stack-independent [`CardModel`] for a game: pre-bucket priors,
 /// the draw transition matrix, and the equity table. This is the one-time
@@ -178,7 +182,7 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
         pre_prior,
         transition: TransitionMatrix { t },
         equity: EquityTable {
-            share: build_equity_for(game),
+            share: game.build_equity(),
         },
         abstraction_version: ABSTRACTION_VERSION,
     }

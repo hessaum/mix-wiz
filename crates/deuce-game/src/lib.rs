@@ -24,7 +24,7 @@ pub use precompute::{
     NUM_PRE,
 };
 pub use analysis::{equity_research, EquityResearch};
-pub use game::{build_card_model, build_equity_for, Game};
-pub use games::{FiveHigh, FiveLow};
+pub use game::{build_card_model, single_winner_equity, Game};
+pub use games::{FiveHigh, FiveLow, SplitDraw};
 pub use tree::{Matrix, Node, NodeBody, NodeId, Tree, TreeArena};
 pub use tree_build::build_tree;

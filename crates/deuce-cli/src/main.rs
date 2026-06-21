@@ -183,6 +183,8 @@ fn game_by_slug(slug: &str) -> Option<Box<dyn deuce_game::Game>> {
     match slug {
         "a5" => Some(Box::new(deuce_game::FiveLow)),
         "high" => Some(Box::new(deuce_game::FiveHigh)),
+        "badeucy" => Some(Box::new(deuce_game::SplitDraw::badeucy())),
+        "badacey" => Some(Box::new(deuce_game::SplitDraw::badacey())),
         _ => None,
     }
 }
