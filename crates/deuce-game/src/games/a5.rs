@@ -316,3 +316,4 @@ mod tests {
         assert_eq!(post_bucket_of(h("2s 2d 5c 4h 3s")), 8); // pair
     }
 }
+

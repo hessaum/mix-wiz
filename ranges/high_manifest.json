@@ -1,0 +1,21 @@
+{
+  "cash_depths": [
+    200,
+    150,
+    100,
+    50,
+    25
+  ],
+  "iterations": 60000,
+  "mtt_depths": [
+    100,
+    75,
+    50,
+    40,
+    30,
+    20,
+    10
+  ],
+  "name": "5-Card High Draw",
+  "slug": "high"
+}

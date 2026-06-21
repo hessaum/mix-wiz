@@ -2,8 +2,8 @@
   "format": "cash",
   "depth_bb": 25,
   "iterations": 60000,
-  "opener_ev_bb": 0.3071,
-  "exploitability_mbb": 0.0001,
+  "opener_ev_bb": 0.2127,
+  "exploitability_mbb": 0.0033,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -73,44 +73,44 @@
   "ranges": {
     "rfi": {
       "draw1_6": {
-        "fold": 0.0,
-        "open": 1.0
+        "fold": 1.0,
+        "open": 0.0
       },
       "draw1_7": {
-        "fold": 0.0,
-        "open": 1.0
+        "fold": 1.0,
+        "open": 0.0
       },
       "draw1_8": {
         "fold": 0.0,
         "open": 1.0
       },
       "draw1_rough": {
-        "fold": 0.8524,
-        "open": 0.1476
-      },
-      "draw2_strong": {
         "fold": 0.0,
         "open": 1.0
       },
-      "draw2_weak": {
+      "draw2_strong": {
         "fold": 1.0,
         "open": 0.0
       },
+      "draw2_weak": {
+        "fold": 0.0,
+        "open": 1.0
+      },
       "draw3_plus": {
-        "fold": 1.0,
-        "open": 0.0
+        "fold": 0.0,
+        "open": 1.0
       },
       "pat10": {
         "fold": 0.0,
         "open": 1.0
       },
       "pat6": {
-        "fold": 0.0,
-        "open": 1.0
+        "fold": 1.0,
+        "open": 0.0
       },
       "pat7": {
-        "fold": 0.0,
-        "open": 1.0
+        "fold": 1.0,
+        "open": 0.0
       },
       "pat8": {
         "fold": 0.0,
@@ -123,13 +123,13 @@
     },
     "bb_3bet": {
       "draw1_6": {
-        "3bet": 1.0,
-        "call": 0.0,
+        "3bet": 0.0,
+        "call": 1.0,
         "fold": 0.0
       },
       "draw1_7": {
-        "3bet": 1.0,
-        "call": 0.0,
+        "3bet": 0.0,
+        "call": 1.0,
         "fold": 0.0
       },
       "draw1_8": {
@@ -148,33 +148,33 @@
         "fold": 0.0
       },
       "draw2_weak": {
+        "3bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      },
+      "draw3_plus": {
+        "3bet": 1.0,
+        "call": 0.0,
+        "fold": 0.0
+      },
+      "pat10": {
         "3bet": 0.0,
         "call": 1.0,
         "fold": 0.0
       },
-      "draw3_plus": {
-        "3bet": 0.0,
-        "call": 0.1111,
-        "fold": 0.8889
-      },
-      "pat10": {
-        "3bet": 0.2904,
-        "call": 0.7096,
-        "fold": 0.0
-      },
       "pat6": {
-        "3bet": 1.0,
-        "call": 0.0,
+        "3bet": 0.0,
+        "call": 1.0,
         "fold": 0.0
       },
       "pat7": {
-        "3bet": 1.0,
-        "call": 0.0,
+        "3bet": 0.0,
+        "call": 1.0,
         "fold": 0.0
       },
       "pat8": {
-        "3bet": 1.0,
-        "call": 0.0,
+        "3bet": 0.0,
+        "call": 1.0,
         "fold": 0.0
       },
       "pat9": {
@@ -185,14 +185,14 @@
     },
     "opener_vs_3bet": {
       "draw1_6": {
-        "4bet": 0.2981,
-        "call": 0.7019,
-        "fold": 0.0
+        "4bet": 0.3333,
+        "call": 0.3333,
+        "fold": 0.3333
       },
       "draw1_7": {
-        "4bet": 0.0,
-        "call": 1.0,
-        "fold": 0.0
+        "4bet": 0.3333,
+        "call": 0.3333,
+        "fold": 0.3333
       },
       "draw1_8": {
         "4bet": 0.0,
@@ -201,23 +201,23 @@
       },
       "draw1_rough": {
         "4bet": 0.0,
-        "call": 0.0,
-        "fold": 1.0
+        "call": 1.0,
+        "fold": 0.0
       },
       "draw2_strong": {
-        "4bet": 0.0,
-        "call": 0.0,
-        "fold": 1.0
+        "4bet": 0.3333,
+        "call": 0.3333,
+        "fold": 0.3333
       },
       "draw2_weak": {
-        "4bet": 0.011,
-        "call": 0.379,
-        "fold": 0.61
+        "4bet": 0.9999,
+        "call": 0.0001,
+        "fold": 0.0
       },
       "draw3_plus": {
-        "4bet": 0.0447,
-        "call": 0.2977,
-        "fold": 0.6576
+        "4bet": 0.0,
+        "call": 1.0,
+        "fold": 0.0
       },
       "pat10": {
         "4bet": 0.0,
@@ -225,23 +225,23 @@
         "fold": 0.0
       },
       "pat6": {
-        "4bet": 1.0,
-        "call": 0.0,
-        "fold": 0.0
+        "4bet": 0.3333,
+        "call": 0.3333,
+        "fold": 0.3333
       },
       "pat7": {
-        "4bet": 1.0,
-        "call": 0.0,
-        "fold": 0.0
+        "4bet": 0.3333,
+        "call": 0.3333,
+        "fold": 0.3333
       },
       "pat8": {
-        "4bet": 1.0,
-        "call": 0.0,
+        "4bet": 0.0,
+        "call": 1.0,
         "fold": 0.0
       },
       "pat9": {
-        "4bet": 0.3658,
-        "call": 0.6342,
+        "4bet": 1.0,
+        "call": 0.0,
         "fold": 0.0
       }
     }
@@ -249,20 +249,20 @@
   "draws": {
     "oop": {
       "draw1_6": {
-        "draw1": 0.996,
-        "draw2": 0.0013,
-        "draw3": 0.0013,
-        "pat": 0.0013
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "draw1_7": {
-        "draw1": 0.9997,
-        "draw2": 0.0001,
-        "draw3": 0.0001,
-        "pat": 0.0001
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "draw1_8": {
-        "draw1": 1.0,
-        "draw2": 0.0,
+        "draw1": 0.0,
+        "draw2": 1.0,
         "draw3": 0.0,
         "pat": 0.0
       },
@@ -279,120 +279,120 @@
         "pat": 0.0
       },
       "draw2_weak": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 1.0,
-        "pat": 0.0
+        "draw1": 0.3479,
+        "draw2": 0.5732,
+        "draw3": 0.0395,
+        "pat": 0.0395
       },
       "draw3_plus": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 1.0,
-        "pat": 0.0
+        "draw1": 0.0186,
+        "draw2": 0.8987,
+        "draw3": 0.0687,
+        "pat": 0.014
       },
       "pat10": {
         "draw1": 0.0,
-        "draw2": 0.0,
+        "draw2": 1.0,
         "draw3": 0.0,
-        "pat": 1.0
+        "pat": 0.0
       },
       "pat6": {
-        "draw1": 0.25,
-        "draw2": 0.25,
-        "draw3": 0.25,
-        "pat": 0.25
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "pat7": {
-        "draw1": 0.25,
-        "draw2": 0.25,
-        "draw3": 0.25,
-        "pat": 0.25
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "pat8": {
-        "draw1": 0.25,
-        "draw2": 0.25,
-        "draw3": 0.25,
-        "pat": 0.25
+        "draw1": 0.0,
+        "draw2": 1.0,
+        "draw3": 0.0,
+        "pat": 0.0
       },
       "pat9": {
-        "draw1": 0.25,
-        "draw2": 0.25,
-        "draw3": 0.25,
-        "pat": 0.25
+        "draw1": 0.6855,
+        "draw2": 0.2231,
+        "draw3": 0.0457,
+        "pat": 0.0457
       }
     },
     "ip": {
       "draw1_6": {
-        "draw1": 1.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 0.0
+        "draw1": 0.25,
+        "draw2": 0.25,
+        "draw3": 0.25,
+        "pat": 0.25
       },
       "draw1_7": {
-        "draw1": 1.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 0.0
+        "draw1": 0.25,
+        "draw2": 0.25,
+        "draw3": 0.25,
+        "pat": 0.25
       },
       "draw1_8": {
-        "draw1": 1.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 0.0
+        "draw1": 0.0035,
+        "draw2": 0.9895,
+        "draw3": 0.0035,
+        "pat": 0.0035
       },
       "draw1_rough": {
-        "draw1": 0.0,
-        "draw2": 1.0,
-        "draw3": 0.0,
-        "pat": 0.0
+        "draw1": 0.0035,
+        "draw2": 0.9895,
+        "draw3": 0.0035,
+        "pat": 0.0035
       },
       "draw2_strong": {
-        "draw1": 0.0,
-        "draw2": 1.0,
-        "draw3": 0.0,
-        "pat": 0.0
+        "draw1": 0.25,
+        "draw2": 0.25,
+        "draw3": 0.25,
+        "pat": 0.25
       },
       "draw2_weak": {
-        "draw1": 0.0082,
-        "draw2": 0.0082,
-        "draw3": 0.9753,
-        "pat": 0.0082
+        "draw1": 0.0035,
+        "draw2": 0.9895,
+        "draw3": 0.0035,
+        "pat": 0.0035
       },
       "draw3_plus": {
-        "draw1": 0.0335,
-        "draw2": 0.0335,
-        "draw3": 0.8995,
-        "pat": 0.0335
+        "draw1": 0.0035,
+        "draw2": 0.9895,
+        "draw3": 0.0035,
+        "pat": 0.0035
       },
       "pat10": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 1.0
+        "draw1": 0.0035,
+        "draw2": 0.9895,
+        "draw3": 0.0035,
+        "pat": 0.0035
       },
       "pat6": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 1.0
+        "draw1": 0.25,
+        "draw2": 0.25,
+        "draw3": 0.25,
+        "pat": 0.25
       },
       "pat7": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 1.0
+        "draw1": 0.25,
+        "draw2": 0.25,
+        "draw3": 0.25,
+        "pat": 0.25
       },
       "pat8": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 1.0
+        "draw1": 0.0035,
+        "draw2": 0.9895,
+        "draw3": 0.0035,
+        "pat": 0.0035
       },
       "pat9": {
-        "draw1": 0.0,
-        "draw2": 0.0,
-        "draw3": 0.0,
-        "pat": 1.0
+        "draw1": 0.9895,
+        "draw2": 0.0035,
+        "draw3": 0.0035,
+        "pat": 0.0035
       }
     }
   }

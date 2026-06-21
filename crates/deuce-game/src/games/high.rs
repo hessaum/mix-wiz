@@ -7,29 +7,29 @@
 use crate::game::Game;
 use deuce_eval::{high_strength, Card};
 
-pub const NUM_PRE: usize = 12;
+pub const NUM_PRE: usize = 11;
 pub const NUM_POST: usize = 10;
 
-// pre-bucket indices
-const MADE_STRONG: usize = 0; // straight or better (stand pat)
-const TRIPS: usize = 1;
-const TWO_PAIR: usize = 2;
-const HIGH_PAIR: usize = 3; // pair JJ+
-const LOW_PAIR: usize = 4; // pair 2..T
-const FLUSH_DRAW: usize = 5; // 4 to a flush
-const OESD: usize = 6; // open-ended straight draw (4 consecutive)
-const GUTSHOT: usize = 7; // inside straight draw
-const TWO_BROADWAY: usize = 8; // two+ broadway cards (T+), no pair/draw
-const TRASH: usize = 9;
-const QUADS_FH: usize = 10; // quads or full house (made, pat) — split from MADE_STRONG top
-const PAT_FLUSH_STRAIGHT: usize = 11; // flush/straight (made, pat)
+// pre-bucket indices (best-first)
+const QUADS_FH: usize = 0; // quads or full house (pat)
+const PAT_FLUSH_STRAIGHT: usize = 1; // flush / straight / straight flush (pat)
+const TRIPS: usize = 2;
+const TWO_PAIR: usize = 3;
+const HIGH_PAIR: usize = 4; // pair JJ+
+const LOW_PAIR: usize = 5; // pair 2..T
+const FLUSH_DRAW: usize = 6; // 4 to a flush
+const OESD: usize = 7; // open-ended straight draw (4 consecutive)
+const GUTSHOT: usize = 8; // inside straight draw
+const TWO_BROADWAY: usize = 9; // two+ broadway cards (T+), no pair/draw
+const TRASH: usize = 10;
 
 const PRE_SLUGS: [&str; NUM_PRE] = [
-    "made_strong", "trips", "two_pair", "high_pair", "low_pair", "flush_draw", "oesd",
-    "gutshot", "two_broadway", "trash", "quads_fh", "pat_flush_straight",
+    "quads_fh", "pat_flush_straight", "trips", "two_pair", "high_pair", "low_pair", "flush_draw",
+    "oesd", "gutshot", "two_broadway", "trash",
 ];
 const PRE_LABELS: [&str; NUM_PRE] = [
-    "straight+ (pat)",
+    "quads / full house",
+    "flush / straight (pat)",
     "trips",
     "two pair",
     "high pair (JJ+)",
@@ -39,8 +39,6 @@ const PRE_LABELS: [&str; NUM_PRE] = [
     "gutshot",
     "two broadway",
     "trash",
-    "quads / full house",
-    "flush / straight (pat)",
 ];
 
 const POST_LABELS: [&str; NUM_POST] = [
@@ -120,8 +118,11 @@ fn straight_draw(hand: [Card; 5]) -> (bool, bool) {
             // determine if the 4 present are consecutive (open-ended) vs gap
             let ranks: Vec<u8> = (lo..lo + 5).filter(|&r| present[r as usize]).collect();
             let consecutive = ranks[3] - ranks[0] == 3;
-            if consecutive {
-                // open-ended only if not at the extreme edges (A-high/low ends are one-way)
+            // A 4-run is only truly open-ended if both ends can extend inside the
+            // straight space (ace-low index 1 .. ace-high index 14). The edge runs
+            // A-2-3-4 (ranks 1..4) and J-Q-K-A (ranks 11..14) are one-way -> gutshot.
+            let open_ended = consecutive && ranks[0] > 1 && ranks[3] < 14;
+            if open_ended {
                 best_oesd = true;
             } else {
                 best_gut = true;
@@ -165,8 +166,6 @@ fn pre_bucket_of(hand: [Card; 5]) -> usize {
         TRASH
     }
 }
-
-const _: () = assert!(MADE_STRONG == 0); // keep index referenced
 
 /// Natural draw count per pre-bucket for high draw.
 fn natural_draw_of(pre: usize) -> usize {
@@ -268,6 +267,16 @@ mod tests {
         assert_eq!(pre_bucket_of(h("6s 7d 8c 9h 2s")), OESD);
         // trash
         assert_eq!(pre_bucket_of(h("2s 5d 8c 3h 7s")), TRASH);
+    }
+
+    #[test]
+    fn edge_runs_are_gutshots_not_open_enders() {
+        // A-2-3-4 (only a 5 completes) and J-Q-K-A (only a T completes) are one-way.
+        assert_eq!(pre_bucket_of(h("As 2d 3c 4h 9s")), GUTSHOT);
+        assert_eq!(pre_bucket_of(h("Js Qd Kc Ah 3s")), GUTSHOT);
+        // genuine two-way edge runs stay OESD
+        assert_eq!(pre_bucket_of(h("2s 3d 4c 5h 9s")), OESD); // A or 6 completes
+        assert_eq!(pre_bucket_of(h("Ts Jd Qc Kh 3s")), OESD); // 9 or A completes
     }
 
     #[test]
