@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SixMaxFile } from "../lib/ranges";
 import { RFI_ACTIONS, RESPONSE_ACTIONS } from "../lib/ranges";
+import { SixMaxTrainer } from "./SixMaxTrainer";
 
 interface Props {
   file: SixMaxFile;
@@ -53,7 +54,7 @@ export function SixMaxView({ file }: Props) {
   // order by seat (UTG..SB), excluding BB which has no RFI
   const rfiPositions = file.positions.filter((p) => file.rfi[p]);
   const vsKeys = Object.keys(file.vs_open);
-  const [view, setView] = useState<"rfi" | "vs">("rfi");
+  const [view, setView] = useState<"rfi" | "vs" | "trainer">("rfi");
   const [vsKey, setVsKey] = useState<string>(vsKeys[0] ?? "");
 
   return (
@@ -65,8 +66,15 @@ export function SixMaxView({ file }: Props) {
         <button className={view === "vs" ? "on" : ""} onClick={() => setView("vs")}>
           Responses vs open
         </button>
+        <button className={view === "trainer" ? "on" : ""} onClick={() => setView("trainer")}>
+          Trainer
+        </button>
       </div>
 
+      {view === "trainer" && <SixMaxTrainer file={file} />}
+
+      {view !== "trainer" && (
+      <>
       <div className="legend">
         {(view === "rfi" ? RFI_ACTIONS : RESPONSE_ACTIONS).map((a) => (
           <span className="legend-item" key={a.key}>
@@ -106,6 +114,8 @@ export function SixMaxView({ file }: Props) {
             {vsKey && <Strip file={file} table={file.vs_open[vsKey]} actions={RESPONSE_ACTIONS} />}
           </div>
         </div>
+      )}
+      </>
       )}
 
       <p className="muted small foot-note">{file.note}</p>

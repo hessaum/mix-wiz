@@ -54,10 +54,10 @@
   ],
   "class_weights": {
     "flush_draw": 0.0295,
-    "gutshot": 0.0724,
+    "gutshot": 0.0783,
     "high_pair": 0.13,
     "low_pair": 0.2925,
-    "oesd": 0.0292,
+    "oesd": 0.0233,
     "pat_flush_straight": 0.0059,
     "quads_fh": 0.0017,
     "trash": 0.0953,
@@ -242,10 +242,10 @@
         "pat": 0.0
       },
       "high_pair": {
-        "draw1": 0.5346,
-        "draw2": 0.42,
-        "draw3": 0.0257,
-        "pat": 0.0197
+        "draw1": 0.5348,
+        "draw2": 0.4199,
+        "draw3": 0.0256,
+        "pat": 0.0196
       },
       "low_pair": {
         "draw1": 1.0,
@@ -278,8 +278,8 @@
         "pat": 0.0
       },
       "trips": {
-        "draw1": 0.9987,
-        "draw2": 0.0012,
+        "draw1": 0.9986,
+        "draw2": 0.0013,
         "draw3": 0.0,
         "pat": 0.0
       },
