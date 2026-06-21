@@ -52,8 +52,23 @@ export function SixMaxView({ file }: Props) {
   const [view, setView] = useState<"strategy" | "trainer">("strategy");
   const openers = file.positions.filter((p) => file.rfi[p]); // UTG..SB
   const [pos, setPos] = useState<string>(openers[0] ?? file.positions[0]);
-  // line: "rfi" | opener key for a defend spot ("OPENER_v_<pos>")
+  // line: "rfi" | a vs_open key ("OPENER_v_<pos>") | "<key>_3bet"
   const [line, setLine] = useState<"rfi" | string>("rfi");
+
+  // defend lines available for the selected position (it faces an earlier opener)
+  const defendLines = Object.keys(file.vs_open).filter((k) => k.endsWith(`_v_${pos}`));
+  const isOpener = !!file.rfi[pos];
+
+  // selecting a position: openers default to RFI, blinds/BB default to first defend
+  function selectPos(p: string) {
+    setPos(p);
+    if (file.rfi[p]) {
+      setLine("rfi");
+    } else {
+      const d = Object.keys(file.vs_open).find((k) => k.endsWith(`_v_${p}`));
+      setLine(d ?? "rfi");
+    }
+  }
 
   // resolve the active table + action set for the selected position & line
   let acts: ActSpec[];
@@ -85,19 +100,19 @@ export function SixMaxView({ file }: Props) {
     <div className="gw">
       <ViewTabs view={view} setView={setView} />
 
-      {/* position strip — each seat's RFI summary, selected highlighted */}
+      {/* position strip — each seat's summary, selected highlighted, all clickable */}
       <div className="gw-seats">
         {file.positions.map((p) => {
-          const isOpener = !!file.rfi[p];
-          const pm = isOpener ? rangeMix(file.rfi[p], weights, actSpec("rfi")) : null;
-          const sel = p === pos && line === "rfi";
+          const opener = !!file.rfi[p];
+          const pm = opener ? rangeMix(file.rfi[p], weights, actSpec("rfi")) : null;
+          // for a non-opener (blind), summarize its defense vs the last open (BTN/CO)
+          const defKey = !opener
+            ? Object.keys(file.vs_open).filter((k) => k.endsWith(`_v_${p}`)).pop()
+            : undefined;
+          const dm = defKey ? rangeMix(file.vs_open[defKey], weights, actSpec("vs")) : null;
+          const sel = p === pos;
           return (
-            <button
-              key={p}
-              className={`gw-seat ${sel ? "sel" : ""} ${isOpener ? "" : "nobet"}`}
-              onClick={() => isOpener && (setPos(p), setLine("rfi"))}
-              disabled={!isOpener}
-            >
+            <button key={p} className={`gw-seat ${sel ? "sel" : ""}`} onClick={() => selectPos(p)}>
               <div className="gw-seat-top">
                 <span className="gw-seat-name">{p}</span>
                 <span className="gw-seat-stack">{file.depth_bb}</span>
@@ -111,8 +126,18 @@ export function SixMaxView({ file }: Props) {
                     </div>
                   ))}
                 </div>
+              ) : dm ? (
+                <div className="gw-seat-acts">
+                  <div className="gw-seat-sub muted">defends</div>
+                  {actSpec("vs").map((a) => (
+                    <div key={a.key} className="gw-seat-act">
+                      <span style={{ color: COLOR[a.key] }}>{a.label}</span>
+                      <span>{(dm[a.key] * 100).toFixed(0)}%</span>
+                    </div>
+                  ))}
+                </div>
               ) : (
-                <div className="gw-seat-acts muted small">big blind</div>
+                <div className="gw-seat-acts muted small">—</div>
               )}
             </button>
           );
@@ -123,27 +148,27 @@ export function SixMaxView({ file }: Props) {
         {/* main: range visualization (population strip + per-class bars) */}
         <div className="gw-main">
           <div className="gw-line-tabs">
-            <button className={line === "rfi" ? "on" : ""} onClick={() => setLine("rfi")}>
-              {pos} open (RFI)
-            </button>
-            {/* defend lines available for this position (it faces an earlier opener) */}
-            {Object.keys(file.vs_open)
-              .filter((k) => k.endsWith(`_v_${pos}`))
-              .map((k) => (
-                <button key={k} className={line === k ? "on" : ""} onClick={() => setLine(k)}>
-                  vs {k.split("_v_")[0]}
-                </button>
-              ))}
-            {file.vs_3bet?.[`${pos}_v_${file.positions[file.positions.length - 1]}`] && (
-              <button
-                className={line.endsWith("_3bet") ? "on" : ""}
-                onClick={() =>
-                  setLine(`${pos}_v_${file.positions[file.positions.length - 1]}_3bet`)
-                }
-              >
-                vs BB 3-bet
+            {isOpener && (
+              <button className={line === "rfi" ? "on" : ""} onClick={() => setLine("rfi")}>
+                {pos} open (RFI)
               </button>
             )}
+            {defendLines.map((k) => (
+              <button key={k} className={line === k ? "on" : ""} onClick={() => setLine(k)}>
+                vs {k.split("_v_")[0]} open
+              </button>
+            ))}
+            {isOpener &&
+              file.vs_3bet?.[`${pos}_v_${file.positions[file.positions.length - 1]}`] && (
+                <button
+                  className={line.endsWith("_3bet") ? "on" : ""}
+                  onClick={() =>
+                    setLine(`${pos}_v_${file.positions[file.positions.length - 1]}_3bet`)
+                  }
+                >
+                  open, vs BB 3-bet
+                </button>
+              )}
           </div>
 
           {table ? (
