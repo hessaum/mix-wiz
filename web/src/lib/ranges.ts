@@ -143,8 +143,16 @@ export interface SixMaxFile {
   class_weights: Record<string, number>;
   rfi: Record<string, ClassTable>; // position -> {class -> {fold, open}}
   vs_open: Record<string, ClassTable>; // "OPENER_v_RESPONDER" -> {class -> {fold,call,3bet}}
+  vs_3bet?: Record<string, ClassTable>; // "OPENER_v_3BETTOR" -> opener {fold,call,4bet}
+  preflop_infosets?: number; // distinct preflop infosets solved (full action tree)
   note: string;
 }
+
+export const FOURBET_ACTIONS = [
+  { key: "4bet", label: "4-bet", color: "#27c093" },
+  { key: "call", label: "Call", color: "#3d8bfd" },
+  { key: "fold", label: "Fold", color: "#3a4255" },
+];
 export interface SixMaxManifest {
   spots: string[]; // e.g. ["cash_100bb", "mtt_40bb", ...]
 }

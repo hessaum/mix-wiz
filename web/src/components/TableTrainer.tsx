@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { cardLabel, classify, suitOf } from "../lib/cards";
 import type { SixMaxFile } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS } from "../lib/ranges";
 
 interface Props {
   file: SixMaxFile;
@@ -36,16 +36,20 @@ interface Scenario {
   actions: { seat: string; label: string; tone: "fold" | "raise" }[]; // prior actions
   table: Record<string, Record<string, number>>;
   acts: { key: string; label: string; color: string }[];
-  kind: "rfi" | "defend";
+  kind: "rfi" | "defend" | "vs3bet";
   opener?: string;
+  threebettor?: string;
 }
 
 function pickScenario(file: SixMaxFile): Scenario {
   const rfiPositions = file.positions.filter((p) => file.rfi[p]);
   const vsKeys = Object.keys(file.vs_open);
+  const vs3Keys = file.vs_3bet ? Object.keys(file.vs_3bet) : [];
   const order = file.positions; // UTG..BB action order
+  const r = Math.random();
 
-  if (Math.random() < 0.5 && rfiPositions.length) {
+  // ~40% RFI, ~40% defend, ~20% vs-3bet (the deeper preflop layer)
+  if (r < 0.4 && rfiPositions.length) {
     const hero = rfiPositions[Math.floor(Math.random() * rfiPositions.length)];
     const heroIdx = order.indexOf(hero);
     const actions = order
@@ -53,17 +57,38 @@ function pickScenario(file: SixMaxFile): Scenario {
       .map((seat) => ({ seat, label: "Fold", tone: "fold" as const }));
     return { hero, actions, table: file.rfi[hero], acts: RFI_ACTIONS, kind: "rfi" };
   }
-  const key = vsKeys[Math.floor(Math.random() * vsKeys.length)];
-  const [opener, hero] = key.split("_v_");
-  const oIdx = order.indexOf(opener);
-  const hIdx = order.indexOf(hero);
-  const actions: Scenario["actions"] = [];
-  for (let i = 0; i < hIdx; i++) {
-    if (i < oIdx) actions.push({ seat: order[i], label: "Fold", tone: "fold" });
-    else if (i === oIdx) actions.push({ seat: order[i], label: "Raise 2.5", tone: "raise" });
-    else actions.push({ seat: order[i], label: "Fold", tone: "fold" });
+  if (r < 0.8 || vs3Keys.length === 0) {
+    const key = vsKeys[Math.floor(Math.random() * vsKeys.length)];
+    const [opener, hero] = key.split("_v_");
+    const oIdx = order.indexOf(opener);
+    const hIdx = order.indexOf(hero);
+    const actions: Scenario["actions"] = [];
+    for (let i = 0; i < hIdx; i++) {
+      if (i === oIdx) actions.push({ seat: order[i], label: "Raise 2.5", tone: "raise" });
+      else actions.push({ seat: order[i], label: "Fold", tone: "fold" });
+    }
+    return { hero, actions, table: file.vs_open[key], acts: RESPONSE_ACTIONS, kind: "defend", opener };
   }
-  return { hero, actions, table: file.vs_open[key], acts: RESPONSE_ACTIONS, kind: "defend", opener };
+  // vs-3bet: hero = opener, faces a 3-bet from the 3-bettor (BB), now acts
+  const key = vs3Keys[Math.floor(Math.random() * vs3Keys.length)];
+  const [hero, threebettor] = key.split("_v_");
+  const hIdx = order.indexOf(hero);
+  const tIdx = order.indexOf(threebettor);
+  const actions: Scenario["actions"] = [];
+  for (let i = 0; i < order.length; i++) {
+    if (i === hIdx) actions.push({ seat: order[i], label: "Raise 2.5", tone: "raise" });
+    else if (i === tIdx) actions.push({ seat: order[i], label: "3-bet 8.5", tone: "raise" });
+    else if (i < tIdx) actions.push({ seat: order[i], label: "Fold", tone: "fold" });
+  }
+  return {
+    hero,
+    actions,
+    table: file.vs_3bet![key],
+    acts: FOURBET_ACTIONS,
+    kind: "vs3bet",
+    opener: hero,
+    threebettor,
+  };
 }
 
 export function TableTrainer({ file }: Props) {
@@ -135,7 +160,7 @@ export function TableTrainer({ file }: Props) {
         <div className="tt-table-wrap">
           <div className="tt-table">
             <div className="tt-pot">
-              {sc.kind === "defend" ? "pot 4.0 bb" : "pot 1.5 bb"}
+              {sc.kind === "vs3bet" ? "pot 12.5 bb" : sc.kind === "defend" ? "pot 4.0 bb" : "pot 1.5 bb"}
               <span className="muted small"> · {file.depth_bb}bb deep</span>
             </div>
             {RING.map((p) => {
@@ -176,7 +201,9 @@ export function TableTrainer({ file }: Props) {
           <div className="tt-prompt">
             {sc.kind === "rfi"
               ? `You are ${sc.hero}, first to act.`
-              : `${sc.opener} opens to 2.5. You are ${sc.hero}.`}{" "}
+              : sc.kind === "defend"
+              ? `${sc.opener} opens to 2.5. You are ${sc.hero}.`
+              : `You (${sc.hero}) opened; ${sc.threebettor} 3-bet to 8.5. Action?`}{" "}
             <span className="muted">— holding a {classLabel}</span>
           </div>
           <div className="tt-actions">

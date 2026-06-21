@@ -118,7 +118,15 @@ export function SixMaxView({ file }: Props) {
       </>
       )}
 
-      <p className="muted small foot-note">{file.note}</p>
+      <p className="muted small foot-note">
+        {file.preflop_infosets != null && (
+          <>
+            Full preflop tree solved: <strong>{file.preflop_infosets.toLocaleString()}</strong> distinct
+            preflop infosets (every fold/call/raise sequence for all 6 seats).{" "}
+          </>
+        )}
+        {file.note}
+      </p>
     </div>
   );
 }
