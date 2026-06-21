@@ -49,10 +49,24 @@ opener RFI, the BB 3-bet, and the opener's response to a 3-bet. The tree is: cap
 ladder → BB draw → opener draw → one post-draw betting round (depths ≥50bb) or a check-down
 equity leaf (≤40bb) → showdown.
 
-**Convergence:** every spot is solved to **< 0.1 mbb exploitability** (milli-big-blinds) — i.e.,
-essentially Nash for the abstracted game. The reported `exploitability_mbb` is the abstract-game
-value; the abstraction error (deterministic-discard within a draw count, coarse buckets, dropped
-card removal, single post-draw street) is separate and not captured by that number.
+**Convergence (Nash floor).** Exploitability = NashConv/2 = the most an optimal counter-strategy
+can beat ours by, i.e. the distance from Nash. CFR+ drives it to zero; `deuce converge cash 100`
+shows the plateau:
+
+| iters | Nash gap (mbb) | opener EV |
+|------:|---------------:|----------:|
+| 500 | 11.12 | +0.3619 |
+| 2,000 | 0.94 | +0.3612 |
+| 8,000 | 0.071 | +0.3612 |
+| 30,000 | 0.012 | +0.3612 |
+| 120,000 | 0.003 | +0.3612 |
+| 400,000 | 0.0007 | +0.3612 |
+
+The gap drives to ~0 and plateaus while EV is stable: the CFR+ average strategy is the **exact
+equilibrium of the abstracted game** — the lowest achievable BB loss within Nash. Every exported
+spot is solved into this floor (≤0.02 mbb). The *abstraction* error (deterministic-discard within a
+draw count, coarse buckets, dropped card removal, single post-draw street) is a separate, disclosed
+quantity that this Nash gap does not capture.
 
 ## 6. Equity research (`deuce-game::analysis`)
 

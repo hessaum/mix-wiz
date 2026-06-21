@@ -190,7 +190,10 @@ export default function App() {
       {range && (
         <section className="badges">
           <Badge label="Opener EV" value={`${range.opener_ev_bb >= 0 ? "+" : ""}${range.opener_ev_bb.toFixed(3)} bb`} />
-          <Badge label="Exploitability" value={`${range.exploitability_mbb.toFixed(2)} mbb`} />
+          <Badge
+            label="Nash gap (exploitability)"
+            value={`${range.exploitability_mbb.toFixed(2)} mbb`}
+          />
           <Badge label="Post-draw" value={range.post_draw_betting ? "modeled" : "check-down"} />
           <Badge label="CFR+ iters" value={range.iterations.toLocaleString()} />
         </section>

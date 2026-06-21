@@ -4,7 +4,8 @@ use deuce_abstract::HandClass;
 use deuce_game::abstraction::PreBucket;
 use deuce_game::{CardModel, Format};
 use deuce_sixmax::{
-    rfi_history, vs_open_history, BucketTable, SixMaxConfig, SixMaxSolver, POSITIONS,
+    node_history, rfi_history, vs_open_history, BucketTable, SixMaxConfig, SixMaxSolver, A_FOLD,
+    A_RAISE, POSITIONS,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -30,6 +31,12 @@ pub struct SixMaxFile {
     pub rfi: BTreeMap<String, ClassTable>,
     /// "OPENER_v_RESPONDER" -> {class -> {fold, call, 3bet}}
     pub vs_open: BTreeMap<String, ClassTable>,
+    /// "OPENER_v_3BETTOR" -> opener's response {class -> {fold, call, 4bet}} when
+    /// the 3-bettor 3-bets and it folds back to the opener (the next preflop layer).
+    pub vs_3bet: BTreeMap<String, ClassTable>,
+    /// Total distinct preflop infosets the MCCFR solver covers (the full preflop
+    /// action tree: every fold/call/raise sequence across all 6 seats up to the cap).
+    pub preflop_infosets: usize,
     pub note: String,
 }
 
@@ -111,6 +118,29 @@ pub fn export_sixmax(
         }
     }
 
+    // Next preflop layer: opener faces a 3-bet from the BB (folds back to opener).
+    // History = [folds before opener, opener RAISE, folds to BB, BB RAISE] -> opener acts.
+    let bb = seats - 1;
+    let mut vs_3bet = BTreeMap::new();
+    for opener in 0..(seats - 1) {
+        let mut actions: Vec<usize> = Vec::new();
+        for _ in 0..opener {
+            actions.push(A_FOLD);
+        }
+        actions.push(A_RAISE); // opener opens
+        for _ in (opener + 1)..bb {
+            actions.push(A_FOLD);
+        }
+        actions.push(A_RAISE); // BB 3-bets
+        let h = node_history(&actions);
+        let key = format!("{}_v_{}", POSITIONS[opener], POSITIONS[bb]);
+        vs_3bet.insert(
+            key,
+            aggregate_node(&solver, model, h, &["fold", "call", "4bet"]),
+        );
+    }
+    let preflop_infosets = solver.num_infosets();
+
     let classes = HandClass::ALL
         .iter()
         .map(|hc| ClassInfo {
@@ -138,9 +168,13 @@ pub fn export_sixmax(
         class_weights,
         rfi,
         vs_open,
-        note: "6-max preflop via external-sampling MCCFR over an all-in draw-equity \
-               leaf. Approximate multiway equilibrium (not provable Nash for N>2); \
-               late-position response nodes converge more slowly. See methodology."
+        vs_3bet,
+        preflop_infosets,
+        note: "6-max preflop via external-sampling MCCFR over the FULL preflop action \
+               tree (every fold/call/raise sequence for all 6 seats up to a 5-bet cap), \
+               with an all-in draw-equity leaf. Approximate multiway equilibrium (not \
+               provable Nash for N>2); late-position / deep response nodes converge more \
+               slowly. See methodology."
             .to_string(),
     }
 }
