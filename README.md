@@ -46,9 +46,19 @@ cargo test --workspace --release   # full Rust suite (evaluator validated over a
 - [x] 6-max preflop MCCFR engine (all preflop action permutations; strong approximation)
 - [x] Web trainer (Strategy / Draw solution / Equity / Trainer tabs)
 
+### Game variants (all solved across the full depth set)
+Behind a single `Game` trait; pick from the web selector:
+- **2-7 Single Draw** (original, exhaustively-validated evaluator)
+- **A-5 Single Draw** (ace-low; no straight/flush penalty)
+- **5-Card High Draw** (standard ranking; royal nuts)
+- **Badeucy** (2-7 low / badugi split pot)
+- **Badacey** (A-5 low / badugi split pot)
+
+Single-winner variants solve to ≤0.02 mbb exploitability; split-pot games use a factorized
+two-table equity and a coarser joint abstraction (see `docs/ADR/0006-variant-suite.md`).
+
 ### Planned / not yet done
-- Full GTO-Wizard visual parity; 6-max ranges wired into the web UI
-- A-5 Single Draw, Badeucy, Badacey, 5-Card High Draw variants (new evaluators; engine reusable)
+- Equity-vs-draws research + 6-max for the non-2-7 variants (currently 2-7 only)
 
 See `docs/methodology.md` for exactness vs approximation, and `docs/ADR/` for the design log.
 
