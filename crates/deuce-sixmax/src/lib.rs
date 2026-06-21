@@ -322,7 +322,11 @@ impl SixMaxSolver {
             let hands = deal_stratified(&mut rng, self.cfg.seats, traverser, target_bucket, table);
             let buckets: Vec<u8> = hands.iter().map(|h| table.bucket_of(h)).collect();
             let root = State::root(&self.cfg);
-            self.es(&root, traverser, &hands, &buckets, table, &mut rng);
+            // Linear CFR+: weight iteration t's contribution by (t+1), which makes
+            // later (better-trained) iterations dominate and accelerates
+            // convergence on the rarely-reached late-position nodes.
+            let weight = (t + 1) as f64;
+            self.es(&root, traverser, &hands, &buckets, table, weight, &mut rng);
         }
     }
 
@@ -333,6 +337,7 @@ impl SixMaxSolver {
         hands: &[[Card; 5]],
         buckets: &[u8],
         table: &BucketTable,
+        weight: f64,
         rng: &mut SplitMix64,
     ) -> f64 {
         if is_terminal(s) {
@@ -363,20 +368,21 @@ impl SixMaxSolver {
             let mut node_util = 0.0;
             for (i, &a) in actions.iter().enumerate() {
                 let child = apply(&self.cfg, s, a);
-                util[i] = self.es(&child, traverser, hands, buckets, table, rng);
+                util[i] = self.es(&child, traverser, hands, buckets, table, weight, rng);
                 node_util += strat[i] * util[i];
             }
             let node = self.nodes.get_mut(&key).unwrap();
             for i in 0..na {
-                node.regret[i] = (node.regret[i] + util[i] - node_util).max(0.0); // CFR+
+                // Linear CFR+: weight the regret increment by the iteration weight.
+                node.regret[i] = (node.regret[i] + weight * (util[i] - node_util)).max(0.0);
             }
             node_util
         } else {
-            // accumulate average strategy, sample one action
+            // accumulate average strategy (linear-weighted), sample one action
             {
                 let node = self.nodes.get_mut(&key).unwrap();
                 for i in 0..na {
-                    node.strat_sum[i] += strat[i];
+                    node.strat_sum[i] += weight * strat[i];
                 }
             }
             let r = (rng.next_u64() as f64) / (u64::MAX as f64);
@@ -390,7 +396,7 @@ impl SixMaxSolver {
                 }
             }
             let child = apply(&self.cfg, s, actions[chosen]);
-            self.es(&child, traverser, hands, buckets, table, rng)
+            self.es(&child, traverser, hands, buckets, table, weight, rng)
         }
     }
 
