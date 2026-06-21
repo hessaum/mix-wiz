@@ -208,114 +208,6 @@ fn natural_draw_of(pre: usize) -> usize {
     }
 }
 
-/// Best discard of size `k`'s post-bucket distribution, maximizing the joint
-/// objective P(strong low) + P(made/strong badugi). Allocation-free hot path.
-fn best_draw_dist(kind: LowKind, hand: [Card; 5], k: usize) -> Vec<f64> {
-    let mut dist = vec![0.0f64; NUM_POST];
-    if k == 0 {
-        dist[post_bucket_of(kind, hand)] = 1.0;
-        return dist;
-    }
-    let mut used = [false; 52];
-    for c in &hand {
-        used[c.index() as usize] = true;
-    }
-    let mut live = [Card::from_index(0); 47];
-    let mut nl = 0;
-    for i in 0..52u8 {
-        if !used[i as usize] {
-            live[nl] = Card::from_index(i);
-            nl += 1;
-        }
-    }
-    let mut best_score = -1.0f64;
-    let mut best = [0.0f64; NUM_POST];
-    let mut consider = |counts: &[u64; NUM_POST], score: u64, total: u64| {
-        let s = score as f64 / total as f64;
-        if s > best_score {
-            best_score = s;
-            let t = total as f64;
-            for i in 0..NUM_POST {
-                best[i] = counts[i] as f64 / t;
-            }
-        }
-    };
-    // score per completion: (low strong) + (badugi made-4) -> 0..2
-    let eval_post = |h: [Card; 5], counts: &mut [u64; NUM_POST], score: &mut u64| {
-        let pb = post_bucket_of(kind, h);
-        counts[pb] += 1;
-        let lb = pb / BADUGI_BINS;
-        let bb = pb % BADUGI_BINS;
-        if lb <= 1 {
-            *score += 1;
-        }
-        if bb <= 1 {
-            *score += 1;
-        }
-    };
-
-    if k == 1 {
-        for di in 0..5 {
-            let mut kept = [Card::from_index(0); 4];
-            let mut ki = 0;
-            for (i, &c) in hand.iter().enumerate() {
-                if i != di {
-                    kept[ki] = c;
-                    ki += 1;
-                }
-            }
-            let mut counts = [0u64; NUM_POST];
-            let mut score = 0u64;
-            for li in 0..47 {
-                eval_post([kept[0], kept[1], kept[2], kept[3], live[li]], &mut counts, &mut score);
-            }
-            consider(&counts, score, 47);
-        }
-    } else if k == 2 {
-        for di in 0..5 {
-            for dj in (di + 1)..5 {
-                let mut kept = [Card::from_index(0); 3];
-                let mut ki = 0;
-                for (i, &c) in hand.iter().enumerate() {
-                    if i != di && i != dj {
-                        kept[ki] = c;
-                        ki += 1;
-                    }
-                }
-                let mut counts = [0u64; NUM_POST];
-                let mut score = 0u64;
-                let mut total = 0u64;
-                for li in 0..47 {
-                    for lj in (li + 1)..47 {
-                        eval_post([kept[0], kept[1], kept[2], live[li], live[lj]], &mut counts, &mut score);
-                        total += 1;
-                    }
-                }
-                consider(&counts, score, total);
-            }
-        }
-    } else {
-        for ki0 in 0..5 {
-            for ki1 in (ki0 + 1)..5 {
-                let kept = [hand[ki0], hand[ki1]];
-                let mut counts = [0u64; NUM_POST];
-                let mut score = 0u64;
-                let mut total = 0u64;
-                for li in 0..47 {
-                    for lj in (li + 1)..47 {
-                        for lk in (lj + 1)..47 {
-                            eval_post([kept[0], kept[1], live[li], live[lj], live[lk]], &mut counts, &mut score);
-                            total += 1;
-                        }
-                    }
-                }
-                consider(&counts, score, total);
-            }
-        }
-    }
-    dist.copy_from_slice(&best);
-    dist
-}
 
 /// A split-pot single-draw game (Badeucy or Badacey).
 pub struct SplitDraw {
@@ -392,8 +284,11 @@ impl Game for SplitDraw {
     fn natural_draw(&self, pre: usize) -> usize {
         natural_draw_of(pre)
     }
-    fn best_draw_post_dist(&self, hand: [Card; 5], k: usize) -> Vec<f64> {
-        best_draw_dist(self.kind, hand, k)
+    fn post_score(&self, post: usize) -> u32 {
+        // dual objective: reward a strong low half AND a made badugi half
+        let lb = post / BADUGI_BINS;
+        let bb = post % BADUGI_BINS;
+        (if lb <= 1 { 1 } else { 0 }) + (if bb <= 1 { 1 } else { 0 })
     }
 
     /// Factorized split-pot equity: average of the low-half and badugi-half

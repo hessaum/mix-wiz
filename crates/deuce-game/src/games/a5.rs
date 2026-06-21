@@ -145,120 +145,6 @@ fn best_low_high_draw(hand: [Card; 5], k: usize) -> Option<u8> {
     });
     best
 }
-
-/// Best discard of size `k`'s post-bucket distribution, maximizing P(no-pair low
-/// with high <= 8). Allocation-free hot path (explicit k=1/2/3 loops over the
-/// 47-card live deck), mirroring the 2-7 builder for tractability.
-fn best_draw_dist(hand: [Card; 5], k: usize) -> Vec<f64> {
-    let mut dist = vec![0.0f64; NUM_POST];
-    if k == 0 {
-        dist[post_bucket_of(hand)] = 1.0;
-        return dist;
-    }
-    let mut used = [false; 52];
-    for c in &hand {
-        used[c.index() as usize] = true;
-    }
-    let mut live = [Card::from_index(0); 47];
-    let mut nl = 0;
-    for i in 0..52u8 {
-        if !used[i as usize] {
-            live[nl] = Card::from_index(i);
-            nl += 1;
-        }
-    }
-
-    let mut best_p = -1.0f64;
-    let mut best = [0.0f64; NUM_POST];
-    let mut consider = |counts: &[u64; NUM_POST], good: u64, total: u64| {
-        let p = good as f64 / total as f64;
-        if p > best_p {
-            best_p = p;
-            let t = total as f64;
-            for i in 0..NUM_POST {
-                best[i] = counts[i] as f64 / t;
-            }
-        }
-    };
-
-    if k == 1 {
-        for di in 0..5 {
-            let mut kept = [Card::from_index(0); 4];
-            let mut ki = 0;
-            for (i, &c) in hand.iter().enumerate() {
-                if i != di {
-                    kept[ki] = c;
-                    ki += 1;
-                }
-            }
-            let mut counts = [0u64; NUM_POST];
-            let mut good = 0u64;
-            for li in 0..47 {
-                let pb = post_bucket_of([kept[0], kept[1], kept[2], kept[3], live[li]]);
-                counts[pb] += 1;
-                if pb <= 3 {
-                    good += 1;
-                }
-            }
-            consider(&counts, good, 47);
-        }
-    } else if k == 2 {
-        for di in 0..5 {
-            for dj in (di + 1)..5 {
-                let mut kept = [Card::from_index(0); 3];
-                let mut ki = 0;
-                for (i, &c) in hand.iter().enumerate() {
-                    if i != di && i != dj {
-                        kept[ki] = c;
-                        ki += 1;
-                    }
-                }
-                let mut counts = [0u64; NUM_POST];
-                let mut good = 0u64;
-                let mut total = 0u64;
-                for li in 0..47 {
-                    for lj in (li + 1)..47 {
-                        let pb = post_bucket_of([kept[0], kept[1], kept[2], live[li], live[lj]]);
-                        counts[pb] += 1;
-                        if pb <= 3 {
-                            good += 1;
-                        }
-                        total += 1;
-                    }
-                }
-                consider(&counts, good, total);
-            }
-        }
-    } else {
-        // k == 3: keep 2, draw 3
-        for ki0 in 0..5 {
-            for ki1 in (ki0 + 1)..5 {
-                let kept = [hand[ki0], hand[ki1]];
-                let mut counts = [0u64; NUM_POST];
-                let mut good = 0u64;
-                let mut total = 0u64;
-                for li in 0..47 {
-                    for lj in (li + 1)..47 {
-                        for lk in (lj + 1)..47 {
-                            let pb =
-                                post_bucket_of([kept[0], kept[1], live[li], live[lj], live[lk]]);
-                            counts[pb] += 1;
-                            if pb <= 3 {
-                                good += 1;
-                            }
-                            total += 1;
-                        }
-                    }
-                }
-                consider(&counts, good, total);
-            }
-        }
-    }
-
-    dist.copy_from_slice(&best);
-    dist
-}
-
 /// Enumerate combinations of `items` of size `r`, calling `f`.
 fn combos(items: &[usize], r: usize, f: &mut impl FnMut(&[usize])) {
     let n = items.len();
@@ -373,8 +259,13 @@ impl Game for FiveLow {
             _ => 3,
         }
     }
-    fn best_draw_post_dist(&self, hand: [Card; 5], k: usize) -> Vec<f64> {
-        best_draw_dist(hand, k)
+    fn post_score(&self, post: usize) -> u32 {
+        // reward making a wheel..8-low (post buckets 0..=3)
+        if post <= 3 {
+            1
+        } else {
+            0
+        }
     }
 }
 

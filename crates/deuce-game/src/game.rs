@@ -47,10 +47,13 @@ pub trait Game: Sync {
     /// The "natural" number of cards a pre-bucket draws (for equity research).
     fn natural_draw(&self, pre: usize) -> usize;
 
-    /// For `hand`, the post-bucket distribution of the **best** discard of size
-    /// `k` (the discard maximizing this game's objective), enumerated exactly over
-    /// all completions. `k == 0` is a point mass at the made hand's post-bucket.
-    fn best_draw_post_dist(&self, hand: [Card; 5], k: usize) -> Vec<f64>;
+    /// Draw objective: a small score for finishing in `post` (higher = more
+    /// desirable). The best discard maximizes the expected score over completions.
+    /// Default rewards better (lower-index) post-buckets. Games override to encode
+    /// e.g. "make an 8-or-better low" or a split-pot dual objective.
+    fn post_score(&self, post: usize) -> u32 {
+        (self.num_post() - post) as u32
+    }
 
     /// Build the post-bucket showdown equity table. Default: a single-winner table
     /// from [`strength`](Self::strength). Split-pot games (Badeucy/Badacey) override
@@ -116,14 +119,49 @@ use crate::precompute::{CardModel, DrawAction, TransitionMatrix, ABSTRACTION_VER
 use crate::EquityTable;
 use rayon::prelude::*;
 
+/// Colex rank of a 5-card combination (cards given as raw 0..52 indices). Matches
+/// the ascending-combination order of [`crate::all_hands`], so it indexes a table
+/// built in that order.
+#[inline]
+fn colex5(idx: [u8; 5], binom: &[[u32; 6]; 53]) -> usize {
+    let mut a = idx;
+    a.sort_unstable();
+    (binom[a[0] as usize][1]
+        + binom[a[1] as usize][2]
+        + binom[a[2] as usize][3]
+        + binom[a[3] as usize][4]
+        + binom[a[4] as usize][5]) as usize
+}
+
 /// Build the full stack-independent [`CardModel`] for a game: pre-bucket priors,
 /// the draw transition matrix, and the equity table. This is the one-time
-/// (expensive) per-game precompute; cache the result to disk.
+/// per-game precompute; cache the result to disk.
+///
+/// Fast path: post-buckets for all 2.6M hands are precomputed into a colex-indexed
+/// table, so the draw enumeration (which visits ~4.5e11 completions) does O(1)
+/// table lookups instead of re-running the (possibly expensive) evaluator.
 pub fn build_card_model(game: &dyn Game) -> CardModel {
     let num_pre = game.num_pre();
     let num_post = game.num_post();
     let num_actions = DrawAction::ALL.len();
     let hands = crate::all_hands();
+
+    // binomial table for colex indexing
+    let mut binom = [[0u32; 6]; 53];
+    for n in 0..53usize {
+        binom[n][0] = 1;
+        for k in 1..6usize {
+            binom[n][k] = if n == 0 {
+                0
+            } else {
+                binom[n - 1][k] + binom[n - 1][k - 1]
+            };
+        }
+    }
+
+    // precompute post-bucket per hand (colex-indexed) and per-bucket score
+    let post_table: Vec<u8> = hands.par_iter().map(|&h| game.post_bucket(h) as u8).collect();
+    let score: Vec<u32> = (0..num_post).map(|p| game.post_score(p)).collect();
 
     // Per-chunk accumulation: post-bucket mass per (pre, action) and pre counts.
     struct Acc {
@@ -143,7 +181,14 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
                 let p = game.pre_bucket(hand);
                 acc.n[p] += 1;
                 for (ai, action) in DrawAction::ALL.iter().enumerate() {
-                    let dist = game.best_draw_post_dist(hand, action.num_discard());
+                    let dist = best_draw_dist_fast(
+                        hand,
+                        action.num_discard(),
+                        num_post,
+                        &post_table,
+                        &score,
+                        &binom,
+                    );
                     for k in 0..num_post {
                         acc.mass[p][ai][k] += dist[k];
                     }
@@ -186,6 +231,135 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
         },
         abstraction_version: ABSTRACTION_VERSION,
     }
+}
+
+/// Post-bucket distribution of the best size-`k` discard, using the precomputed
+/// colex-indexed `post_table` and per-bucket `score` (maximize expected score).
+/// Allocation-free hot path (explicit k=1/2/3 loops over the 47-card live deck).
+fn best_draw_dist_fast(
+    hand: [Card; 5],
+    k: usize,
+    num_post: usize,
+    post_table: &[u8],
+    score: &[u32],
+    binom: &[[u32; 6]; 53],
+) -> Vec<f64> {
+    let mut dist = vec![0.0f64; num_post];
+    if k == 0 {
+        dist[post_table[colex5(idx5(&hand), binom)] as usize] = 1.0;
+        return dist;
+    }
+    let mut used = [false; 52];
+    for c in &hand {
+        used[c.index() as usize] = true;
+    }
+    let mut live = [0u8; 47];
+    let mut nl = 0;
+    for i in 0..52u8 {
+        if !used[i as usize] {
+            live[nl] = i;
+            nl += 1;
+        }
+    }
+    let hi: [u8; 5] = idx5(&hand);
+
+    let mut best_score = -1.0f64;
+    let mut best = vec![0.0f64; num_post];
+    let mut consider = |counts: &[u64], s: u64, total: u64| {
+        let avg = s as f64 / total as f64;
+        if avg > best_score {
+            best_score = avg;
+            let t = total as f64;
+            for i in 0..num_post {
+                best[i] = counts[i] as f64 / t;
+            }
+        }
+    };
+
+    let mut counts = vec![0u64; num_post];
+    if k == 1 {
+        for di in 0..5 {
+            let mut kept = [0u8; 4];
+            let mut ki = 0;
+            for i in 0..5 {
+                if i != di {
+                    kept[ki] = hi[i];
+                    ki += 1;
+                }
+            }
+            counts.iter_mut().for_each(|c| *c = 0);
+            let mut s = 0u64;
+            for li in 0..nl {
+                let pb = post_table[colex5([kept[0], kept[1], kept[2], kept[3], live[li]], binom)]
+                    as usize;
+                counts[pb] += 1;
+                s += score[pb] as u64;
+            }
+            consider(&counts, s, nl as u64);
+        }
+    } else if k == 2 {
+        for di in 0..5 {
+            for dj in (di + 1)..5 {
+                let mut kept = [0u8; 3];
+                let mut ki = 0;
+                for i in 0..5 {
+                    if i != di && i != dj {
+                        kept[ki] = hi[i];
+                        ki += 1;
+                    }
+                }
+                counts.iter_mut().for_each(|c| *c = 0);
+                let mut s = 0u64;
+                let mut total = 0u64;
+                for li in 0..nl {
+                    for lj in (li + 1)..nl {
+                        let pb = post_table
+                            [colex5([kept[0], kept[1], kept[2], live[li], live[lj]], binom)]
+                            as usize;
+                        counts[pb] += 1;
+                        s += score[pb] as u64;
+                        total += 1;
+                    }
+                }
+                consider(&counts, s, total);
+            }
+        }
+    } else {
+        for ki0 in 0..5 {
+            for ki1 in (ki0 + 1)..5 {
+                let kept = [hi[ki0], hi[ki1]];
+                counts.iter_mut().for_each(|c| *c = 0);
+                let mut s = 0u64;
+                let mut total = 0u64;
+                for li in 0..nl {
+                    for lj in (li + 1)..nl {
+                        for lk in (lj + 1)..nl {
+                            let pb = post_table
+                                [colex5([kept[0], kept[1], live[li], live[lj], live[lk]], binom)]
+                                as usize;
+                            counts[pb] += 1;
+                            s += score[pb] as u64;
+                            total += 1;
+                        }
+                    }
+                }
+                consider(&counts, s, total);
+            }
+        }
+    }
+    dist.copy_from_slice(&best);
+    dist
+}
+
+#[inline]
+fn idx5(hand: &[Card; 5]) -> [u8; 5] {
+    [
+        hand[0].index(),
+        hand[1].index(),
+        hand[2].index(),
+        hand[3].index(),
+        hand[4].index(),
+    ]
 }
 
 /// Enumerate every distinct strength value with its 5-card combination count,
