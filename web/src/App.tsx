@@ -13,6 +13,8 @@ import {
   loadSixMax,
   loadSixMaxManifest,
   loadSpot,
+  parseMpSpot,
+  MP_GAME_LABEL,
   SPOT_ACTIONS,
   SPOT_LABELS,
   type EquityResearch,
@@ -43,24 +45,57 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [tableMode, setTableMode] = useState<TableMode>("hu");
   const [sixManifest, setSixManifest] = useState<SixMaxManifest | null>(null);
-  const [sixSpot, setSixSpot] = useState<string>("");
   const [sixFile, setSixFile] = useState<SixMaxFile | null>(null);
+  // multiplayer selectors
+  const [mpGame, setMpGame] = useState<string>("deuce");
+  const [mpSeats, setMpSeats] = useState<number>(6);
+  const [mpFmtDepth, setMpFmtDepth] = useState<string>("cash_100bb");
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
     loadEquityResearch().then(setResearch).catch(() => {});
     availableVariants().then(setVariants).catch(() => {});
-    loadSixMaxManifest().then((m) => {
-      setSixManifest(m);
-      if (m && m.spots.length) setSixSpot(m.spots[0]);
-    }).catch(() => {});
+    loadSixMaxManifest().then(setSixManifest).catch(() => {});
   }, []);
 
+  // parse the multiplayer manifest into structured spots
+  const mpSpots = useMemo(
+    () => (sixManifest?.spots ?? []).map(parseMpSpot).filter((s): s is NonNullable<typeof s> => !!s),
+    [sixManifest]
+  );
+  const mpGames = useMemo(() => [...new Set(mpSpots.map((s) => s.game))], [mpSpots]);
+  const mpSeatsAvail = useMemo(
+    () => [...new Set(mpSpots.filter((s) => s.game === mpGame).map((s) => s.seats))].sort(),
+    [mpSpots, mpGame]
+  );
+  const mpFmtDepths = useMemo(
+    () =>
+      mpSpots
+        .filter((s) => s.game === mpGame && s.seats === mpSeats)
+        .map((s) => `${s.format}_${s.depth}bb`),
+    [mpSpots, mpGame, mpSeats]
+  );
+  // keep selectors valid
   useEffect(() => {
-    if (!sixSpot) return;
+    if (mpGames.length && !mpGames.includes(mpGame)) setMpGame(mpGames[0]);
+  }, [mpGames, mpGame]);
+  useEffect(() => {
+    if (mpSeatsAvail.length && !mpSeatsAvail.includes(mpSeats)) setMpSeats(mpSeatsAvail[0]);
+  }, [mpSeatsAvail, mpSeats]);
+  useEffect(() => {
+    if (mpFmtDepths.length && !mpFmtDepths.includes(mpFmtDepth)) setMpFmtDepth(mpFmtDepths[0]);
+  }, [mpFmtDepths, mpFmtDepth]);
+
+  const sixSpot = useMemo(
+    () => (mpSpots.length ? `${mpGame}_${mpSeats}max_${mpFmtDepth}` : ""),
+    [mpSpots, mpGame, mpSeats, mpFmtDepth]
+  );
+
+  useEffect(() => {
+    if (!sixSpot || !mpFmtDepths.includes(mpFmtDepth)) return;
     setSixFile(null);
     loadSixMax(sixSpot).then(setSixFile).catch(() => {});
-  }, [sixSpot]);
+  }, [sixSpot, mpFmtDepths, mpFmtDepth]);
 
   const depths = useMemo(() => {
     if (!manifest) return [];
@@ -97,7 +132,7 @@ export default function App() {
             onClick={() => setTableMode("sixmax")}
             disabled={!sixManifest}
           >
-            6-max
+            6/7/8-max
           </button>
         </div>
       </header>
@@ -106,31 +141,58 @@ export default function App() {
 
       {tableMode === "sixmax" && (
         <section className="sixmax-wrap">
-          <div className="control">
-            <label>6-max spot</label>
-            <div className="chips">
-              {sixManifest?.spots.map((s) => (
-                <button key={s} className={`chip ${sixSpot === s ? "on" : ""}`} onClick={() => setSixSpot(s)}>
-                  {s.replace("_", " ").toUpperCase()}
-                </button>
-              ))}
+          <section className="controls">
+            <div className="control">
+              <label>Game</label>
+              <div className="seg-toggle small">
+                {mpGames.map((g) => (
+                  <button key={g} className={mpGame === g ? "on" : ""} onClick={() => setMpGame(g)}>
+                    {MP_GAME_LABEL[g] ?? g}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+            <div className="control">
+              <label>Table size</label>
+              <div className="seg-toggle small">
+                {mpSeatsAvail.map((n) => (
+                  <button key={n} className={mpSeats === n ? "on" : ""} onClick={() => setMpSeats(n)}>
+                    {n}-max
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control grow">
+              <label>Stakes / depth</label>
+              <div className="chips">
+                {mpFmtDepths.map((fd) => (
+                  <button
+                    key={fd}
+                    className={`chip ${mpFmtDepth === fd ? "on" : ""}`}
+                    onClick={() => setMpFmtDepth(fd)}
+                  >
+                    {fd.replace("_", " ").toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
           {sixFile && (
             <section className="badges" style={{ marginTop: 14 }}>
               <Badge label="Preflop infosets" value={(sixFile.preflop_infosets ?? 0).toLocaleString()} />
               {sixFile.nash_gap_bb != null && (
-                <Badge
-                  label="ε-Nash gap (max BR)"
-                  value={`${(sixFile.nash_gap_bb * 1000).toFixed(2)} mbb`}
-                />
+                <Badge label="ε-Nash gap (max BR)" value={`${sixFile.nash_gap_bb.toFixed(3)} bb`} />
               )}
+              <Badge label="Max in pot" value={`${sixFile.max_in ?? 3}`} />
               <Badge label="MCCFR iters" value={(sixFile.iterations ?? 0).toLocaleString()} />
             </section>
           )}
           <div className="panel" style={{ marginTop: 14 }}>
-            <h2>6-max preflop GTO — {sixSpot.replace("_", " ").toUpperCase()}</h2>
-            {sixFile ? <SixMaxView file={sixFile} /> : <div className="loading">Loading 6-max…</div>}
+            <h2>
+              {sixFile?.seats ?? mpSeats}-max preflop GTO — {MP_GAME_LABEL[mpGame] ?? mpGame}{" "}
+              {mpFmtDepth.replace("_", " ").toUpperCase()}
+            </h2>
+            {sixFile ? <SixMaxView file={sixFile} /> : <div className="loading">Loading…</div>}
           </div>
         </section>
       )}

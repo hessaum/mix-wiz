@@ -55,12 +55,65 @@ pub trait Game: Sync {
         (self.num_post() - post) as u32
     }
 
+    /// Cards to keep when drawing exactly `num_draw` cards, under the game's
+    /// natural policy (used by the multiplayer all-in showdown). Default keeps the
+    /// lowest distinct-rank base (correct for lowball + a fair proxy for split
+    /// games); games override for different objectives (e.g. high draw).
+    fn keep_given_draw(&self, hand: [Card; 5], num_draw: usize) -> Vec<Card> {
+        lowest_distinct_base(hand, 5 - num_draw)
+    }
+
+    /// Cards to keep and how many to draw under the natural policy.
+    fn keep_for_draw(&self, hand: [Card; 5]) -> (Vec<Card>, usize) {
+        let n = self.natural_draw(self.pre_bucket(hand));
+        (self.keep_given_draw(hand, n), n)
+    }
+
+    /// Pot fractions for the active players given their FINAL (post-draw) hands.
+    /// Default: single-winner — split equally among the max-`strength` hands.
+    /// Split-pot games (Badeucy/Badacey) override to award each half separately.
+    fn award(&self, finals: &[[Card; 5]]) -> Vec<f64> {
+        let s: Vec<u32> = finals.iter().map(|&h| self.strength(h)).collect();
+        let best = *s.iter().max().unwrap();
+        let w = s.iter().filter(|&&x| x == best).count() as f64;
+        s.iter().map(|&x| if x == best { 1.0 / w } else { 0.0 }).collect()
+    }
+
     /// Build the post-bucket showdown equity table. Default: a single-winner table
     /// from [`strength`](Self::strength). Split-pot games (Badeucy/Badacey) override
     /// this to average two independent single-winner tables (low + badugi).
     fn build_equity(&self) -> Vec<Vec<f64>> {
         single_winner_equity(self.num_post(), |h| self.strength(h), |h| self.post_bucket(h))
     }
+}
+
+/// Keep the lowest `num_keep` distinct-rank cards (ace-low), the standard lowball
+/// draw base; falls back to filling from remaining lowest cards if needed.
+pub fn lowest_distinct_base(hand: [Card; 5], num_keep: usize) -> Vec<Card> {
+    let mut sorted = hand;
+    // ace-low ordering for the base
+    sorted.sort_by_key(|c| if c.rank() == 14 { 1 } else { c.rank() });
+    let mut kept: Vec<Card> = Vec::with_capacity(num_keep);
+    let mut seen = [false; 15];
+    for &c in &sorted {
+        if kept.len() == num_keep {
+            break;
+        }
+        let v = if c.rank() == 14 { 1 } else { c.rank() } as usize;
+        if !seen[v] {
+            seen[v] = true;
+            kept.push(c);
+        }
+    }
+    for &c in &sorted {
+        if kept.len() == num_keep {
+            break;
+        }
+        if !kept.contains(&c) {
+            kept.push(c);
+        }
+    }
+    kept
 }
 
 /// Build a single-winner post-bucket equity table from a strength function and a

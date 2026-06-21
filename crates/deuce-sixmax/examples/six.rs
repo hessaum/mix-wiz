@@ -11,8 +11,9 @@ fn main() {
         .unwrap_or(300_000);
 
     let cfg = SixMaxConfig::new(Format::Cash, 6, 100);
-    let table = BucketTable::build();
-    let mut solver = SixMaxSolver::new(cfg);
+    let game = deuce_game::SevenLow;
+    let table = BucketTable::build_for(&game);
+    let mut solver = SixMaxSolver::new(cfg, &game);
     let t = std::time::Instant::now();
     solver.solve(&table, iters, 12345);
     println!(

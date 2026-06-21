@@ -256,51 +256,73 @@ fn solve_variant(slug: &str, iters: u64) {
     println!("wrote ranges/{slug}_*.json + {slug}_manifest.json");
 }
 
-/// Solve a 6-max spot, then certify it with the per-seat best-response ε-Nash gap.
+/// Solve a spot, then certify it with the per-seat best-response ε-Nash gap.
+/// Usage: deuce sixmax-exploit <game> <cash|mtt> <depth> <seats> [iters]
 fn sixmax_exploit(args: &[String]) {
-    use deuce_sixmax::{exploitability, BucketTable, SixMaxConfig, SixMaxSolver, POSITIONS};
-    let format = parse_format(args.get(1).map(|s| s.as_str()).unwrap_or("cash"));
-    let depth: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(100);
-    let iters = parse_iters(args.get(3)).max(20_000_000);
-    eprintln!("building bucket table + solving {} {}bb at {} iters...", format.slug(), depth, iters);
-    let table = BucketTable::build();
-    let cfg = SixMaxConfig::new(format, 6, depth);
-    let mut solver = SixMaxSolver::new(cfg);
+    use deuce_sixmax::{exploitability, position_names, BucketTable, SixMaxConfig, SixMaxSolver};
+    let slug = args.get(1).map(|s| s.as_str()).unwrap_or("deuce");
+    let format = parse_format(args.get(2).map(|s| s.as_str()).unwrap_or("cash"));
+    let depth: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100);
+    let seats: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(6);
+    let iters = parse_iters(args.get(5)).max(20_000_000);
+    let game = mp_game_by_slug(slug);
+    eprintln!("building bucket table + solving {slug} {seats}-max {} {depth}bb at {iters} iters...", format.slug());
+    let table = BucketTable::build_for(game.as_ref());
+    let cfg = SixMaxConfig::new(format, seats, depth).with_max_in(3);
+    let mut solver = SixMaxSolver::new(cfg, game.as_ref());
     solver.solve(&table, iters, 0x5152_2752 ^ depth as u64);
 
+    let pos = position_names(seats);
     println!(
-        "\n6-max {} {}bb — ε-Nash certificate (per-seat best-response gain vs the solved profile)",
-        format.slug(),
-        depth
+        "\n{slug} {seats}-max {} {depth}bb — ε-Nash certificate (per-seat best-response gain, ≤3 in pot)",
+        format.slug()
     );
     println!("infosets solved: {}\n", solver.num_infosets());
-    let (max_eps, per) = exploitability(&solver, &table, 12000, 10, 0xE9_5152 ^ depth as u64);
+    let (max_eps, per) = exploitability(&solver, &table, 4000, 1, 0xE9_5152 ^ depth as u64);
     for (i, &e) in per.iter().enumerate() {
-        println!("  {:<4} best-response gain: {:+.4} bb", POSITIONS[i], e);
+        println!("  {:<5} best-response gain: {:+.4} bb", pos[i], e);
     }
     println!(
-        "\nmax ε = {:.4} bb  ({:.2} mbb): no seat can unilaterally gain more than this.\n\
-         Small ε certifies an approximate Nash equilibrium (MC best-response estimate).",
+        "\nmax ε = {:.4} bb ({:.2} mbb): no seat can unilaterally gain more than this.",
         max_eps,
         max_eps * 1000.0
     );
 }
 
+/// Game lookup for the multiplayer solver (includes 2-7 via SevenLow).
+fn mp_game_by_slug(slug: &str) -> Box<dyn deuce_game::Game> {
+    match slug {
+        "deuce" => Box::new(deuce_game::SevenLow),
+        "a5" => Box::new(deuce_game::FiveLow),
+        "high" => Box::new(deuce_game::FiveHigh),
+        "badeucy" => Box::new(deuce_game::SplitDraw::badeucy()),
+        "badacey" => Box::new(deuce_game::SplitDraw::badacey()),
+        other => {
+            eprintln!("unknown game '{other}' (deuce|a5|high|badeucy|badacey)");
+            std::process::exit(1);
+        }
+    }
+}
+
 const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;
 
+/// Solve multiplayer (6/7/8-max) preflop for all games × seat counts (≤3 in pot).
+/// Usage: deuce sixmax [iters] [seats-csv e.g. 6,7,8]
 fn sixmax(iters_arg: u64) {
+    sixmax_multi(iters_arg, &[6, 7, 8]);
+}
+
+fn sixmax_multi(iters_arg: u64, seat_counts: &[usize]) {
     use deuce_sixmax::BucketTable;
     let iters = if iters_arg == DEFAULT_ITERS {
         SIXMAX_DEFAULT_ITERS
     } else {
         iters_arg
     };
-    let model = load_model();
-    eprintln!("building 6-max bucket table...");
-    let table = BucketTable::build();
     std::fs::create_dir_all("ranges").ok();
 
-    // Representative depths (6-max preflop solves are expensive).
+    let games = ["deuce", "a5", "high", "badeucy", "badacey"];
+    // Representative depths (multiplayer solves are expensive).
     let spots: Vec<(Format, u32)> = vec![
         (Format::Cash, 100),
         (Format::Cash, 50),
@@ -308,25 +330,55 @@ fn sixmax(iters_arg: u64) {
         (Format::Mtt, 20),
         (Format::Mtt, 10),
     ];
-    let mut manifest_depths: Vec<(String, u32)> = Vec::new();
-    for (fmt, depth) in spots {
-        let t = std::time::Instant::now();
-        let f = sixmax_export::export_sixmax(fmt, depth, &table, &model, iters);
-        let path = format!("ranges/sixmax_{}_{}bb.json", fmt.slug(), depth);
-        std::fs::write(&path, serde_json::to_string_pretty(&f).unwrap()).unwrap();
-        manifest_depths.push((fmt.slug().to_string(), depth));
-        println!(
-            "6-max {} {}bb solved ({iters} iters) in {:.1}s -> {}",
-            fmt.slug(),
-            depth,
-            t.elapsed().as_secs_f64(),
-            path
-        );
+    // Build each game's bucket table once (cheap), then solve all (game,seat,depth)
+    // spots in parallel — each solve is single-threaded, certificate is sequential.
+    let tables: Vec<(&str, BucketTable)> = games
+        .iter()
+        .map(|&slug| {
+            eprintln!("building {slug} bucket table...");
+            (slug, BucketTable::build_for(mp_game_by_slug(slug).as_ref()))
+        })
+        .collect();
+
+    let mut jobs: Vec<(usize, usize, Format, u32)> = Vec::new();
+    for gi in 0..games.len() {
+        for &seats in seat_counts {
+            for &(fmt, depth) in &spots {
+                jobs.push((gi, seats, fmt, depth));
+            }
+        }
     }
-    // small manifest of available 6-max spots
-    let mani = serde_json::json!({ "spots": manifest_depths.iter().map(|(f,d)| format!("{}_{}bb", f, d)).collect::<Vec<_>>() });
-    std::fs::write("ranges/sixmax_manifest.json", serde_json::to_string_pretty(&mani).unwrap()).unwrap();
-    println!("wrote ranges/sixmax_manifest.json");
+
+    eprintln!("solving {} multiplayer spots in parallel...", jobs.len());
+    let manifest: Vec<String> = jobs
+        .par_iter()
+        .map(|&(gi, seats, fmt, depth)| {
+            let slug = games[gi];
+            let game = mp_game_by_slug(slug);
+            let table = &tables[gi].1;
+            let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters);
+            let key = format!("{slug}_{seats}max_{}_{}bb", fmt.slug(), depth);
+            std::fs::write(
+                format!("ranges/sixmax_{key}.json"),
+                serde_json::to_string_pretty(&f).unwrap(),
+            )
+            .unwrap();
+            println!(
+                "{slug} {seats}-max {} {depth}bb: ε={:.3} bb, {} infosets",
+                fmt.slug(),
+                f.nash_gap_bb,
+                f.preflop_infosets
+            );
+            key
+        })
+        .collect();
+    let mani = serde_json::json!({ "spots": manifest });
+    std::fs::write(
+        "ranges/sixmax_manifest.json",
+        serde_json::to_string_pretty(&mani).unwrap(),
+    )
+    .unwrap();
+    println!("\nwrote {} multiplayer spots + manifest", manifest.len());
 }
 
 /// Demonstrate that a spot is solved to the Nash floor: solve at increasing

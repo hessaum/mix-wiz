@@ -132,11 +132,13 @@ export async function loadEquityResearch(): Promise<EquityResearch> {
   return res.json();
 }
 
-// ---- 6-max ----
+// ---- multiplayer (6/7/8-max) ----
 export interface SixMaxFile {
+  game?: string;
   format: string;
   depth_bb: number;
   seats: number;
+  max_in?: number;
   iterations: number;
   positions: string[];
   classes: ClassInfo[];
@@ -175,6 +177,28 @@ export async function loadSixMaxManifest(): Promise<SixMaxManifest | null> {
 }
 export async function loadSixMax(spot: string): Promise<SixMaxFile> {
   const res = await fetch(`${base}ranges/sixmax_${spot}.json`);
-  if (!res.ok) throw new Error(`failed to load 6-max ${spot}`);
+  if (!res.ok) throw new Error(`failed to load multiplayer ${spot}`);
   return res.json();
 }
+
+// A parsed multiplayer spot key, e.g. "deuce_7max_cash_100bb".
+export interface MpSpot {
+  key: string;
+  game: string; // deuce|a5|high|badeucy|badacey
+  seats: number; // 6|7|8
+  format: string; // cash|mtt
+  depth: number;
+}
+export function parseMpSpot(key: string): MpSpot | null {
+  // {game}_{seats}max_{fmt}_{depth}bb  (game slug may itself contain no underscore)
+  const m = key.match(/^([a-z0-9]+)_(\d+)max_(cash|mtt)_(\d+)bb$/);
+  if (!m) return null;
+  return { key, game: m[1], seats: +m[2], format: m[3], depth: +m[4] };
+}
+export const MP_GAME_LABEL: Record<string, string> = {
+  deuce: "2-7",
+  a5: "A-5",
+  high: "High",
+  badeucy: "Badeucy",
+  badacey: "Badacey",
+};

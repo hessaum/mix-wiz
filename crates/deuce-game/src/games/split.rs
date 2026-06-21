@@ -291,6 +291,24 @@ impl Game for SplitDraw {
         (if lb <= 1 { 1 } else { 0 }) + (if bb <= 1 { 1 } else { 0 })
     }
 
+    /// Split-pot award: half to the best low hand, half to the best badugi, each
+    /// half divided among ties (the multiway showdown for Badeucy/Badacey).
+    fn award(&self, finals: &[[Card; 5]]) -> Vec<f64> {
+        let lows: Vec<u32> = finals.iter().map(|&h| low_strength(self.kind, h)).collect();
+        let bads: Vec<u32> = finals.iter().map(|&h| badugi_strength(h)).collect();
+        let best_low = *lows.iter().max().unwrap();
+        let best_bad = *bads.iter().max().unwrap();
+        let nlow = lows.iter().filter(|&&x| x == best_low).count() as f64;
+        let nbad = bads.iter().filter(|&&x| x == best_bad).count() as f64;
+        (0..finals.len())
+            .map(|i| {
+                let lo = if lows[i] == best_low { 0.5 / nlow } else { 0.0 };
+                let ba = if bads[i] == best_bad { 0.5 / nbad } else { 0.0 };
+                lo + ba
+            })
+            .collect()
+    }
+
     /// Factorized split-pot equity: average of the low-half and badugi-half
     /// single-winner tables, decoded from the 2D post-bucket.
     fn build_equity(&self) -> Vec<Vec<f64>> {

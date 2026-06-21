@@ -230,6 +230,20 @@ impl Game for FiveHigh {
             0
         }
     }
+
+    /// High-draw keep: hold the cards forming the made hand / draw — order by rank
+    /// multiplicity (keep pairs/trips) then high rank — and draw the rest.
+    fn keep_given_draw(&self, hand: [Card; 5], num_draw: usize) -> Vec<Card> {
+        let keep = 5 - num_draw;
+        let counts = rank_counts(hand);
+        let mut order = hand;
+        order.sort_by(|a, b| {
+            let ka = counts[a.rank() as usize];
+            let kb = counts[b.rank() as usize];
+            kb.cmp(&ka).then(b.rank().cmp(&a.rank()))
+        });
+        order[..keep].to_vec()
+    }
 }
 
 pub fn post_labels() -> Vec<String> {
