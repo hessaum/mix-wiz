@@ -74,9 +74,33 @@ pot is settled with an all-in draw-equity leaf.
 - The all-in-equity leaf omits post-draw betting — high fidelity at short stacks, approximate deep.
 - Reproducible for a fixed `(config, iterations, seed)`.
 
-## 8. What is *not* claimed
+## 8. Multi-variant architecture (`Game` trait)
 
-- Full-ring multiway 2-7 GTO to true equilibrium (intractable; nobody's solver does this exactly).
+The solver is variant-generic behind one trait, `deuce_game::Game`. A draw-poker
+variant is fully specified by:
+- `strength(hand) -> u32` (higher = wins the pot),
+- pre-draw and post-draw **bucketings** (its strategic hand classes / made-strength bins),
+- the **draw rules** (`best_draw_post_dist`, `natural_draw`, `max_draw`).
+
+Given a `Game`, `build_card_model` computes the priors, draw-transition matrix, and
+showdown-equity table by exact enumeration — the same `CardModel` the (game-agnostic) CFR
+engine and tree builder already consume. So adding a variant is implementing the trait, not
+touching the solver. The CLI `solve-variant <slug>` caches the variant model and exports its
+ranges in the identical JSON shape the web app renders for every game.
+
+Implemented:
+- **2-7 Single Draw** — the original, on its dedicated byte-stable path.
+- **A-5 (Ace-to-Five) Single Draw** — `games::a5::FiveLow`: ace low; straights/flushes do not
+  count; 12 pre / 10 post buckets. Full solve + export + web view.
+
+Evaluators ready (game impls pending): **5-Card High Draw** (`high_strength`: standard ranking,
+wheel straight, royal nuts).
+
+## 9. What is *not* claimed
+
+- Full-ring multiway *betting* GTO to true equilibrium (intractable; 6-max is a strong MCCFR
+  approximation, not provable Nash for N>2).
 - Exact card-removal/blocker effects at showdown (dropped for v1).
-- Multi-street post-draw betting trees (one abstracted street, deep stacks approximate).
-- A-5, Badeucy, Badacey, and 5-Card High Draw variants (planned; only 2-7 is implemented).
+- Multi-street post-draw betting trees (one abstracted street; deep stacks approximate).
+- Badeucy / Badacey split-pot games (need two evaluators + split-pot equity; the `Game` trait
+  would extend to a vector-strength/expected-share form). 5-Card High game impl + ranges.

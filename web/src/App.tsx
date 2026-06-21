@@ -7,6 +7,7 @@ import { DrawStrategy } from "./components/DrawStrategy";
 import { EquityPanel } from "./components/EquityPanel";
 import { SixMaxView } from "./components/SixMaxView";
 import {
+  availableVariants,
   loadEquityResearch,
   loadManifest,
   loadSixMax,
@@ -21,6 +22,7 @@ import {
   type SixMaxFile,
   type SixMaxManifest,
   type SpotKey,
+  type Variant,
 } from "./lib/ranges";
 import "./App.css";
 
@@ -31,6 +33,8 @@ type TableMode = "hu" | "sixmax";
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [research, setResearch] = useState<EquityResearch | null>(null);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [variant, setVariant] = useState<Variant>({ slug: "deuce", label: "2-7 Single Draw", prefix: "" });
   const [format, setFormat] = useState<Format>("cash");
   const [depth, setDepth] = useState<number>(100);
   const [spot, setSpot] = useState<SpotKey>("rfi");
@@ -45,6 +49,7 @@ export default function App() {
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
     loadEquityResearch().then(setResearch).catch(() => {});
+    availableVariants().then(setVariants).catch(() => {});
     loadSixMaxManifest().then((m) => {
       setSixManifest(m);
       if (m && m.spots.length) setSixSpot(m.spots[0]);
@@ -71,8 +76,8 @@ export default function App() {
   useEffect(() => {
     if (!depths.includes(depth)) return;
     setRange(null);
-    loadSpot(format, depth).then(setRange).catch((e) => setError(String(e)));
-  }, [format, depth, depths]);
+    loadSpot(variant.prefix, format, depth).then(setRange).catch((e) => setError(String(e)));
+  }, [variant, format, depth, depths]);
 
   return (
     <div className="app">
@@ -121,6 +126,23 @@ export default function App() {
       {tableMode === "hu" && (
       <>
       <section className="controls">
+        {variants.length > 1 && (
+          <div className="control">
+            <label>Game</label>
+            <div className="seg-toggle small">
+              {variants.map((v) => (
+                <button
+                  key={v.slug}
+                  className={variant.slug === v.slug ? "on" : ""}
+                  onClick={() => setVariant(v)}
+                  title={v.label}
+                >
+                  {v.slug === "deuce" ? "2-7" : v.slug.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="control">
           <label>Format</label>
           <div className="seg-toggle small">
@@ -199,10 +221,13 @@ export default function App() {
         {range && tab === "equity" && (
           <div className="panel">
             <h2>Theoretical equity vs opponent draws</h2>
-            {research ? (
+            {research && variant.slug === "deuce" ? (
               <EquityPanel research={research} classes={range.classes} />
             ) : (
-              <div className="muted">Equity research not available (run `deuce solve-all`).</div>
+              <div className="muted">
+                Equity-vs-draws research is currently computed for 2-7 only. Switch the game to 2-7
+                to view it.
+              </div>
             )}
           </div>
         )}

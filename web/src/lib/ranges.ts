@@ -88,16 +88,39 @@ export const SPOT_ACTIONS: Record<SpotKey, { key: string; label: string; color: 
 
 const base = import.meta.env.BASE_URL || "/";
 
+// Game variants. `prefix` is prepended to range filenames ("" = 2-7 default).
+export interface Variant {
+  slug: string;
+  label: string;
+  prefix: string;
+}
+export const VARIANTS: Variant[] = [
+  { slug: "deuce", label: "2-7 Single Draw", prefix: "" },
+  { slug: "a5", label: "A-5 Single Draw", prefix: "a5_" },
+];
+
 export async function loadManifest(): Promise<Manifest> {
   const res = await fetch(`${base}ranges/manifest.json`);
   if (!res.ok) throw new Error("failed to load manifest");
   return res.json();
 }
 
-export async function loadSpot(format: Format, depth: number): Promise<RangeFile> {
-  const res = await fetch(`${base}ranges/${format}_${depth}bb.json`);
-  if (!res.ok) throw new Error(`failed to load ${format} ${depth}bb`);
+export async function loadSpot(prefix: string, format: Format, depth: number): Promise<RangeFile> {
+  const res = await fetch(`${base}ranges/${prefix}${format}_${depth}bb.json`);
+  if (!res.ok) throw new Error(`failed to load ${prefix}${format} ${depth}bb`);
   return res.json();
+}
+
+/// Probe which variants have data present.
+export async function availableVariants(): Promise<Variant[]> {
+  const checks = await Promise.all(
+    VARIANTS.map(async (v) => {
+      const res = await fetch(`${base}ranges/${v.prefix}cash_100bb.json`, { method: "HEAD" });
+      return res.ok ? v : null;
+    })
+  );
+  const present = checks.filter((v): v is Variant => v !== null);
+  return present.length ? present : [VARIANTS[0]];
 }
 
 export async function loadEquityResearch(): Promise<EquityResearch> {
