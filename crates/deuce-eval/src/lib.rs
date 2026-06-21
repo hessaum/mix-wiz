@@ -8,6 +8,8 @@
 
 pub mod card;
 pub mod eval;
+pub mod variants;
 
 pub use card::{parse_cards, rank_char, suit_char, Card, DECK_SIZE, NUM_RANKS, NUM_SUITS};
 pub use eval::{eval5, eval_slice, rank_classes, Category, LowballRank};
+pub use variants::{a5_low_strength, deuce_low_strength, high_strength};

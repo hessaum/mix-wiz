@@ -1,6 +1,9 @@
 {
   "spots": [
     "cash_100bb",
-    "cash_50bb"
+    "cash_50bb",
+    "mtt_40bb",
+    "mtt_20bb",
+    "mtt_10bb"
   ]
 }

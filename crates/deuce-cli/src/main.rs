@@ -8,6 +8,7 @@
 
 mod export;
 mod sixmax_export;
+mod variant_export;
 
 use deuce_game::abstraction::PreBucket;
 use deuce_game::tree::NodeBody;
@@ -32,6 +33,10 @@ fn main() {
         "solve" => solve_one(&args, false),
         "inspect" => solve_one(&args, true),
         "sixmax" => sixmax(parse_iters(args.get(1))),
+        "solve-variant" => solve_variant(
+            args.get(1).map(|s| s.as_str()).unwrap_or(""),
+            parse_iters(args.get(2)),
+        ),
         _ => {
             eprintln!("{}", USAGE);
             std::process::exit(1);
@@ -172,6 +177,78 @@ fn solve_one(args: &[String], print_only: bool) {
         rf.exploitability_mbb,
         path
     );
+}
+
+fn game_by_slug(slug: &str) -> Option<Box<dyn deuce_game::Game>> {
+    match slug {
+        "a5" => Some(Box::new(deuce_game::FiveLow)),
+        _ => None,
+    }
+}
+
+/// Solve + export every cash/MTT depth for a non-2-7 variant via the generic
+/// Game-trait path. Caches the variant's card model (the slow precompute).
+fn solve_variant(slug: &str, iters: u64) {
+    use rayon::prelude::*;
+    let Some(game) = game_by_slug(slug) else {
+        eprintln!("unknown variant '{slug}' (known: a5)");
+        std::process::exit(1);
+    };
+    let game = game.as_ref();
+    std::fs::create_dir_all("ranges").ok();
+
+    // load or build the variant's card model
+    let model_path = format!("ranges/{slug}_card_model.json");
+    let model = match CardModel::load(&model_path) {
+        Some(m) => {
+            eprintln!("loaded cached {model_path}");
+            m
+        }
+        None => {
+            eprintln!("building {} card model (one-time, several minutes)...", game.name());
+            let t = std::time::Instant::now();
+            let m = deuce_game::build_card_model(game);
+            m.save(&model_path).ok();
+            eprintln!("built + cached in {:.1}s", t.elapsed().as_secs_f64());
+            m
+        }
+    };
+
+    let mut spots = Spot::all_for(Format::Cash);
+    spots.extend(Spot::all_for(Format::Mtt));
+    let results: Vec<(Spot, f64, f64)> = spots
+        .par_iter()
+        .map(|&spot| {
+            let rf = variant_export::export_variant_spot(game, spot, &model, iters);
+            let path = format!("ranges/{slug}_{}_{}bb.json", spot.format.slug(), spot.depth_bb as u32);
+            std::fs::write(&path, serde_json::to_string_pretty(&rf).unwrap()).unwrap();
+            (spot, rf.opener_ev_bb, rf.exploitability_mbb)
+        })
+        .collect();
+
+    let mani = serde_json::json!({
+        "slug": slug,
+        "name": game.name(),
+        "iterations": iters,
+        "cash_depths": CASH_DEPTHS,
+        "mtt_depths": MTT_DEPTHS,
+    });
+    std::fs::write(
+        format!("ranges/{slug}_manifest.json"),
+        serde_json::to_string_pretty(&mani).unwrap(),
+    )
+    .unwrap();
+
+    for (spot, ev, expl) in &results {
+        println!(
+            "{slug} {:<5} {:>3}bb  EV {:+.3}  expl {:>6.3} mbb",
+            spot.format.slug(),
+            spot.depth_bb as u32,
+            ev,
+            expl
+        );
+    }
+    println!("wrote ranges/{slug}_*.json + {slug}_manifest.json");
 }
 
 const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;

@@ -9,14 +9,11 @@
 //! Draw counts are public, so opener's draw + post-draw play branches on BB's
 //! observed draw count (no node sharing across BB's draw actions).
 
-use crate::abstraction::{PostBucket, PreBucket};
 use crate::config::{Format, Spot, BIG_BLIND, BB_ANTE, SMALL_BLIND};
 use crate::config::BetSizes;
 use crate::precompute::{CardModel, DrawAction, NUM_DRAW_ACTIONS};
 use crate::tree::{Matrix, NodeBody, NodeId, Tree, TreeArena};
 
-const NUM_PRE: usize = PreBucket::ALL.len();
-const NUM_POST: usize = PostBucket::ALL.len();
 const EPS: f64 = 1e-6;
 
 const OPENER: usize = 0;
@@ -27,9 +24,12 @@ struct Ctx<'a> {
     sizes: BetSizes,
     dead: f64, // dead money from folded players (SB)
     eff: f64,  // effective stack (max each player can invest)
+    num_pre: usize,
+    num_post: usize,
 }
 
-/// Build the full solve tree for `spot` using the precomputed `model`.
+/// Build the full solve tree for `spot` using the precomputed `model`. Bucket
+/// dimensions are read from the model, so any [`Game`](crate::game::Game) works.
 pub fn build_tree(spot: Spot, model: &CardModel) -> Tree {
     let sizes = BetSizes::for_spot(spot);
     let dead = SMALL_BLIND;
@@ -44,6 +44,8 @@ pub fn build_tree(spot: Spot, model: &CardModel) -> Tree {
         sizes,
         dead,
         eff,
+        num_pre: model.pre_prior.len(),
+        num_post: model.equity.share.len(),
     };
 
     let mut a = TreeArena::new();
@@ -59,7 +61,7 @@ pub fn build_tree(spot: Spot, model: &CardModel) -> Tree {
 
 /// Opener's opening decision: Fold or Open.
 fn build_opener_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_PRE, NUM_PRE];
+    let sp = [ctx.num_pre, ctx.num_pre];
     // Fold: opener gives up, BB wins the dead money.
     let fold = fold_terminal(a, sp, 0.0, ctx.dead, "open:fold");
     // Open to size (capped at all-in).
@@ -79,7 +81,7 @@ fn build_opener_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId
 
 /// BB facing the open: Fold, Call, 3bet.
 fn build_bb_vs_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_PRE, NUM_PRE];
+    let sp = [ctx.num_pre, ctx.num_pre];
     let mut children = Vec::new();
     let mut labels = Vec::new();
 
@@ -118,7 +120,7 @@ fn build_bb_vs_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId 
 
 /// Opener facing the 3-bet: Fold, Call, 4bet.
 fn build_opener_vs_3bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_PRE, NUM_PRE];
+    let sp = [ctx.num_pre, ctx.num_pre];
     let mut children = Vec::new();
 
     // Fold -> BB wins.
@@ -152,7 +154,7 @@ fn build_opener_vs_3bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> Nod
 
 /// BB facing the 4-bet: Fold, Call, Jam.
 fn build_bb_vs_4bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_PRE, NUM_PRE];
+    let sp = [ctx.num_pre, ctx.num_pre];
     let mut children = Vec::new();
 
     children.push(fold_terminal(
@@ -184,7 +186,7 @@ fn build_bb_vs_4bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId 
 
 /// Opener facing the 5-bet jam: Fold or Call (all-in).
 fn build_opener_vs_jam(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_PRE, NUM_PRE];
+    let sp = [ctx.num_pre, ctx.num_pre];
     let fold = fold_terminal(
         a,
         sp,
@@ -210,7 +212,7 @@ fn build_opener_vs_jam(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> Node
 /// Both players are in for `invested`; build BB draw -> opener draw -> post-draw.
 fn build_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
     // BB (OOP) draws first. Node space: both pre.
-    let sp = [NUM_PRE, NUM_PRE];
+    let sp = [ctx.num_pre, ctx.num_pre];
     let mut bb_children = Vec::with_capacity(NUM_DRAW_ACTIONS);
     for (ai, action) in DrawAction::ALL.iter().enumerate() {
         // BB transition pre->post for this action.
@@ -218,7 +220,7 @@ fn build_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
         // child of the transition is opener's draw decision (BB now post).
         let opener_draw = build_opener_draw(a, ctx, invested);
         let trans = a.push(
-            [NUM_PRE, NUM_PRE],
+            [ctx.num_pre, ctx.num_pre],
             NodeBody::Transition {
                 player: BB,
                 matrix,
@@ -240,13 +242,13 @@ fn build_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
 
 /// Opener's draw decision (opener pre = 13, BB already post = 10).
 fn build_opener_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_PRE, NUM_POST];
+    let sp = [ctx.num_pre, ctx.num_post];
     let mut children = Vec::with_capacity(NUM_DRAW_ACTIONS);
     for (ai, action) in DrawAction::ALL.iter().enumerate() {
         let matrix = transition_matrix(ctx, ai);
         let post = build_post_draw(a, ctx, invested);
         let trans = a.push(
-            [NUM_PRE, NUM_POST],
+            [ctx.num_pre, ctx.num_post],
             NodeBody::Transition {
                 player: OPENER,
                 matrix,
@@ -281,7 +283,7 @@ fn build_post_draw(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
 }
 
 fn build_pd_oop_first(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_POST, NUM_POST];
+    let sp = [ctx.num_post, ctx.num_post];
     // Check -> opener acts.
     let check = build_pd_ip_after_check(a, ctx, invested);
     // Bet.
@@ -303,7 +305,7 @@ fn build_pd_oop_first(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeI
 }
 
 fn build_pd_ip_after_check(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_POST, NUM_POST];
+    let sp = [ctx.num_post, ctx.num_post];
     // Opener: Check (showdown) or Bet.
     let check = showdown(a, ctx, invested);
     let mut children = vec![check];
@@ -325,7 +327,7 @@ fn build_pd_ip_after_check(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> 
 
 /// `caller` faces a bet from the other player: Fold, Call, or Jam.
 fn build_pd_vs_bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2], caller: usize) -> NodeId {
-    let sp = [NUM_POST, NUM_POST];
+    let sp = [ctx.num_post, ctx.num_post];
     let bettor = 1 - caller;
     let mut children = Vec::new();
 
@@ -358,7 +360,7 @@ fn build_pd_vs_bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2], caller: usi
 
 /// `caller` faces an all-in jam: Fold or Call.
 fn build_pd_vs_jam(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2], caller: usize) -> NodeId {
-    let sp = [NUM_POST, NUM_POST];
+    let sp = [ctx.num_post, ctx.num_post];
     let jammer = 1 - caller;
     let (o_net, b_net) = fold_nets(ctx, invested, caller);
     let fold = fold_terminal(a, sp, o_net, b_net, "pd-fold-vjam");
@@ -378,12 +380,12 @@ fn build_pd_vs_jam(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2], caller: usi
 // ---- terminals ----
 
 fn showdown(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
-    let sp = [NUM_POST, NUM_POST];
+    let sp = [ctx.num_post, ctx.num_post];
     let p = pot(ctx, invested);
-    let mut p0 = vec![vec![0.0; NUM_POST]; NUM_POST];
-    let mut p1 = vec![vec![0.0; NUM_POST]; NUM_POST];
-    for b0 in 0..NUM_POST {
-        for b1 in 0..NUM_POST {
+    let mut p0 = vec![vec![0.0; ctx.num_post]; ctx.num_post];
+    let mut p1 = vec![vec![0.0; ctx.num_post]; ctx.num_post];
+    for b0 in 0..ctx.num_post {
+        for b1 in 0..ctx.num_post {
             let eq0 = ctx.model.equity.share[b0][b1]; // opener equity
             p0[b0][b1] = eq0 * p - invested[OPENER];
             p1[b0][b1] = (1.0 - eq0) * p - invested[BB];
@@ -454,7 +456,7 @@ fn bet_to(ctx: &Ctx, invested: [f64; 2], player: usize) -> Option<f64> {
 
 /// The 13x10 transition matrix `T[pre][post]` for draw action index `ai`.
 fn transition_matrix(ctx: &Ctx, ai: usize) -> Matrix {
-    (0..NUM_PRE)
+    (0..ctx.num_pre)
         .map(|pre| ctx.model.transition.t[pre][ai].clone())
         .collect()
 }
