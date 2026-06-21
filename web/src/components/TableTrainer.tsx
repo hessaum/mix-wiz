@@ -1,0 +1,247 @@
+import { useCallback, useEffect, useState } from "react";
+import { cardLabel, classify, suitOf } from "../lib/cards";
+import type { SixMaxFile } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS } from "../lib/ranges";
+
+interface Props {
+  file: SixMaxFile;
+}
+
+const SUIT_SYM = ["♣", "♦", "♥", "♠"];
+const SUIT_CLR = ["#9aa7bd", "#5aa0ff", "#ff6b81", "#e8edf5"];
+
+// Seat geometry around an oval table (percent positions), hero anchored bottom.
+const SEAT_POS: Record<string, { top: string; left: string }> = {
+  BB: { top: "86%", left: "50%" }, // hero seat (bottom center) is filled dynamically
+  SB: { top: "70%", left: "12%" },
+  BTN: { top: "30%", left: "10%" },
+  CO: { top: "8%", left: "38%" },
+  HJ: { top: "8%", left: "62%" },
+  UTG: { top: "30%", left: "90%" },
+};
+// fixed clockwise ring so the hero always sits at the bottom
+const RING = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+
+function deal(): number[] {
+  const h: number[] = [];
+  while (h.length < 5) {
+    const c = Math.floor(Math.random() * 52);
+    if (!h.includes(c)) h.push(c);
+  }
+  return h;
+}
+
+interface Scenario {
+  hero: string; // hero position
+  actions: { seat: string; label: string; tone: "fold" | "raise" }[]; // prior actions
+  table: Record<string, Record<string, number>>;
+  acts: { key: string; label: string; color: string }[];
+  kind: "rfi" | "defend";
+  opener?: string;
+}
+
+function pickScenario(file: SixMaxFile): Scenario {
+  const rfiPositions = file.positions.filter((p) => file.rfi[p]);
+  const vsKeys = Object.keys(file.vs_open);
+  const order = file.positions; // UTG..BB action order
+
+  if (Math.random() < 0.5 && rfiPositions.length) {
+    const hero = rfiPositions[Math.floor(Math.random() * rfiPositions.length)];
+    const heroIdx = order.indexOf(hero);
+    const actions = order
+      .slice(0, heroIdx)
+      .map((seat) => ({ seat, label: "Fold", tone: "fold" as const }));
+    return { hero, actions, table: file.rfi[hero], acts: RFI_ACTIONS, kind: "rfi" };
+  }
+  const key = vsKeys[Math.floor(Math.random() * vsKeys.length)];
+  const [opener, hero] = key.split("_v_");
+  const oIdx = order.indexOf(opener);
+  const hIdx = order.indexOf(hero);
+  const actions: Scenario["actions"] = [];
+  for (let i = 0; i < hIdx; i++) {
+    if (i < oIdx) actions.push({ seat: order[i], label: "Fold", tone: "fold" });
+    else if (i === oIdx) actions.push({ seat: order[i], label: "Raise 2.5", tone: "raise" });
+    else actions.push({ seat: order[i], label: "Fold", tone: "fold" });
+  }
+  return { hero, actions, table: file.vs_open[key], acts: RESPONSE_ACTIONS, kind: "defend", opener };
+}
+
+export function TableTrainer({ file }: Props) {
+  const [hand, setHand] = useState<number[]>(() => deal());
+  const [sc, setSc] = useState<Scenario>(() => pickScenario(file));
+  const [revealed, setRevealed] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [score, setScore] = useState(0);
+  const [rounds, setRounds] = useState(0);
+
+  const slug = classify(hand);
+  const freqs = sc.table[slug] ?? {};
+  const classLabel = file.classes.find((c) => c.slug === slug)?.label ?? slug;
+
+  const next = useCallback(() => {
+    let h = deal();
+    let s = pickScenario(file);
+    let guard = 0;
+    while (Object.keys(s.table[classify(h)] ?? {}).length === 0 && guard < 30) {
+      h = deal();
+      s = pickScenario(file);
+      guard++;
+    }
+    setHand(h);
+    setSc(s);
+    setRevealed(false);
+    setPicked(null);
+  }, [file]);
+
+  useEffect(() => {
+    next();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file.format, file.depth_bb]);
+
+  function pick(a: string) {
+    if (revealed) return;
+    setPicked(a);
+    setRevealed(true);
+    setRounds((r) => r + 1);
+    setScore((s) => s + (freqs[a] ?? 0));
+  }
+
+  const best = sc.acts.reduce(
+    (acc, a) => ((freqs[a.key] ?? 0) > acc.f ? { k: a.key, f: freqs[a.key] ?? 0 } : acc),
+    { k: "", f: -1 }
+  );
+
+  // action lookup per seat for the table chips
+  const seatAction = new Map(sc.actions.map((a) => [a.seat, a]));
+
+  return (
+    <div className="tt">
+      {/* action sequence bar (GTO-Wizard style) */}
+      <div className="tt-history">
+        {file.positions.map((p) => {
+          const a = seatAction.get(p);
+          const isHero = p === sc.hero;
+          return (
+            <div key={p} className={`tt-chip ${a ? a.tone : isHero ? "live" : "future"}`}>
+              <span className="tt-chip-pos">{p}</span>
+              <span className="tt-chip-act">{a ? a.label : isHero ? "to act" : "—"}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="tt-body">
+        {/* poker table */}
+        <div className="tt-table-wrap">
+          <div className="tt-table">
+            <div className="tt-pot">
+              {sc.kind === "defend" ? "pot 4.0 bb" : "pot 1.5 bb"}
+              <span className="muted small"> · {file.depth_bb}bb deep</span>
+            </div>
+            {RING.map((p) => {
+              const isHero = p === sc.hero;
+              const a = seatAction.get(p);
+              const folded = a?.tone === "fold";
+              const raised = a?.tone === "raise";
+              const pos = isHero ? { top: "86%", left: "50%" } : SEAT_POS[p];
+              return (
+                <div
+                  key={p}
+                  className={`tt-seat ${folded ? "folded" : ""} ${isHero ? "hero" : ""} ${
+                    raised ? "raised" : ""
+                  }`}
+                  style={{ top: pos.top, left: pos.left }}
+                >
+                  <div className="tt-seat-name">
+                    {p}
+                    {p === "BTN" && <span className="tt-dealer">D</span>}
+                  </div>
+                  <div className="tt-seat-stack">{folded ? "folded" : raised ? "raise 2.5" : "100bb"}</div>
+                  {isHero && (
+                    <div className="tt-hole">
+                      {hand.map((c) => (
+                        <span key={c} className="tt-card" style={{ color: SUIT_CLR[suitOf(c)] }}>
+                          {cardLabel(c)[0]}
+                          {SUIT_SYM[suitOf(c)]}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* prompt + action buttons */}
+          <div className="tt-prompt">
+            {sc.kind === "rfi"
+              ? `You are ${sc.hero}, first to act.`
+              : `${sc.opener} opens to 2.5. You are ${sc.hero}.`}{" "}
+            <span className="muted">— holding a {classLabel}</span>
+          </div>
+          <div className="tt-actions">
+            {sc.acts.map((a) => (
+              <button
+                key={a.key}
+                className={`tt-btn ${revealed && picked === a.key ? "picked" : ""} ${
+                  revealed && a.key === best.k ? "best" : ""
+                }`}
+                style={{ background: revealed ? undefined : a.color, borderColor: a.color }}
+                onClick={() => pick(a.key)}
+                disabled={revealed}
+              >
+                <span>{a.label}</span>
+                {revealed && <span className="tt-btn-freq">{((freqs[a.key] ?? 0) * 100).toFixed(0)}%</span>}
+              </button>
+            ))}
+          </div>
+          {revealed && (
+            <div className="tt-feedback">
+              {picked === best.k ? (
+                <span className="good">Optimal — GTO plays {best.k} {(best.f * 100).toFixed(0)}%.</span>
+              ) : (
+                <span className="meh">
+                  GTO prefers {sc.acts.find((a) => a.key === best.k)?.label} ({(best.f * 100).toFixed(0)}%).
+                </span>
+              )}
+              <button className="chip" onClick={next}>
+                Next hand →
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* strategy panel (GTO-Wizard right rail) */}
+        <aside className="tt-strategy">
+          <div className="tt-strat-head">
+            <span>Strategy</span>
+            <span className="score">
+              {rounds > 0 ? `${((score / rounds) * 100).toFixed(0)}%` : "—"}
+              <span className="muted small"> /{rounds}</span>
+            </span>
+          </div>
+          <div className="muted small">GTO action mix for your <strong>{classLabel}</strong></div>
+          <div className="tt-strat-bars">
+            {sc.acts.map((a) => {
+              const f = (freqs[a.key] ?? 0) * 100;
+              return (
+                <div className="tt-strat-row" key={a.key}>
+                  <span className="tt-strat-label">{a.label}</span>
+                  <div className="tt-strat-track">
+                    <div className="tt-strat-fill" style={{ width: `${f}%`, background: a.color }} />
+                  </div>
+                  <span className="tt-strat-pct">{f.toFixed(0)}%</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="tt-strat-note muted small">
+            {revealed
+              ? "Revealed — your choice is scored by its GTO frequency."
+              : "Pick an action to reveal the solved frequencies."}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

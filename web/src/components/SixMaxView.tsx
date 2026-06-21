@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SixMaxFile } from "../lib/ranges";
 import { RFI_ACTIONS, RESPONSE_ACTIONS } from "../lib/ranges";
-import { SixMaxTrainer } from "./SixMaxTrainer";
+import { TableTrainer } from "./TableTrainer";
 
 interface Props {
   file: SixMaxFile;
@@ -71,7 +71,7 @@ export function SixMaxView({ file }: Props) {
         </button>
       </div>
 
-      {view === "trainer" && <SixMaxTrainer file={file} />}
+      {view === "trainer" && <TableTrainer file={file} />}
 
       {view !== "trainer" && (
       <>
