@@ -35,6 +35,7 @@ fn main() {
         "converge" => converge(&args),
         "sixmax-exploit" => sixmax_exploit(&args),
         "sixmax" => sixmax(parse_iters(args.get(1))),
+        "sixmax-one" => sixmax_one(&args),
         "solve-variant" => solve_variant(
             args.get(1).map(|s| s.as_str()).unwrap_or(""),
             parse_iters(args.get(2)),
@@ -302,6 +303,43 @@ fn mp_game_by_slug(slug: &str) -> Box<dyn deuce_game::Game> {
             std::process::exit(1);
         }
     }
+}
+
+/// Solve + export ONE multiplayer spot (for quick previews).
+/// Usage: deuce sixmax-one <game> <cash|mtt> <depth> <seats> [iters]
+fn sixmax_one(args: &[String]) {
+    use deuce_sixmax::BucketTable;
+    let slug = args.get(1).map(|s| s.as_str()).unwrap_or("deuce");
+    let format = parse_format(args.get(2).map(|s| s.as_str()).unwrap_or("cash"));
+    let depth: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100);
+    let seats: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(6);
+    let iters = parse_iters(args.get(5));
+    let game = mp_game_by_slug(slug);
+    std::fs::create_dir_all("ranges").ok();
+    let table = BucketTable::build_for(game.as_ref());
+    let f = sixmax_export::export_sixmax(game.as_ref(), format, seats, depth, &table, iters);
+    let key = format!("{slug}_{seats}max_{}_{}bb", format.slug(), depth);
+    std::fs::write(
+        format!("ranges/sixmax_{key}.json"),
+        serde_json::to_string_pretty(&f).unwrap(),
+    )
+    .unwrap();
+    // merge into the manifest (keep any existing entries)
+    let mut spots: Vec<String> = std::fs::read_to_string("ranges/sixmax_manifest.json")
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("spots").and_then(|s| s.as_array().cloned()))
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+        .unwrap_or_default();
+    if !spots.contains(&key) {
+        spots.push(key.clone());
+    }
+    std::fs::write(
+        "ranges/sixmax_manifest.json",
+        serde_json::to_string_pretty(&serde_json::json!({ "spots": spots })).unwrap(),
+    )
+    .unwrap();
+    println!("wrote ranges/sixmax_{key}.json (ε={:.3} bb, {} infosets)", f.nash_gap_bb, f.preflop_infosets);
 }
 
 const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;

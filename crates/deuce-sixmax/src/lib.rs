@@ -148,8 +148,10 @@ fn precompute_equity(game: &dyn Game, pools: &[Vec<[Card; 5]>], nb: usize) -> (V
     const S2: usize = 1500;
     const S3: usize = 900;
 
-    let draw_and_final = |hand: [Card; 5], deck: &[Card], off: &mut usize| -> [Card; 5] {
-        let n = game.natural_draw(game.pre_bucket(hand));
+    // natural draw count per bucket (precomputed once; avoids re-classifying hands)
+    let ndraw: Vec<usize> = (0..nb).map(|b| game.natural_draw(b)).collect();
+    // draw `n` cards onto the kept base (n known from the dealt bucket, not re-classified)
+    let draw_and_final = |hand: [Card; 5], n: usize, deck: &[Card], off: &mut usize| -> [Card; 5] {
         let mut h = game.keep_given_draw(hand, n);
         for _ in 0..n {
             h.push(deck[*off]);
@@ -168,18 +170,23 @@ fn precompute_equity(game: &dyn Game, pools: &[Vec<[Card; 5]>], nb: usize) -> (V
             }
             let mut rng = SplitMix64::new(0xEC_0000 ^ idx as u64);
             let mut acc = 0.0;
+            let mut counted = 0u32;
             for _ in 0..S2 {
                 let h0 = pools[b0][rng.below(pools[b0].len())];
                 let mut used = [false; 52];
                 for c in &h0 {
                     used[c.index() as usize] = true;
                 }
-                let h1 = loop {
+                let mut h1 = None;
+                for _ in 0..64 {
                     let c = pools[b1][rng.below(pools[b1].len())];
                     if c.iter().all(|x| !used[x.index() as usize]) {
-                        break c;
+                        h1 = Some(c);
+                        break;
                     }
-                };
+                }
+                let Some(h1) = h1 else { continue }; // skip rare unfillable combo
+                counted += 1;
                 for c in &h1 {
                     used[c.index() as usize] = true;
                 }
@@ -187,17 +194,21 @@ fn precompute_equity(game: &dyn Game, pools: &[Vec<[Card; 5]>], nb: usize) -> (V
                     .filter(|&i| !used[i as usize])
                     .map(Card::from_index)
                     .collect();
-                let total = game.natural_draw(game.pre_bucket(h0)) + game.natural_draw(game.pre_bucket(h1));
+                let total = ndraw[b0] + ndraw[b1];
                 for i in 0..total {
                     let j = i + rng.below(deck.len() - i);
                     deck.swap(i, j);
                 }
                 let mut off = 0;
-                let f0 = draw_and_final(h0, &deck, &mut off);
-                let f1 = draw_and_final(h1, &deck, &mut off);
+                let f0 = draw_and_final(h0, ndraw[b0], &deck, &mut off);
+                let f1 = draw_and_final(h1, ndraw[b1], &deck, &mut off);
                 acc += game.award(&[f0, f1])[0];
             }
-            acc / S2 as f64
+            if counted == 0 {
+                0.5
+            } else {
+                acc / counted as f64
+            }
         })
         .collect();
 
@@ -213,42 +224,52 @@ fn precompute_equity(game: &dyn Game, pools: &[Vec<[Card; 5]>], nb: usize) -> (V
             }
             let mut rng = SplitMix64::new(0xE3_0000 ^ idx as u64);
             let mut acc = 0.0;
+            let mut counted = 0u32;
             for _ in 0..S3 {
                 let h0 = pools[b0][rng.below(pools[b0].len())];
                 let mut used = [false; 52];
                 for c in &h0 {
                     used[c.index() as usize] = true;
                 }
-                let pick = |pool: &[[Card; 5]], used: &mut [bool; 52], rng: &mut SplitMix64| loop {
-                    let c = pool[rng.below(pool.len())];
-                    if c.iter().all(|x| !used[x.index() as usize]) {
-                        for x in &c {
-                            used[x.index() as usize] = true;
+                // bounded rejection: skip the rare combo that can't be filled disjointly
+                let pick = |pool: &[[Card; 5]], used: &mut [bool; 52], rng: &mut SplitMix64| {
+                    for _ in 0..64 {
+                        let c = pool[rng.below(pool.len())];
+                        if c.iter().all(|x| !used[x.index() as usize]) {
+                            for x in &c {
+                                used[x.index() as usize] = true;
+                            }
+                            return Some(c);
                         }
-                        break c;
                     }
+                    None
                 };
-                let h1 = pick(&pools[b1], &mut used, &mut rng);
-                let h2 = pick(&pools[b2], &mut used, &mut rng);
+                let (Some(h1), Some(h2)) =
+                    (pick(&pools[b1], &mut used, &mut rng), pick(&pools[b2], &mut used, &mut rng))
+                else {
+                    continue;
+                };
+                counted += 1;
                 let mut deck: Vec<Card> = (0..52u8)
                     .filter(|&i| !used[i as usize])
                     .map(Card::from_index)
                     .collect();
-                let total = [h0, h1, h2]
-                    .iter()
-                    .map(|&h| game.natural_draw(game.pre_bucket(h)))
-                    .sum();
+                let total = ndraw[b0] + ndraw[b1] + ndraw[b2];
                 for i in 0..total {
                     let j = i + rng.below(deck.len() - i);
                     deck.swap(i, j);
                 }
                 let mut off = 0;
-                let f0 = draw_and_final(h0, &deck, &mut off);
-                let f1 = draw_and_final(h1, &deck, &mut off);
-                let f2 = draw_and_final(h2, &deck, &mut off);
+                let f0 = draw_and_final(h0, ndraw[b0], &deck, &mut off);
+                let f1 = draw_and_final(h1, ndraw[b1], &deck, &mut off);
+                let f2 = draw_and_final(h2, ndraw[b2], &deck, &mut off);
                 acc += game.award(&[f0, f1, f2])[0];
             }
-            acc / S3 as f64
+            if counted == 0 {
+                1.0 / 3.0
+            } else {
+                acc / counted as f64
+            }
         })
         .collect();
 
