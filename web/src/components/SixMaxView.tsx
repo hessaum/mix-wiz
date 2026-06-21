@@ -171,6 +171,8 @@ export function SixMaxView({ file }: Props) {
               )}
           </div>
 
+          <div className="gw-actionline">{describeLine(line, pos, file)}</div>
+
           {table ? (
             <>
               <RangeStrip file={file} table={table} acts={acts} />
@@ -244,6 +246,17 @@ export function SixMaxView({ file }: Props) {
       </div>
     </div>
   );
+}
+
+/** Human-readable action line for the selected spot (GTO-Wizard chip-bar analogue). */
+function describeLine(line: "rfi" | string, pos: string, file: SixMaxFile): string {
+  if (line === "rfi") return `${pos} first to act (everyone before folds) — opening range`;
+  if (line.endsWith("_3bet")) {
+    const bb = file.positions[file.positions.length - 1];
+    return `${pos} opens 2.5 · folds to ${bb} · ${bb} 3-bets to 8.5 · ${pos} to act`;
+  }
+  const opener = line.split("_v_")[0];
+  return `${opener} opens 2.5 · folds to ${pos} · ${pos} to act`;
 }
 
 function ViewTabs({ view, setView }: { view: string; setView: (v: "strategy" | "trainer") => void }) {

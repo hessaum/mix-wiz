@@ -1081,3 +1081,13 @@
   letter-spacing: 0.4px;
   margin-bottom: 1px;
 }
+.gw-actionline {
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+  background: #0e1320;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
