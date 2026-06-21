@@ -6,5 +6,7 @@
 //! [`build_card_model`](crate::game::build_card_model) path.
 
 pub mod a5;
+pub mod high;
 
 pub use a5::FiveLow;
+pub use high::FiveHigh;

@@ -137,7 +137,7 @@ export default function App() {
                   onClick={() => setVariant(v)}
                   title={v.label}
                 >
-                  {v.slug === "deuce" ? "2-7" : v.slug.toUpperCase()}
+                  {v.slug === "deuce" ? "2-7" : v.slug === "a5" ? "A-5" : v.slug === "high" ? "High" : v.slug.toUpperCase()}
                 </button>
               ))}
             </div>

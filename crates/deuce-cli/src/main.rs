@@ -182,6 +182,7 @@ fn solve_one(args: &[String], print_only: bool) {
 fn game_by_slug(slug: &str) -> Option<Box<dyn deuce_game::Game>> {
     match slug {
         "a5" => Some(Box::new(deuce_game::FiveLow)),
+        "high" => Some(Box::new(deuce_game::FiveHigh)),
         _ => None,
     }
 }
