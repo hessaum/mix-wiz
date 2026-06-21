@@ -419,6 +419,173 @@ impl SixMaxSolver {
     pub fn num_infosets(&self) -> usize {
         self.nodes.len()
     }
+
+    /// Average strategy at an infoset for a given number of legal actions; falls
+    /// back to uniform if the node was never visited (deep/rare nodes).
+    fn sigma(&self, history: u128, bucket: u8, na: usize) -> Vec<f64> {
+        match self.avg_strategy(history, bucket) {
+            Some(s) if s.len() == na => s,
+            _ => vec![1.0 / na as f64; na],
+        }
+    }
+}
+
+/// Expected payoff (bb) to `seat` at a terminal state for a fixed deal, averaging
+/// the all-in draw showdown over `r` completions (fold-outs are exact).
+fn expected_terminal(
+    cfg: &SixMaxConfig,
+    s: &State,
+    seat: usize,
+    hands: &[[Card; 5]],
+    table: &BucketTable,
+    rng: &mut SplitMix64,
+    r: usize,
+) -> f64 {
+    if s.num_active == 1 {
+        let winner = (0..cfg.seats).find(|&i| !s.folded[i]).unwrap();
+        let pot = s.pot(cfg);
+        return if seat == winner {
+            pot - s.invested[seat]
+        } else {
+            -s.invested[seat]
+        };
+    }
+    if s.folded[seat] {
+        return -s.invested[seat];
+    }
+    let mut acc = 0.0;
+    for _ in 0..r {
+        acc += terminal_util(cfg, s, seat, hands, table, rng);
+    }
+    acc / r as f64
+}
+
+/// Value to `br_seat` under (best-response for br_seat, average strategy for
+/// others) for a fixed deal. Exact expectation over opponents' action mixes; the
+/// all-in leaf is averaged over `r` draw completions.
+fn br_value(
+    cfg: &SixMaxConfig,
+    solver: &SixMaxSolver,
+    s: &State,
+    br_seat: usize,
+    buckets: &[u8],
+    hands: &[[Card; 5]],
+    table: &BucketTable,
+    rng: &mut SplitMix64,
+    r: usize,
+) -> f64 {
+    if is_terminal(s) {
+        return expected_terminal(cfg, s, br_seat, hands, table, rng, r);
+    }
+    let p = s.to_act;
+    let actions = legal_actions(cfg, s);
+    let na = actions.len();
+    if p == br_seat {
+        // best response: pick the maximizing action
+        let mut best = f64::NEG_INFINITY;
+        for &a in &actions {
+            let child = apply(cfg, s, a);
+            let v = br_value(cfg, solver, &child, br_seat, buckets, hands, table, rng, r);
+            if v > best {
+                best = v;
+            }
+        }
+        best
+    } else {
+        // opponent plays average strategy: exact expectation over its mix
+        let sig = solver.sigma(s.history, buckets[p], na);
+        let mut v = 0.0;
+        for (i, &a) in actions.iter().enumerate() {
+            if sig[i] <= 0.0 {
+                continue;
+            }
+            let child = apply(cfg, s, a);
+            v += sig[i] * br_value(cfg, solver, &child, br_seat, buckets, hands, table, rng, r);
+        }
+        v
+    }
+}
+
+/// Value to `seat` under the all-average profile for a fixed deal.
+fn avg_value(
+    cfg: &SixMaxConfig,
+    solver: &SixMaxSolver,
+    s: &State,
+    seat: usize,
+    buckets: &[u8],
+    hands: &[[Card; 5]],
+    table: &BucketTable,
+    rng: &mut SplitMix64,
+    r: usize,
+) -> f64 {
+    if is_terminal(s) {
+        return expected_terminal(cfg, s, seat, hands, table, rng, r);
+    }
+    let p = s.to_act;
+    let actions = legal_actions(cfg, s);
+    let na = actions.len();
+    let sig = solver.sigma(s.history, buckets[p], na);
+    let mut v = 0.0;
+    for (i, &a) in actions.iter().enumerate() {
+        if sig[i] <= 0.0 {
+            continue;
+        }
+        let child = apply(cfg, s, a);
+        v += sig[i] * avg_value(cfg, solver, &child, seat, buckets, hands, table, rng, r);
+    }
+    v
+}
+
+/// Per-seat ε-Nash certificate: the best-response gain (bb) of each seat against
+/// the others' average strategies, estimated by Monte-Carlo over `deals` random
+/// deals (the all-in leaf averaged over `r` draw completions per terminal).
+///
+/// Returns `(max_eps, per_seat_eps)` in big blinds. A small max ε certifies the
+/// profile is an approximate Nash equilibrium: no seat can unilaterally gain more
+/// than ~ε bb by deviating. (This is an exact-tree best response with a sampled
+/// chance/showdown leaf, so ε is an MC estimate, not an a-priori bound.)
+pub fn exploitability(
+    solver: &SixMaxSolver,
+    table: &BucketTable,
+    deals: usize,
+    r: usize,
+    seed: u64,
+) -> (f64, Vec<f64>) {
+    let cfg = *solver.config();
+    let mut rng = SplitMix64::new(seed);
+    let mut br_sum = vec![0.0f64; cfg.seats];
+    let mut av_sum = vec![0.0f64; cfg.seats];
+    for _ in 0..deals {
+        let hands = deal_stratified_any(&mut rng, cfg.seats, table);
+        let buckets: Vec<u8> = hands.iter().map(|h| table.bucket_of(h)).collect();
+        for seat in 0..cfg.seats {
+            let root = State::root(&cfg);
+            br_sum[seat] += br_value(&cfg, solver, &root, seat, &buckets, &hands, table, &mut rng, r);
+            let root2 = State::root(&cfg);
+            av_sum[seat] += avg_value(&cfg, solver, &root2, seat, &buckets, &hands, table, &mut rng, r);
+        }
+    }
+    let per: Vec<f64> = (0..cfg.seats)
+        .map(|i| (br_sum[i] - av_sum[i]) / deals as f64)
+        .collect();
+    let max = per.iter().cloned().fold(0.0f64, f64::max);
+    (max, per)
+}
+
+/// Deal 6 random hands (no stratification), for unbiased exploitability sampling.
+fn deal_stratified_any(rng: &mut SplitMix64, seats: usize, _table: &BucketTable) -> Vec<[Card; 5]> {
+    let mut deck: Vec<Card> = (0..52u8).map(Card::from_index).collect();
+    let need = seats * 5;
+    for i in 0..need {
+        let j = i + rng.below(deck.len() - i);
+        deck.swap(i, j);
+    }
+    (0..seats)
+        .map(|s| {
+            let o = s * 5;
+            [deck[o], deck[o + 1], deck[o + 2], deck[o + 3], deck[o + 4]]
+        })
+        .collect()
 }
 
 /// Deal `seats` hands: the traverser's hand is forced to be a random member of

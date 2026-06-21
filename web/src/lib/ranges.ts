@@ -145,6 +145,8 @@ export interface SixMaxFile {
   vs_open: Record<string, ClassTable>; // "OPENER_v_RESPONDER" -> {class -> {fold,call,3bet}}
   vs_3bet?: Record<string, ClassTable>; // "OPENER_v_3BETTOR" -> opener {fold,call,4bet}
   preflop_infosets?: number; // distinct preflop infosets solved (full action tree)
+  nash_gap_bb?: number; // ε-Nash certificate: max per-seat best-response gain (bb)
+  nash_gap_by_seat?: number[]; // per-seat best-response gain (bb), positions order
   note: string;
 }
 

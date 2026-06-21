@@ -33,6 +33,7 @@ fn main() {
         "solve" => solve_one(&args, false),
         "inspect" => solve_one(&args, true),
         "converge" => converge(&args),
+        "sixmax-exploit" => sixmax_exploit(&args),
         "sixmax" => sixmax(parse_iters(args.get(1))),
         "solve-variant" => solve_variant(
             args.get(1).map(|s| s.as_str()).unwrap_or(""),
@@ -253,6 +254,36 @@ fn solve_variant(slug: &str, iters: u64) {
         );
     }
     println!("wrote ranges/{slug}_*.json + {slug}_manifest.json");
+}
+
+/// Solve a 6-max spot, then certify it with the per-seat best-response ε-Nash gap.
+fn sixmax_exploit(args: &[String]) {
+    use deuce_sixmax::{exploitability, BucketTable, SixMaxConfig, SixMaxSolver, POSITIONS};
+    let format = parse_format(args.get(1).map(|s| s.as_str()).unwrap_or("cash"));
+    let depth: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(100);
+    let iters = parse_iters(args.get(3)).max(20_000_000);
+    eprintln!("building bucket table + solving {} {}bb at {} iters...", format.slug(), depth, iters);
+    let table = BucketTable::build();
+    let cfg = SixMaxConfig::new(format, 6, depth);
+    let mut solver = SixMaxSolver::new(cfg);
+    solver.solve(&table, iters, 0x5152_2752 ^ depth as u64);
+
+    println!(
+        "\n6-max {} {}bb — ε-Nash certificate (per-seat best-response gain vs the solved profile)",
+        format.slug(),
+        depth
+    );
+    println!("infosets solved: {}\n", solver.num_infosets());
+    let (max_eps, per) = exploitability(&solver, &table, 12000, 10, 0xE9_5152 ^ depth as u64);
+    for (i, &e) in per.iter().enumerate() {
+        println!("  {:<4} best-response gain: {:+.4} bb", POSITIONS[i], e);
+    }
+    println!(
+        "\nmax ε = {:.4} bb  ({:.2} mbb): no seat can unilaterally gain more than this.\n\
+         Small ε certifies an approximate Nash equilibrium (MC best-response estimate).",
+        max_eps,
+        max_eps * 1000.0
+    );
 }
 
 const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;

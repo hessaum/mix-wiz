@@ -37,6 +37,11 @@ pub struct SixMaxFile {
     /// Total distinct preflop infosets the MCCFR solver covers (the full preflop
     /// action tree: every fold/call/raise sequence across all 6 seats up to the cap).
     pub preflop_infosets: usize,
+    /// ε-Nash certificate (bb): the most any single seat can gain by deviating from
+    /// the solved profile, MC-estimated by per-seat best response. Small = near-Nash.
+    pub nash_gap_bb: f64,
+    /// Per-seat best-response gain (bb), same order as `positions`.
+    pub nash_gap_by_seat: Vec<f64>,
     pub note: String,
 }
 
@@ -140,6 +145,9 @@ pub fn export_sixmax(
         );
     }
     let preflop_infosets = solver.num_infosets();
+    // ε-Nash certificate: per-seat best-response gain vs the solved profile.
+    let (nash_gap_bb, nash_gap_by_seat) =
+        deuce_sixmax::exploitability(&solver, table, 6000, 8, 0xE9_5152 ^ depth as u64);
 
     let classes = HandClass::ALL
         .iter()
@@ -170,6 +178,8 @@ pub fn export_sixmax(
         vs_open,
         vs_3bet,
         preflop_infosets,
+        nash_gap_bb: round4(nash_gap_bb),
+        nash_gap_by_seat: nash_gap_by_seat.iter().map(|&x| round4(x)).collect(),
         note: "6-max preflop via external-sampling MCCFR over the FULL preflop action \
                tree (every fold/call/raise sequence for all 6 seats up to a 5-bet cap), \
                with an all-in draw-equity leaf. Approximate multiway equilibrium (not \

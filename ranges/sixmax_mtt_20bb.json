@@ -1159,5 +1159,293 @@
       }
     }
   },
-  "note": "6-max preflop via external-sampling MCCFR over an all-in draw-equity leaf. Approximate multiway equilibrium (not provable Nash for N>2); late-position response nodes converge more slowly. See methodology."
+  "vs_3bet": {
+    "BTN_v_BB": {
+      "draw1_10": {
+        "4bet": 0.8503,
+        "call": 0.1248,
+        "fold": 0.0249
+      },
+      "draw1_7": {
+        "4bet": 0.8261,
+        "call": 0.1443,
+        "fold": 0.0296
+      },
+      "draw1_8": {
+        "4bet": 0.8363,
+        "call": 0.1367,
+        "fold": 0.027
+      },
+      "draw1_9": {
+        "4bet": 0.8628,
+        "call": 0.1093,
+        "fold": 0.0279
+      },
+      "draw2_strong": {
+        "4bet": 0.7109,
+        "call": 0.2624,
+        "fold": 0.0267
+      },
+      "draw2_weak": {
+        "4bet": 0.6783,
+        "call": 0.2946,
+        "fold": 0.0271
+      },
+      "draw3_plus": {
+        "4bet": 0.1524,
+        "call": 0.8322,
+        "fold": 0.0154
+      },
+      "pat10": {
+        "4bet": 0.912,
+        "call": 0.0637,
+        "fold": 0.0244
+      },
+      "pat7": {
+        "4bet": 0.8251,
+        "call": 0.1337,
+        "fold": 0.0412
+      },
+      "pat8": {
+        "4bet": 0.7822,
+        "call": 0.1766,
+        "fold": 0.0411
+      },
+      "pat9": {
+        "4bet": 0.8353,
+        "call": 0.1131,
+        "fold": 0.0516
+      }
+    },
+    "CO_v_BB": {
+      "draw1_10": {
+        "4bet": 0.819,
+        "call": 0.1545,
+        "fold": 0.0264
+      },
+      "draw1_7": {
+        "4bet": 0.8436,
+        "call": 0.1274,
+        "fold": 0.029
+      },
+      "draw1_8": {
+        "4bet": 0.8355,
+        "call": 0.1323,
+        "fold": 0.0322
+      },
+      "draw1_9": {
+        "4bet": 0.832,
+        "call": 0.1406,
+        "fold": 0.0274
+      },
+      "draw2_strong": {
+        "4bet": 0.6876,
+        "call": 0.2832,
+        "fold": 0.0292
+      },
+      "draw2_weak": {
+        "4bet": 0.7237,
+        "call": 0.2486,
+        "fold": 0.0277
+      },
+      "draw3_plus": {
+        "4bet": 0.1577,
+        "call": 0.8288,
+        "fold": 0.0135
+      },
+      "pat10": {
+        "4bet": 0.9107,
+        "call": 0.0606,
+        "fold": 0.0287
+      },
+      "pat7": {
+        "4bet": 0.8988,
+        "call": 0.0617,
+        "fold": 0.0394
+      },
+      "pat8": {
+        "4bet": 0.8391,
+        "call": 0.1091,
+        "fold": 0.0517
+      },
+      "pat9": {
+        "4bet": 0.8509,
+        "call": 0.1112,
+        "fold": 0.0379
+      }
+    },
+    "HJ_v_BB": {
+      "draw1_10": {
+        "4bet": 0.8434,
+        "call": 0.1304,
+        "fold": 0.0262
+      },
+      "draw1_7": {
+        "4bet": 0.8714,
+        "call": 0.0993,
+        "fold": 0.0294
+      },
+      "draw1_8": {
+        "4bet": 0.8466,
+        "call": 0.122,
+        "fold": 0.0313
+      },
+      "draw1_9": {
+        "4bet": 0.8494,
+        "call": 0.1192,
+        "fold": 0.0314
+      },
+      "draw2_strong": {
+        "4bet": 0.4068,
+        "call": 0.5772,
+        "fold": 0.016
+      },
+      "draw2_weak": {
+        "4bet": 0.6649,
+        "call": 0.3085,
+        "fold": 0.0266
+      },
+      "draw3_plus": {
+        "4bet": 0.1905,
+        "call": 0.7916,
+        "fold": 0.0179
+      },
+      "pat10": {
+        "4bet": 0.9051,
+        "call": 0.0627,
+        "fold": 0.0323
+      },
+      "pat7": {
+        "4bet": 0.8714,
+        "call": 0.0955,
+        "fold": 0.0331
+      },
+      "pat8": {
+        "4bet": 0.7793,
+        "call": 0.1617,
+        "fold": 0.0589
+      },
+      "pat9": {
+        "4bet": 0.7908,
+        "call": 0.1565,
+        "fold": 0.0527
+      }
+    },
+    "SB_v_BB": {
+      "draw1_10": {
+        "4bet": 0.8892,
+        "call": 0.0867,
+        "fold": 0.0241
+      },
+      "draw1_7": {
+        "4bet": 0.8847,
+        "call": 0.0881,
+        "fold": 0.0272
+      },
+      "draw1_8": {
+        "4bet": 0.8797,
+        "call": 0.0919,
+        "fold": 0.0283
+      },
+      "draw1_9": {
+        "4bet": 0.8684,
+        "call": 0.1074,
+        "fold": 0.0242
+      },
+      "draw2_strong": {
+        "4bet": 0.678,
+        "call": 0.2952,
+        "fold": 0.0267
+      },
+      "draw2_weak": {
+        "4bet": 0.7544,
+        "call": 0.2162,
+        "fold": 0.0295
+      },
+      "draw3_plus": {
+        "4bet": 0.1916,
+        "call": 0.7974,
+        "fold": 0.0111
+      },
+      "pat10": {
+        "4bet": 0.9268,
+        "call": 0.0486,
+        "fold": 0.0246
+      },
+      "pat7": {
+        "4bet": 0.843,
+        "call": 0.1287,
+        "fold": 0.0283
+      },
+      "pat8": {
+        "4bet": 0.8712,
+        "call": 0.0915,
+        "fold": 0.0373
+      },
+      "pat9": {
+        "4bet": 0.9128,
+        "call": 0.0605,
+        "fold": 0.0267
+      }
+    },
+    "UTG_v_BB": {
+      "draw1_10": {
+        "4bet": 0.822,
+        "call": 0.1529,
+        "fold": 0.0251
+      },
+      "draw1_7": {
+        "4bet": 0.8605,
+        "call": 0.1138,
+        "fold": 0.0257
+      },
+      "draw1_8": {
+        "4bet": 0.8066,
+        "call": 0.1564,
+        "fold": 0.0371
+      },
+      "draw1_9": {
+        "4bet": 0.8444,
+        "call": 0.1305,
+        "fold": 0.0251
+      },
+      "draw2_strong": {
+        "4bet": 0.7128,
+        "call": 0.2576,
+        "fold": 0.0296
+      },
+      "draw2_weak": {
+        "4bet": 0.6143,
+        "call": 0.3633,
+        "fold": 0.0224
+      },
+      "draw3_plus": {
+        "4bet": 0.1531,
+        "call": 0.8316,
+        "fold": 0.0153
+      },
+      "pat10": {
+        "4bet": 0.8778,
+        "call": 0.0844,
+        "fold": 0.0378
+      },
+      "pat7": {
+        "4bet": 0.8681,
+        "call": 0.0928,
+        "fold": 0.039
+      },
+      "pat8": {
+        "4bet": 0.8432,
+        "call": 0.1061,
+        "fold": 0.0507
+      },
+      "pat9": {
+        "4bet": 0.852,
+        "call": 0.106,
+        "fold": 0.042
+      }
+    }
+  },
+  "preflop_infosets": 392409,
+  "note": "6-max preflop via external-sampling MCCFR over the FULL preflop action tree (every fold/call/raise sequence for all 6 seats up to a 5-bet cap), with an all-in draw-equity leaf. Approximate multiway equilibrium (not provable Nash for N>2); late-position / deep response nodes converge more slowly. See methodology."
 }

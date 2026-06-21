@@ -116,6 +116,18 @@ export default function App() {
               ))}
             </div>
           </div>
+          {sixFile && (
+            <section className="badges" style={{ marginTop: 14 }}>
+              <Badge label="Preflop infosets" value={(sixFile.preflop_infosets ?? 0).toLocaleString()} />
+              {sixFile.nash_gap_bb != null && (
+                <Badge
+                  label="ε-Nash gap (max BR)"
+                  value={`${(sixFile.nash_gap_bb * 1000).toFixed(2)} mbb`}
+                />
+              )}
+              <Badge label="MCCFR iters" value={(sixFile.iterations ?? 0).toLocaleString()} />
+            </section>
+          )}
           <div className="panel" style={{ marginTop: 14 }}>
             <h2>6-max preflop GTO — {sixSpot.replace("_", " ").toUpperCase()}</h2>
             {sixFile ? <SixMaxView file={sixFile} /> : <div className="loading">Loading 6-max…</div>}
