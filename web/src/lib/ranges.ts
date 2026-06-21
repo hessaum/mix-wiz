@@ -98,6 +98,8 @@ export const VARIANTS: Variant[] = [
   { slug: "deuce", label: "2-7 Single Draw", prefix: "" },
   { slug: "a5", label: "A-5 Single Draw", prefix: "a5_" },
   { slug: "high", label: "5-Card High Draw", prefix: "high_" },
+  { slug: "badeucy", label: "Badeucy (2-7 / badugi)", prefix: "badeucy_" },
+  { slug: "badacey", label: "Badacey (A-5 / badugi)", prefix: "badacey_" },
 ];
 
 export async function loadManifest(): Promise<Manifest> {
