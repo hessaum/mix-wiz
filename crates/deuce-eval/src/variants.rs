@@ -167,6 +167,69 @@ fn group_tb(groups: &[(u8, u8); 5], ng: usize) -> [u8; 5] {
     tb
 }
 
+// ---- Badugi (for the split-pot games Badeucy / Badacey) ----
+
+/// Best 4-card-or-smaller badugi from a five-card holding (**higher = stronger**).
+///
+/// A badugi is a set of cards with all distinct ranks **and** all distinct suits;
+/// a bigger badugi always beats a smaller one (4-card > 3-card > ...), and among
+/// equal sizes the **lower** cards win. Ace is low. The strength packs the badugi
+/// size in the high bits, then the card values low-to-high inverted so a lower
+/// badugi yields a larger strength within its size class.
+pub fn badugi_strength(cards: [Card; 5]) -> u32 {
+    let mut best_size = 0usize;
+    let mut best_low_code = u32::MAX; // smaller = better within a size
+
+    // enumerate every non-empty subset of the 5 cards
+    for mask in 1u32..32 {
+        let bits = mask.count_ones() as usize;
+        if bits < best_size {
+            continue; // can't beat a larger badugi already found
+        }
+        let mut ranks_seen = [false; 15];
+        let mut suits_seen = [false; 4];
+        let mut vals = [0u8; 5];
+        let mut n = 0usize;
+        let mut ok = true;
+        for i in 0..5 {
+            if mask & (1 << i) != 0 {
+                let c = cards[i];
+                let v = if c.rank() == 14 { 1 } else { c.rank() }; // ace low
+                let s = c.suit() as usize;
+                if ranks_seen[v as usize] || suits_seen[s] {
+                    ok = false;
+                    break;
+                }
+                ranks_seen[v as usize] = true;
+                suits_seen[s] = true;
+                vals[n] = v;
+                n += 1;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        // low code: card values sorted descending packed into nibbles (smaller=better)
+        vals[..n].sort_unstable_by(|a, b| b.cmp(a)); // desc
+        let mut code = 0u32;
+        for k in 0..n {
+            code = (code << 4) | vals[k] as u32;
+        }
+        if n > best_size || (n == best_size && code < best_low_code) {
+            best_size = n;
+            best_low_code = code;
+        }
+    }
+
+    // pack: size in high bits (bigger size = stronger), then invert low code.
+    ((best_size as u32) << 24) | (0x00FF_FFFF - best_low_code)
+}
+
+/// Number of cards in the best badugi (1..=4) from a holding.
+pub fn badugi_size(cards: [Card; 5]) -> usize {
+    (badugi_strength(cards) >> 24) as usize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,5 +295,35 @@ mod tests {
 
     fn high_cat(hand: [Card; 5]) -> u32 {
         high_strength(hand) >> 20
+    }
+
+    #[test]
+    fn badugi_sizes() {
+        // four distinct ranks + suits -> 4-card badugi
+        assert_eq!(badugi_size(h("As 2d 3c 4h 5s")), 4); // pick A,2,3,4 (s,d,c,h)
+        // all one suit -> only a 1-card badugi
+        assert_eq!(badugi_size(h("2s 4s 6s 8s Ts")), 1);
+        // 5-4-3-2 with two clubs -> best is a 4-card badugi using distinct suits
+        assert_eq!(badugi_size(h("2c 3c 4d 5h 7s")), 4);
+    }
+
+    #[test]
+    fn badugi_lower_is_better() {
+        // a 4-card badugi always beats a 3-card badugi.
+        // "2s 3s 4s 5h 6d" has only three suits available -> max 3-card badugi.
+        let three = badugi_strength(h("2s 3s 4s 5h 6d"));
+        assert_eq!(badugi_size(h("2s 3s 4s 5h 6d")), 3);
+        let four = badugi_strength(h("As 2d 3c 4h 4s")); // A,2,3,4 distinct suits
+        assert_eq!(badugi_size(h("As 2d 3c 4h 4s")), 4);
+        assert!(four > three);
+    }
+
+    #[test]
+    fn badugi_nut_is_4321() {
+        // 4-3-2-A is the best possible badugi
+        let nut = badugi_strength(h("4s 3d 2c Ah 9s"));
+        assert_eq!(badugi_size(h("4s 3d 2c Ah 9s")), 4);
+        // beats 5-3-2-A
+        assert!(nut > badugi_strength(h("5s 3d 2c Ah 9s")));
     }
 }
