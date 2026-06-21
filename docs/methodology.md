@@ -88,6 +88,29 @@ pot is settled with an all-in draw-equity leaf.
 - The all-in-equity leaf omits post-draw betting — high fidelity at short stacks, approximate deep.
 - Reproducible for a fixed `(config, iterations, seed)`.
 
+## 7b. Range visualization (the population-weighted strip)
+
+Hold'em trainers show a 13×13 starting-hand grid. **Draw poker has no such grid** — hands are
+five cards, and the strategically relevant object is the *hand class* (pat 7, 1-card draw to 7, …),
+of which there are ~11. A list of class→action bars is the obvious display, but it hides *how much
+of your actual range* each class is, because classes differ enormously in frequency (a pat 7 is
+0.16% of deals; trash is a large chunk).
+
+The **population-weighted range strip** is our answer, and it is the unique visualization:
+
+- One horizontal bar = 100% of dealt hands.
+- Each hand class is a **column whose width = how often that class is dealt** (its combinatorial
+  weight, `class_weights` in the JSON), so strong classes are thin slivers on the left and trash is
+  a wide block on the right.
+- Each column is **vertically filled by that class's solved action mix** (e.g. open green / fold
+  grey), and the header shows the **range-level totals** ("Open 49.7% of range / Fold 50.3%").
+
+So at a glance you see what GTO Wizard's grid conveys for hold'em — *what fraction of my whole
+range takes each action, and which holdings drive it* — but correctly adapted to draw poker's
+class structure. It renders identically for every variant (2-7, A-5, High, Badeucy, Badacey) and in
+the 6-max view (one strip per position). The classic per-class bars sit directly beneath it for the
+exact frequencies. Implemented in `web/src/components/RangeStrip.tsx` (and `SixMaxView`'s `Strip`).
+
 ## 8. Multi-variant architecture (`Game` trait)
 
 The solver is variant-generic behind one trait, `deuce_game::Game`. A draw-poker
