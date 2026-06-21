@@ -140,7 +140,7 @@ pub fn export_sixmax(
 
     let preflop_infosets = solver.num_infosets();
     let (nash_gap_bb, nash_gap_by_seat) =
-        exploitability_seq(&solver, table, 2500, 1, 0xE9_5152 ^ depth as u64 ^ ((seats as u64) << 32));
+        exploitability_seq(&solver, table, 120, 1, 0xE9_5152 ^ depth as u64 ^ ((seats as u64) << 32));
 
     let classes = game
         .display_classes()

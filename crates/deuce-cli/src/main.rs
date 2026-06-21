@@ -278,7 +278,7 @@ fn sixmax_exploit(args: &[String]) {
         format.slug()
     );
     println!("infosets solved: {}\n", solver.num_infosets());
-    let (max_eps, per) = exploitability(&solver, &table, 4000, 1, 0xE9_5152 ^ depth as u64);
+    let (max_eps, per) = exploitability(&solver, &table, 500, 1, 0xE9_5152 ^ depth as u64);
     for (i, &e) in per.iter().enumerate() {
         println!("  {:<5} best-response gain: {:+.4} bb", pos[i], e);
     }
