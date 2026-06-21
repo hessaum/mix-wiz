@@ -181,7 +181,11 @@ export default function App() {
             <section className="badges" style={{ marginTop: 14 }}>
               <Badge label="Preflop infosets" value={(sixFile.preflop_infosets ?? 0).toLocaleString()} />
               {sixFile.nash_gap_bb != null && (
-                <Badge label="ε-Nash gap (max BR)" value={`${sixFile.nash_gap_bb.toFixed(3)} bb`} />
+                <Badge
+                  label="ε-Nash gap (max BR)"
+                  value={`${sixFile.nash_gap_bb.toFixed(3)} bb`}
+                  tone={sixFile.nash_gap_bb < 1 ? "good" : sixFile.nash_gap_bb < 3 ? "warn" : "bad"}
+                />
               )}
               <Badge label="Max in pot" value={`${sixFile.max_in ?? 3}`} />
               <Badge label="MCCFR iters" value={(sixFile.iterations ?? 0).toLocaleString()} />
@@ -374,11 +378,22 @@ function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; for
   );
 }
 
-function Badge({ label, value }: { label: string; value: string }) {
+function Badge({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "good" | "warn" | "bad";
+}) {
+  const color = tone === "good" ? "var(--accent)" : tone === "warn" ? "#d9a441" : tone === "bad" ? "var(--danger)" : undefined;
   return (
     <div className="badge">
       <span className="b-label">{label}</span>
-      <span className="b-value">{value}</span>
+      <span className="b-value" style={color ? { color } : undefined}>
+        {value}
+      </span>
     </div>
   );
 }
