@@ -212,8 +212,21 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
         }
     }
 
-    // precompute post-bucket per hand (colex-indexed) and per-bucket score
-    let post_table: Vec<u8> = hands.par_iter().map(|&h| game.post_bucket(h) as u8).collect();
+    // precompute post-bucket per hand, indexed by COLEX rank (must match the
+    // colex5 lookups in best_draw_dist_fast). `hands` is in lexicographic order, so
+    // we scatter by colex5 — indexing a lex-ordered table by colex silently reads the
+    // wrong hand's bucket and scrambles the entire draw-transition matrix.
+    let post_table: Vec<u8> = {
+        let pairs: Vec<(u32, u8)> = hands
+            .par_iter()
+            .map(|&h| (colex5(idx5(&h), &binom) as u32, game.post_bucket(h) as u8))
+            .collect();
+        let mut pt = vec![0u8; hands.len()];
+        for (cx, pb) in pairs {
+            pt[cx as usize] = pb;
+        }
+        pt
+    };
     let score: Vec<u32> = (0..num_post).map(|p| game.post_score(p)).collect();
 
     // Per-chunk accumulation: post-bucket mass per (pre, action) and pre counts.

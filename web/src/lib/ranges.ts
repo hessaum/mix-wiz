@@ -52,6 +52,20 @@ export const OPP_DRAW_LABELS: Record<string, string> = {
   draw3: "vs Draw 3",
 };
 
+// In 5-card HIGH, the opponent's draw COUNT is a proxy for hand TYPE, and that
+// mapping is NOT monotonic in strength (a 2-card draw = trips, stronger than the
+// two-pair/flush-draw hands that draw 1). So label High's columns by what the
+// opponent actually holds. Lowball/split games keep the intuitive draw-count labels.
+const HIGH_OPP_DRAW_LABELS: Record<string, string> = {
+  pat: "vs made (straight+)",
+  draw1: "vs 2-pair / draw",
+  draw2: "vs trips",
+  draw3: "vs pair / junk",
+};
+export function oppDrawLabels(slug: string): Record<string, string> {
+  return slug === "high" ? HIGH_OPP_DRAW_LABELS : OPP_DRAW_LABELS;
+}
+
 export interface Manifest {
   abstraction_version: number;
   iterations: number;
@@ -88,6 +102,30 @@ export const SPOT_ACTIONS: Record<SpotKey, { key: string; label: string; color: 
 
 const base = import.meta.env.BASE_URL || "/";
 
+// Bet-size abstraction shown in the UI. Keep in sync with the Rust solver config:
+//  - HU / Snow: crates/deuce-game/src/config.rs  BetSizes::for_spot
+//  - 6/7/8-max: crates/deuce-sixmax/src/lib.rs   raise_to()
+// All amounts are "raise to" totals in big blinds; every size caps to all-in when
+// it exceeds the effective stack. Blinds: SB 0.5 / BB 1.0 (+1 bb ante as dead money in MTT).
+export interface BetSize {
+  label: string;
+  value: string;
+}
+export const HU_BET_SIZES: BetSize[] = [
+  { label: "Open", value: "2.5 bb" },
+  { label: "3-bet", value: "to 8.5 bb" },
+  { label: "4-bet", value: "to 19 bb" },
+  { label: "5-bet", value: "all-in" },
+  { label: "Post-draw bet", value: "75% pot" },
+];
+export const MP_BET_SIZES: BetSize[] = [
+  { label: "Open", value: "2.0 or 3.0 bb" },
+  { label: "3-bet", value: "2.5× or 3.5× prior" },
+  { label: "4-bet", value: "2.5× prior" },
+  { label: "5-bet", value: "all-in" },
+];
+export const BLINDS_NOTE = "Blinds 0.5 / 1 bb · MTT adds a 1 bb ante (dead money) · sizes cap to all-in";
+
 // Game variants. `prefix` is prepended to range filenames ("" = 2-7 default).
 export interface Variant {
   slug: string;
@@ -100,6 +138,7 @@ export const VARIANTS: Variant[] = [
   { slug: "high", label: "5-Card High Draw", prefix: "high_" },
   { slug: "badeucy", label: "Badeucy (2-7 / badugi)", prefix: "badeucy_" },
   { slug: "badacey", label: "Badacey (A-5 / badugi)", prefix: "badacey_" },
+  { slug: "archie", label: "Archie 66 (6-low / pair-66)", prefix: "archie_" },
 ];
 
 export async function loadManifest(): Promise<Manifest> {
@@ -114,6 +153,59 @@ export async function loadSpot(prefix: string, format: Format, depth: number): P
   return res.json();
 }
 
+// class_examples.json: per game -> per display-class -> up to 5 example "worst
+// playable" holdings (weakest concrete hands of that class), e.g. "8s 7h 6d 3c 2s".
+export type ClassExamples = Record<string, Record<string, string[]>>;
+let _classExamples: ClassExamples | null = null;
+export async function loadClassExamples(): Promise<ClassExamples> {
+  if (_classExamples) return _classExamples;
+  const res = await fetch(`${base}ranges/class_examples.json`);
+  if (!res.ok) throw new Error("failed to load class examples");
+  _classExamples = await res.json();
+  return _classExamples!;
+}
+
+// ---- full-hand trainer (2-7 / A-5): preflop -> draw -> post-draw tree + EVs ----
+export interface FhAction {
+  kind: string; // fold|check|call|open|3bet|4bet|bet|raise|jam|draw
+  label: string;
+  size_bb: number;
+  to: number; // child node id (-1 if terminal handled inline)
+}
+export interface FhNode {
+  phase: string; // preflop|draw|postdraw|terminal
+  player: number; // 0 = opener (IP), 1 = BB (OOP), -1 = terminal
+  space: string; // "pre" | "post" | ""
+  pot_bb: number;
+  actions: FhAction[];
+  strategy: number[][]; // [class][action]
+  ev: number[][]; // [class][action] EV in bb
+}
+export interface FullHandFile {
+  game: string;
+  format: Format;
+  depth_bb: number;
+  iterations: number;
+  opener_ev_bb: number;
+  exploitability_mbb: number;
+  pre_classes: { slug: string; label: string }[];
+  post_classes: { slug: string; label: string }[];
+  root: number;
+  nodes: Record<string, FhNode>;
+}
+export interface FullHandManifest {
+  iterations: number;
+  spots: string[];
+}
+export async function loadFullHandManifest(): Promise<FullHandManifest | null> {
+  const res = await fetch(`${base}ranges/fullhand_manifest.json`);
+  return res.ok ? res.json() : null;
+}
+export async function loadFullHand(game: string, format: Format, depth: number): Promise<FullHandFile | null> {
+  const res = await fetch(`${base}ranges/fullhand_${game}_${format}_${depth}bb.json`);
+  return res.ok ? res.json() : null;
+}
+
 /// Probe which variants have data present.
 export async function availableVariants(): Promise<Variant[]> {
   const checks = await Promise.all(
@@ -126,13 +218,29 @@ export async function availableVariants(): Promise<Variant[]> {
   return present.length ? present : [VARIANTS[0]];
 }
 
-export async function loadEquityResearch(): Promise<EquityResearch> {
-  const res = await fetch(`${base}ranges/equity_research.json`);
-  if (!res.ok) throw new Error("failed to load equity research");
+// Equity-research file per variant: "" (2-7) -> equity_research.json;
+// "a5_"/"high_"/... -> <prefix>equity_research.json.
+export async function loadEquityResearch(prefix = ""): Promise<EquityResearch> {
+  const res = await fetch(`${base}ranges/${prefix}equity_research.json`);
+  if (!res.ok) throw new Error(`failed to load ${prefix}equity research`);
   return res.json();
 }
 
 // ---- multiplayer (6/7/8-max) ----
+// One legal action at a tree node (interactive action-rotation walker).
+export interface TreeAction {
+  kind: string; // fold | check | call | raise | allin
+  size_bb: number; // "to" amount in bb
+  to: string; // child node history key
+}
+// A reachable preflop decision node: acting seat + strategy + legal actions.
+export interface TreeNode {
+  seat: number;
+  bet_to: number;
+  actions: TreeAction[];
+  strategy: number[][]; // strategy[classIndex][actionIndex]
+  post?: boolean; // post-draw betting node: rows follow `post_classes` (made-hand tiers)
+}
 export interface SixMaxFile {
   game?: string;
   format: string;
@@ -142,14 +250,39 @@ export interface SixMaxFile {
   iterations: number;
   positions: string[];
   classes: ClassInfo[];
+  post_classes?: ClassInfo[]; // made-hand tiers (best→worst) for post-draw nodes
+  post_draw?: boolean; // spot includes a solved post-draw betting subgame
   class_weights: Record<string, number>;
   rfi: Record<string, ClassTable>; // position -> {class -> {fold, open}}
   vs_open: Record<string, ClassTable>; // "OPENER_v_RESPONDER" -> {class -> {fold,call,3bet}}
   vs_3bet?: Record<string, ClassTable>; // "OPENER_v_3BETTOR" -> opener {fold,call,4bet}
+  tree?: Record<string, TreeNode>; // history(string) -> node (full action rotation)
+  tree_root?: string; // root history (UTG to act)
   preflop_infosets?: number; // distinct preflop infosets solved (full action tree)
-  nash_gap_bb?: number; // ε-Nash certificate: max per-seat best-response gain (bb)
-  nash_gap_by_seat?: number[]; // per-seat best-response gain (bb), positions order
+  nash_gap_bb?: number; // avg-regret bound INSIDE the abstraction (→0); NOT a real-game ε
+  mc_br_bb?: number; // honest real-game exploitability: max-seat best-response gap (bb)
+  mc_br_by_seat?: number[]; // per-seat real-game best-response gap (bb), positions order, ≥0
+  nash_gap_by_seat?: number[]; // legacy alias (older files) — same per-seat best-response gap
   note: string;
+}
+
+// Action-kind colors for the walker (warm = aggressive, blue = passive, slate = fold).
+export const KIND_COLOR: Record<string, string> = {
+  raise: "#c97b4a",
+  allin: "#a23f2e",
+  call: "#5b91c4",
+  check: "#4f7bb0",
+  fold: "#5a6b86",
+};
+export function actionLabel(a: TreeAction): string {
+  switch (a.kind) {
+    case "fold": return "Fold";
+    case "check": return "Check";
+    case "call": return `Call ${a.size_bb}`;
+    case "raise": return `Raise ${a.size_bb}`;
+    case "allin": return `All-in ${a.size_bb}`;
+    default: return a.kind;
+  }
 }
 
 export const FOURBET_ACTIONS = [
@@ -201,4 +334,63 @@ export const MP_GAME_LABEL: Record<string, string> = {
   high: "High",
   badeucy: "Badeucy",
   badacey: "Badacey",
+  archie: "Archie 66",
 };
+
+// ---- card-removal-aware snow solves (deuce-humc, real-card MCCFR) ----
+export interface SnowReport {
+  ip_pat_by_vs_draw: Record<string, number[]>; // class -> [vs pat, vs d1, vs d2, vs d3]
+  ip_pat_by_blocker: Record<string, number[]>; // class -> [blk0..blk4]
+  oop_pat_by_blocker: Record<string, number[]>;
+  ip_bluff_after_pat: number[]; // worst-hand bet% by blocker tier (after a snow)
+  ip_bluff_after_draw: number[]; // worst-hand bet% by blocker tier (after drawing 3)
+}
+
+export interface HumcFile {
+  engine: string;
+  game: string;
+  format: string;
+  depth_bb: number;
+  iterations: number;
+  opener_ev_bb: number;
+  abstract_exploit_mbb: number; // bias-free avg-regret bound (→0 = converged)
+  post_draw_betting: boolean;
+  classes: ClassInfo[];
+  class_weights: Record<string, number>;
+  ranges: { rfi: ClassTable; bb_3bet: ClassTable; opener_vs_3bet: ClassTable };
+  draws: DrawSolution;
+  snow: SnowReport;
+}
+
+export interface HumcManifest {
+  engine: string;
+  iterations: number;
+  spots: string[]; // e.g. ["humc_deuce_cash_100bb", ...]
+}
+
+export interface HumcSpot {
+  key: string;
+  game: string;
+  format: string;
+  depth: number;
+}
+export function parseHumcSpot(key: string): HumcSpot | null {
+  const m = key.match(/^humc_([a-z0-9]+)_(cash|mtt)_(\d+)bb$/);
+  if (!m) return null;
+  return { key, game: m[1], format: m[2], depth: +m[3] };
+}
+
+export async function loadHumcManifest(): Promise<HumcManifest | null> {
+  const res = await fetch(`${base}ranges/humc_manifest.json`);
+  if (!res.ok) return null;
+  return res.json();
+}
+export async function loadHumc(spotKey: string): Promise<HumcFile> {
+  const res = await fetch(`${base}ranges/${spotKey}.json`);
+  if (!res.ok) throw new Error(`failed to load ${spotKey}`);
+  return res.json();
+}
+
+// Blocker-tier labels for the snow heatmaps.
+export const BLK_LABELS = ["blk 0", "blk 1", "blk 2", "blk 3", "blk 4+"];
+export const VS_DRAW_LABELS = ["vs pat", "vs draw 1", "vs draw 2", "vs draw 3"];

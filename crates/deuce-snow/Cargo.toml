@@ -1,0 +1,15 @@
+[package]
+name = "deuce-snow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Prototype: card-removal-aware heads-up 2-7 single-draw solver to test whether snowing emerges."
+
+[[bin]]
+name = "deuce-snow"
+path = "src/main.rs"
+
+[dependencies]
+deuce-eval = { path = "../deuce-eval" }
+deuce-abstract = { path = "../deuce-abstract" }

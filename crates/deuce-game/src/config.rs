@@ -27,7 +27,7 @@ pub const MTT_DEPTHS: [u32; 7] = [100, 75, 50, 40, 30, 20, 10];
 pub const SMALL_BLIND: f64 = 0.5;
 pub const BIG_BLIND: f64 = 1.0;
 /// Big-blind ante size used in MTT trees.
-pub const BB_ANTE: f64 = 1.0;
+pub const BB_ANTE: f64 = 1.5; // big-blind ante (dead money posted by the BB)
 
 /// A single solve configuration: a two-player Opener(LP)-vs-BB spot at one depth.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -83,9 +83,18 @@ pub struct BetSizes {
     pub three_bet_to: f64,
     pub four_bet_to: f64,
     // 5-bet is always all-in (jam).
-    /// Post-draw bet as a fraction of the current pot.
-    pub post_draw_bet_frac: f64,
+    /// Post-draw bet sizes as fractions of the current pot ("full-hand" lattice).
+    /// Each caps to all-in when it exceeds the stack; dupes collapse.
+    pub post_draw_bet_fracs: [f64; 5],
+    /// Post-draw raise sizes facing a bet, as multiples of the bet wager
+    /// (raise "to" = base + mult × bet). Facing a sized raise is fold/call/jam.
+    pub post_draw_raise_mults: [f64; 2],
 }
+
+/// Post-draw bet lattice shown in the full-hand trainer (fractions of pot).
+pub const POST_DRAW_BET_FRACS: [f64; 5] = [0.25, 0.5, 0.75, 1.0, 1.5];
+/// Post-draw raise multipliers (× the bet faced).
+pub const POST_DRAW_RAISE_MULTS: [f64; 2] = [2.0, 3.0];
 
 impl BetSizes {
     /// The v1 action abstraction. Sizes are standard 2-7 single-draw openings;
@@ -95,7 +104,8 @@ impl BetSizes {
             open_to: 2.5,
             three_bet_to: 8.5,
             four_bet_to: 19.0,
-            post_draw_bet_frac: 0.75,
+            post_draw_bet_fracs: POST_DRAW_BET_FRACS,
+            post_draw_raise_mults: POST_DRAW_RAISE_MULTS,
         }
     }
 }
@@ -107,7 +117,7 @@ mod tests {
     #[test]
     fn dead_money_accounts_for_antes() {
         assert_eq!(Spot::new(Format::Cash, 100).dead_money(), 0.5);
-        assert_eq!(Spot::new(Format::Mtt, 100).dead_money(), 1.5);
+        assert_eq!(Spot::new(Format::Mtt, 100).dead_money(), 2.0); // SB 0.5 + 1.5bb BB ante
     }
 
     #[test]

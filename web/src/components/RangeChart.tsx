@@ -1,15 +1,38 @@
-import type { RangeFile, SpotKey } from "../lib/ranges";
-import { SPOT_ACTIONS } from "../lib/ranges";
+import { useEffect, useState } from "react";
+import type { RangeFile, SpotKey, ClassExamples } from "../lib/ranges";
+import { SPOT_ACTIONS, loadClassExamples } from "../lib/ranges";
 
 interface Props {
   range: RangeFile;
   spot: SpotKey;
+  game: string;
 }
 
-export function RangeChart({ range, spot }: Props) {
+const SUIT_GLYPH: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
+const SUIT_COLOR: Record<string, string> = { c: "#9aa7bd", d: "#5aa0ff", h: "#ff6b81", s: "#e8edf5" };
+function Hand({ cards }: { cards: string }) {
+  return (
+    <span className="rc-hand">
+      {cards.split(/\s+/).map((c, i) => (
+        <span key={i} style={{ color: SUIT_COLOR[c[1]] ?? "#e8edf5" }}>
+          {c[0]}
+          {SUIT_GLYPH[c[1]] ?? c[1]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function RangeChart({ range, spot, game }: Props) {
   const table = range.ranges[spot];
   const actions = SPOT_ACTIONS[spot];
   const hasData = table && Object.keys(table).length > 0;
+  const [open, setOpen] = useState<string | null>(null);
+  const [examples, setExamples] = useState<ClassExamples | null>(null);
+  useEffect(() => {
+    loadClassExamples().then(setExamples).catch(() => {});
+  }, []);
+  const gameEx = examples?.[game] ?? {};
 
   if (!hasData) {
     return (
@@ -30,31 +53,71 @@ export function RangeChart({ range, spot }: Props) {
           </span>
         ))}
       </div>
+      <div className="muted small" style={{ margin: "2px 0 8px" }}>
+        Click a class to see its worst playable hands and the actions it takes.
+      </div>
       <div className="rows">
         {range.classes.map((ci) => {
           const freqs = table[ci.slug] ?? {};
+          const nonFold = actions.filter((a) => a.key !== "fold" && (freqs[a.key] ?? 0) > 0.005);
+          const playable = nonFold.length > 0;
+          const isOpen = open === ci.slug;
+          const ex = gameEx[ci.slug] ?? [];
           return (
-            <div className="range-row" key={ci.slug}>
-              <div className="row-label" title={ci.label}>
-                {ci.label}
+            <div key={ci.slug}>
+              <div
+                className={`range-row ${playable ? "clickable" : ""} ${isOpen ? "open" : ""}`}
+                onClick={() => playable && setOpen(isOpen ? null : ci.slug)}
+                title={playable ? "Click to see worst playable hands" : "Folds — no playable hands"}
+              >
+                <div className="row-label">
+                  {playable && <span className="rc-caret">{isOpen ? "▾" : "▸"}</span>} {ci.label}
+                </div>
+                <div className="bar">
+                  {actions.map((a) => {
+                    const f = freqs[a.key] ?? 0;
+                    if (f <= 0.0001) return null;
+                    const pct = f * 100;
+                    return (
+                      <div
+                        key={a.key}
+                        className="seg"
+                        style={{ width: `${pct}%`, background: a.color }}
+                        title={`${a.label} ${pct.toFixed(1)}%`}
+                      >
+                        {pct >= 12 ? `${Math.round(pct)}%` : ""}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="bar">
-                {actions.map((a) => {
-                  const f = freqs[a.key] ?? 0;
-                  if (f <= 0.0001) return null;
-                  const pct = f * 100;
-                  return (
-                    <div
-                      key={a.key}
-                      className="seg"
-                      style={{ width: `${pct}%`, background: a.color }}
-                      title={`${a.label} ${pct.toFixed(1)}%`}
-                    >
-                      {pct >= 12 ? `${Math.round(pct)}%` : ""}
-                    </div>
-                  );
-                })}
-              </div>
+              {isOpen && (
+                <div className="rc-expand">
+                  <div className="rc-acts">
+                    {nonFold.map((a) => (
+                      <span className="rc-act-chip" key={a.key} style={{ borderColor: a.color }}>
+                        <span className="swatch" style={{ background: a.color }} /> {a.label}{" "}
+                        {((freqs[a.key] ?? 0) * 100).toFixed(0)}%
+                      </span>
+                    ))}
+                  </div>
+                  {ex.length > 0 ? (
+                    <>
+                      <div className="rc-hands">
+                        {ex.map((h) => (
+                          <Hand key={h} cards={h} />
+                        ))}
+                      </div>
+                      <div className="muted small">
+                        Up to {ex.length} of the <em>worst</em> hands in this class. The solver plays the
+                        class as one mix, so each of these takes the action(s) above at the shown frequency.
+                      </div>
+                    </>
+                  ) : (
+                    <div className="muted small">No example hands available.</div>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

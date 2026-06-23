@@ -231,11 +231,23 @@ impl Game for FiveHigh {
         }
     }
 
-    /// High-draw keep: hold the cards forming the made hand / draw — order by rank
-    /// multiplicity (keep pairs/trips) then high rank — and draw the rest.
+    /// High-draw keep: hold the cards forming the made hand / draw and draw the rest.
+    /// When drawing exactly one to a no-pair hand, preserve the 4-card flush or
+    /// straight draw it was classified by (the rank-multiplicity sort alone would
+    /// discard a suited/connected base for unrelated high cards); otherwise keep by
+    /// rank multiplicity (pairs/trips) then high rank.
     fn keep_given_draw(&self, hand: [Card; 5], num_draw: usize) -> Vec<Card> {
         let keep = 5 - num_draw;
         let counts = rank_counts(hand);
+        // No-pair one-card draws: keep the actual draw (flush > straight base).
+        if keep == 4 && counts.iter().all(|&c| c <= 1) {
+            if let Some(four) = flush_draw_keep(hand) {
+                return four;
+            }
+            if let Some(four) = straight_draw_keep(hand) {
+                return four;
+            }
+        }
         let mut order = hand;
         order.sort_by(|a, b| {
             let ka = counts[a.rank() as usize];
@@ -244,6 +256,54 @@ impl Game for FiveHigh {
         });
         order[..keep].to_vec()
     }
+}
+
+/// If the hand holds four cards of one suit, return those four (the flush base).
+fn flush_draw_keep(hand: [Card; 5]) -> Option<Vec<Card>> {
+    for suit in 0..4u8 {
+        let four: Vec<Card> = hand.iter().copied().filter(|c| c.suit() == suit).collect();
+        if four.len() == 4 {
+            return Some(four);
+        }
+    }
+    None
+}
+
+/// If the hand holds a four-card straight draw, return those four cards (preferring
+/// an open-ended run over a gutshot). Uses ace-low and ace-high windows.
+fn straight_draw_keep(hand: [Card; 5]) -> Option<Vec<Card>> {
+    // rank -> a card of that rank (with ace duplicated at index 1 for the wheel).
+    let mut card_of: [Option<Card>; 15] = [None; 15];
+    for &c in &hand {
+        card_of[c.rank() as usize] = Some(c);
+        if c.rank() == 14 {
+            card_of[1] = Some(c);
+        }
+    }
+    let mut best: Option<(bool, Vec<Card>)> = None; // (open_ended, cards)
+    for lo in 1..=10u8 {
+        let ranks: Vec<u8> = (lo..lo + 5).filter(|&r| card_of[r as usize].is_some()).collect();
+        if ranks.len() != 4 {
+            continue;
+        }
+        let consecutive = ranks[3] - ranks[0] == 3;
+        let open_ended = consecutive && ranks[0] > 1 && ranks[3] < 14;
+        let cards: Vec<Card> = ranks.iter().map(|&r| card_of[r as usize].unwrap()).collect();
+        // distinct cards only (the wheel duplicates the ace at index 1/14)
+        let mut uniq = cards.clone();
+        uniq.dedup();
+        if uniq.len() != 4 {
+            continue;
+        }
+        let better = match &best {
+            None => true,
+            Some((oe, _)) => open_ended && !oe,
+        };
+        if better {
+            best = Some((open_ended, uniq));
+        }
+    }
+    best.map(|(_, c)| c)
 }
 
 pub fn post_labels() -> Vec<String> {
@@ -271,6 +331,27 @@ mod tests {
         assert_eq!(pre_bucket_of(h("2s 2d 5c 5h 9s")), TWO_PAIR);
         assert_eq!(pre_bucket_of(h("Js Jd 5c 7h 9s")), HIGH_PAIR);
         assert_eq!(pre_bucket_of(h("3s 3d 5c 7h 9s")), LOW_PAIR);
+    }
+
+    #[test]
+    fn keep_preserves_flush_and_straight_draws() {
+        let g = FiveHigh;
+        // flush draw 2s 5s 9s Ks + 7d, drawing 1 -> keep the four spades, drop 7d.
+        let kept = g.keep_given_draw(h("2s 5s 9s Ks 7d"), 1);
+        assert_eq!(kept.len(), 4);
+        let s0 = kept[0].suit();
+        assert!(kept.iter().all(|c| c.suit() == s0), "all one suit kept: {kept:?}");
+        assert!(!kept.iter().any(|c| c.rank() == 7), "7d discarded");
+        // open-ender 6-7-8-9 + Ad, drawing 1 -> keep the connected four, drop the ace.
+        let kept = g.keep_given_draw(h("6s 7d 8c 9h Ad"), 1);
+        assert_eq!(kept.len(), 4);
+        let mut rs: Vec<u8> = kept.iter().map(|c| c.rank()).collect();
+        rs.sort();
+        assert_eq!(rs, vec![6, 7, 8, 9], "kept the straight base, dropped the ace: {kept:?}");
+        // a pair still keeps by multiplicity (drawing 3 keeps the pair).
+        let kept = g.keep_given_draw(h("Js Jd 5c 7h 9s"), 3);
+        assert_eq!(kept.len(), 2);
+        assert!(kept.iter().all(|c| c.rank() == 11), "kept the pair of jacks: {kept:?}");
     }
 
     #[test]

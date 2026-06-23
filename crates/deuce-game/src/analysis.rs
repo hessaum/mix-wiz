@@ -8,6 +8,7 @@
 //! Discards keep the best low base; all players draw from one shared deck and the
 //! best (lowest) hand wins, ties split.
 
+use crate::game::Game;
 use deuce_abstract::{classify, HandClass, SplitMix64};
 use deuce_eval::{eval5, Card};
 use rayon::prelude::*;
@@ -200,6 +201,158 @@ pub struct EquityResearch {
 
 fn round4(x: f64) -> f64 {
     (x * 10_000.0).round() / 10_000.0
+}
+
+/// Generic equity-research over any [`Game`]: hero (drawing its class's natural
+/// count) vs `k`=1..3 opponents each on draw 0..3, scored by `Game::award` (so it
+/// is correct for lowball, high, and split-pot games). Hero/opponent classes are
+/// the game's display classes / natural-draw groups; discards use the game's keep
+/// policy; the showdown is real-card.
+pub fn equity_research_for(game: &dyn Game, samples: usize, base_seed: u64) -> EquityResearch {
+    let hands = crate::all_hands();
+    let disp = game.display_classes();
+    let ndisp = disp.len();
+    // Hero pools by display class; opponent pools by natural-draw count (0..3).
+    // Build in parallel over fixed-order chunks (split-game `pre_bucket` is heavy),
+    // then concat in chunk order so pool element ordering stays deterministic —
+    // identical to a sequential partition, so sampling results are unchanged.
+    let partials: Vec<(Vec<Vec<[Card; 5]>>, Vec<Vec<[Card; 5]>>)> = hands
+        .par_chunks(20_000)
+        .map(|chunk| {
+            let mut cp: Vec<Vec<[Card; 5]>> = vec![Vec::new(); ndisp];
+            let mut dp: Vec<Vec<[Card; 5]>> = vec![Vec::new(); 4];
+            for &h in chunk {
+                let pre = game.pre_bucket(h);
+                cp[game.pre_to_display(pre)].push(h);
+                dp[game.natural_draw(pre).min(3)].push(h);
+            }
+            (cp, dp)
+        })
+        .collect();
+    let mut class_pools: Vec<Vec<[Card; 5]>> = vec![Vec::new(); ndisp];
+    let mut draw_pools: Vec<Vec<[Card; 5]>> = vec![Vec::new(); 4];
+    for (cp, dp) in partials {
+        for (i, v) in cp.into_iter().enumerate() {
+            class_pools[i].extend(v);
+        }
+        for (i, v) in dp.into_iter().enumerate() {
+            draw_pools[i].extend(v);
+        }
+    }
+    let opp_draw_slugs = ["pat", "draw1", "draw2", "draw3"];
+
+    let mut cells = Vec::new();
+    for d in 0..ndisp {
+        for k in 1..=3usize {
+            for n in 0..4usize {
+                cells.push((d, k, n));
+            }
+        }
+    }
+    let results: Vec<(usize, usize, usize, f64)> = cells
+        .par_iter()
+        .map(|&(d, k, n)| {
+            let seed = base_seed
+                ^ ((d as u64) << 32)
+                ^ ((k as u64) << 16)
+                ^ (n as u64).wrapping_mul(0x9E37_79B9);
+            let eq = equity_cell_generic(game, &class_pools[d], &draw_pools[n], n, k, samples, seed);
+            (d, k, n, round4(eq))
+        })
+        .collect();
+
+    let mut table: BTreeMap<String, BTreeMap<String, BTreeMap<String, f64>>> = BTreeMap::new();
+    for (d, k, n, eq) in results {
+        table
+            .entry(disp[d].0.clone())
+            .or_default()
+            .entry(k.to_string())
+            .or_default()
+            .insert(opp_draw_slugs[n].to_string(), eq);
+    }
+    EquityResearch { samples: samples as u64, table }
+}
+
+/// One equity cell for a generic game: hero from `hero_pool` (draws its natural
+/// count) vs `k` opponents from `opp_pool` (each drawing `opp_n`), `Game::award`.
+fn equity_cell_generic(
+    game: &dyn Game,
+    hero_pool: &[[Card; 5]],
+    opp_pool: &[[Card; 5]],
+    opp_n: usize,
+    k: usize,
+    samples: usize,
+    seed: u64,
+) -> f64 {
+    if hero_pool.is_empty() || opp_pool.is_empty() {
+        return 0.0;
+    }
+    let mut rng = SplitMix64::new(seed);
+    let mut share_sum = 0.0;
+    let mut counted = 0u64;
+    let draw_final = |hand: [Card; 5], n: usize, deck: &[Card], off: &mut usize| -> [Card; 5] {
+        let mut kept = game.keep_given_draw(hand, n);
+        for _ in 0..n {
+            kept.push(deck[*off]);
+            *off += 1;
+        }
+        [kept[0], kept[1], kept[2], kept[3], kept[4]]
+    };
+    for _ in 0..samples {
+        let mut used = [false; 52];
+        let hero = hero_pool[rng.below(hero_pool.len())];
+        for c in &hero {
+            used[c.index() as usize] = true;
+        }
+        let hero_n = game.natural_draw(game.pre_bucket(hero)).min(3);
+        let mut opps: Vec<[Card; 5]> = Vec::with_capacity(k);
+        let mut ok = true;
+        for _ in 0..k {
+            let mut tries = 0;
+            loop {
+                let v = opp_pool[rng.below(opp_pool.len())];
+                if v.iter().all(|c| !used[c.index() as usize]) {
+                    for c in &v {
+                        used[c.index() as usize] = true;
+                    }
+                    opps.push(v);
+                    break;
+                }
+                tries += 1;
+                if tries > 60 {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        let live: Vec<Card> = (0..52u8).filter(|&i| !used[i as usize]).map(Card::from_index).collect();
+        let mut deck = live;
+        let total = hero_n + k * opp_n;
+        for i in 0..total {
+            let j = i + rng.below(deck.len() - i);
+            deck.swap(i, j);
+        }
+        let mut off = 0;
+        let mut finals: Vec<[Card; 5]> = Vec::with_capacity(k + 1);
+        finals.push(draw_final(hero, hero_n, &deck, &mut off));
+        for &v in &opps {
+            finals.push(draw_final(v, opp_n, &deck, &mut off));
+        }
+        let shares = game.award(&finals);
+        share_sum += shares[0];
+        counted += 1;
+    }
+    if counted == 0 {
+        0.0
+    } else {
+        share_sum / counted as f64
+    }
 }
 
 /// Build the equity research table for K=1..3 opponents and opponent draws 0..3.

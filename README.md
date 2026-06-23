@@ -53,9 +53,12 @@ Behind a single `Game` trait; pick from the web selector:
 - **5-Card High Draw** (standard ranking; royal nuts)
 - **Badeucy** (2-7 low / badugi split pot)
 - **Badacey** (A-5 low / badugi split pot)
+- **Archie 66** (six-or-better low / pair-of-66+ high split pot, with qualifier roll-over)
 
-Single-winner variants solve to ≤0.02 mbb exploitability; split-pot games use a factorized
-two-table equity and a coarser joint abstraction (see `docs/ADR/0006-variant-suite.md`).
+Single-winner variants solve to ≤0.02 mbb exploitability; split-pot games use a coarser joint
+abstraction (see `docs/ADR/0006-variant-suite.md`). Badeucy/Badacey factorize into two independent
+half-tables; Archie's qualifier roll-over does **not** factorize, so its heads-up equity table is
+built exactly over the ≤7462 `high_strength` outcome classes (`docs/ADR/0018-archie-66-split-variant.md`).
 
 ### Planned / not yet done
 - Equity-vs-draws research + 6-max for the non-2-7 variants (currently 2-7 only)

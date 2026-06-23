@@ -1,9 +1,9 @@
 {
   "format": "cash",
   "depth_bb": 50,
-  "iterations": 60000,
+  "iterations": 1000000,
   "opener_ev_bb": 0.3592,
-  "exploitability_mbb": 0.0027,
+  "exploitability_mbb": 0.0002,
   "post_draw_betting": true,
   "abstraction_version": 2,
   "classes": [

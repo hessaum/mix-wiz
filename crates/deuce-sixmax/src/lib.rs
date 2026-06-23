@@ -55,21 +55,31 @@ impl BucketTable {
                 binom[n][k] = v as u32;
             }
         }
-        let hands = deuce_game::all_hands(); // colex order
-        let pairs: Vec<(u8, u8)> = hands
+        let hands = deuce_game::all_hands(); // LEXICOGRAPHIC order
+        // (pre-bucket, natural-draw, colex rank) per hand.
+        let pairs: Vec<(u8, u8, u32)> = hands
             .par_iter()
             .map(|&h| {
                 let pre = game.pre_bucket(h);
                 let n = game.natural_draw(pre) as u8;
-                (pre as u8, n)
+                (pre as u8, n, colex_rank(&h, &binom) as u32)
             })
             .collect();
-        let bucket: Vec<u8> = pairs.iter().map(|p| p.0).collect();
-        let draw_n = pairs.iter().map(|p| p.1).collect();
+        // Scatter bucket/draw_n by COLEX rank so `bucket_of`/`draw_n_of` (which look
+        // up by colex5) read the right hand. (Indexing a lex-ordered table by colex
+        // silently returns a different hand's bucket — a real bug fixed here.)
+        let mut bucket = vec![0u8; hands.len()];
+        let mut draw_n = vec![0u8; hands.len()];
+        for (i, &(pre, n, cx)) in pairs.iter().enumerate() {
+            let _ = i;
+            bucket[cx as usize] = pre;
+            draw_n[cx as usize] = n;
+        }
         let nb = game.num_pre();
+        // pools grouped by the TRUE per-hand pre-bucket.
         let mut pools: Vec<Vec<[Card; 5]>> = vec![Vec::new(); nb];
-        for (h, &b) in hands.iter().zip(bucket.iter()) {
-            pools[b as usize].push(*h);
+        for (h, &(pre, _, _)) in hands.iter().zip(pairs.iter()) {
+            pools[pre as usize].push(*h);
         }
         // Precompute exact (low-variance) all-in showdown shares so the solver's
         // leaf is a deterministic lookup (faster + better convergence + de-biased
@@ -116,19 +126,7 @@ impl BucketTable {
 
     #[inline]
     fn colex(&self, hand: &[Card; 5]) -> usize {
-        let mut idx = [
-            hand[0].index() as usize,
-            hand[1].index() as usize,
-            hand[2].index() as usize,
-            hand[3].index() as usize,
-            hand[4].index() as usize,
-        ];
-        idx.sort_unstable();
-        let mut r = 0u32;
-        for k in 0..5 {
-            r += self.binom[idx[k]][k + 1];
-        }
-        r as usize
+        colex_rank(hand, &self.binom)
     }
 
     #[inline]
@@ -139,6 +137,25 @@ impl BucketTable {
     pub fn draw_n_of(&self, hand: &[Card; 5]) -> usize {
         self.draw_n[self.colex(hand)] as usize
     }
+}
+
+/// Colex rank of a 5-card hand (sorted raw indices), matching the scatter-built
+/// bucket/draw_n tables.
+#[inline]
+fn colex_rank(hand: &[Card; 5], binom: &[[u32; 6]; 53]) -> usize {
+    let mut idx = [
+        hand[0].index() as usize,
+        hand[1].index() as usize,
+        hand[2].index() as usize,
+        hand[3].index() as usize,
+        hand[4].index() as usize,
+    ];
+    idx.sort_unstable();
+    let mut r = 0u32;
+    for k in 0..5 {
+        r += binom[idx[k]][k + 1];
+    }
+    r as usize
 }
 
 /// Precompute expected 2-way and 3-way all-in showdown shares per bucket combo by
@@ -298,11 +315,28 @@ pub struct SixMaxConfig {
     pub eff: f64,
     pub sb: f64,
     pub bb: f64,
-    pub ante: f64, // BB ante (dead, posted by BB)
+    pub ante: f64, // big-blind ante: DEAD money posted by the BB (not live commit)
+    /// Allow open-limping (call when no one has raised). Enabled for MTT, where the
+    /// dead ante makes completing the blind correct; disabled for cash (no ante).
+    pub allow_limp: bool,
     pub raise_cap: u8,
     /// Max players allowed to voluntarily enter the pot (cap on multiway showdown).
     pub max_in: u8,
     pub format: Format,
+    /// Multi-size bet lattice (kept as fixed arrays so the config stays `Copy`).
+    /// Open "to" amounts (bb); 3-bet/4-bet multipliers on the current bet level.
+    /// Each size caps to all-in when it exceeds the stack (so short stacks collapse
+    /// to a jam); the 5-bet is always all-in. Lattice: 2 opens + 2 three-bets +
+    /// single 4-bet (balances size-vs-size richness against tree size / convergence).
+    pub open_to: [f64; 2],
+    pub threebet_mult: [f64; 2],
+    pub fourbet_mult: [f64; 1],
+    /// When true (deep stacks only), the leaf is replaced by a real draw + ≤3-way
+    /// post-draw betting round (each active player draws {pat,1,2,3}; one post-draw
+    /// bet size + jam), solved over real cards. Default false = all-in equity leaf.
+    pub post_draw: bool,
+    /// Post-draw bet size as a fraction of the pot.
+    pub post_bet_frac: f64,
 }
 
 impl SixMaxConfig {
@@ -313,12 +347,22 @@ impl SixMaxConfig {
             sb: 0.5,
             bb: 1.0,
             ante: match format {
-                Format::Mtt => 1.0,
+                Format::Mtt => 1.5, // 1.5bb big-blind ante (dead) + the 1bb blind
                 Format::Cash => 0.0,
             },
+            // Limping is OFF: with the all-in-equity leaf it degenerates (the nuts
+            // trap-limp, since raising can't extract value without post-draw betting).
+            // The dead-ante fix below is what correctly widens BB/blind defense. Re-enable
+            // only alongside a converged multiway post-draw engine. (`with_limp` can flip it.)
+            allow_limp: false,
             raise_cap: 4, // open, 3bet, 4bet, 5bet-jam
             max_in: seats as u8, // default: no cap (full table can enter)
             format,
+            open_to: [2.0, 3.0],
+            threebet_mult: [2.5, 3.5],
+            fourbet_mult: [2.5],
+            post_draw: false,
+            post_bet_frac: 0.75,
         }
     }
 
@@ -328,17 +372,59 @@ impl SixMaxConfig {
         self
     }
 
+    /// Enable the real draw + post-draw betting round (deep stacks only).
+    pub fn with_post_draw(mut self, on: bool) -> Self {
+        self.post_draw = on;
+        self
+    }
+
+    /// Enable open-limping. Only sound WITH post-draw betting (the all-in-equity leaf
+    /// makes limping degenerate — the nuts trap-limp). Off by default.
+    pub fn with_limp(mut self, on: bool) -> Self {
+        self.allow_limp = on;
+        self
+    }
+
+    /// Whether a real post-draw betting round applies at this depth (needs chips
+    /// behind, mirroring the heads-up engine's ≥50bb gate).
+    fn post_draw_active(&self) -> bool {
+        self.post_draw && self.eff >= 50.0
+    }
+
     fn sb_seat(&self) -> usize {
         self.seats - 2
     }
     fn bb_seat(&self) -> usize {
         self.seats - 1
     }
+    /// Dead money a seat posted that is NOT part of its live commit: the BB's ante.
+    /// Charged against that seat's net at terminals (it's already in the pot).
+    fn ante_of(&self, seat: usize) -> f64 {
+        if seat == self.bb_seat() {
+            self.ante
+        } else {
+            0.0
+        }
+    }
 }
 
 const FOLD: usize = 0;
 const CALL: usize = 1;
-const RAISE: usize = 2;
+/// Raise actions are `RAISE0, RAISE0+1, ...` — one per legal bet size at the node.
+const RAISE0: usize = 2;
+/// Maximum distinct raise sizes offered at any single node.
+const MAX_RAISE_SIZES: usize = 4;
+/// History radix: each action appends `history*RADIX + (action+1)`. Must exceed the
+/// largest action index (`RAISE0 + MAX_RAISE_SIZES - 1`) plus the +1 offset.
+const RADIX: u128 = 8;
+
+// ---- post-draw subgame (draw decisions + a ≤3-way betting round) ----
+const NUM_DRAW: usize = 4; // pat / draw1 / draw2 / draw3
+const PHASE_DRAW: u8 = 0;
+const PHASE_BET: u8 = 1;
+const PFOLD: usize = 0; // post-draw fold
+const PCALLCHK: usize = 1; // post-draw call (facing a bet) or check (not facing)
+const PBET: usize = 2; // post-draw bet (not facing) or raise-jam (facing)
 
 #[derive(Clone)]
 struct State {
@@ -362,7 +448,15 @@ impl State {
     fn root(cfg: &SixMaxConfig) -> State {
         let mut invested = [0.0; MAX_SEATS];
         invested[cfg.sb_seat()] = cfg.sb;
-        invested[cfg.bb_seat()] = cfg.bb + cfg.ante; // ante folded into BB's commit
+        invested[cfg.bb_seat()] = cfg.bb; // LIVE blind only; the ante is dead (see pot)
+        // When limping is on, the BB will see limped multiway pots for free, so count
+        // it as in-pot from the start to keep the ≤max_in showdown cap honest. Cash
+        // (no limp) starts with an empty in-mask exactly as before.
+        let (in_mask, n_in): (u32, u8) = if cfg.allow_limp {
+            (1u32 << cfg.bb_seat(), 1)
+        } else {
+            (0, 0)
+        };
         State {
             invested,
             folded: [false; MAX_SEATS],
@@ -373,24 +467,69 @@ impl State {
             num_active: cfg.seats,
             num_to_act: cfg.seats as i32,
             history: 1,
-            in_mask: 0,
-            n_in: 0,
+            in_mask,
+            n_in,
         }
     }
 
     fn pot(&self, cfg: &SixMaxConfig) -> f64 {
-        (0..cfg.seats).map(|i| self.invested[i]).sum()
+        (0..cfg.seats).map(|i| self.invested[i]).sum::<f64>() + cfg.ante
     }
 }
 
-/// Next raise "to" amount for the given raise count (capped to all-in).
-fn raise_to(cfg: &SixMaxConfig, raises: u8, bet_to: f64) -> f64 {
-    let target = if raises == 0 {
-        2.5 // open
-    } else {
-        bet_to * 2.5 // each subsequent raise ~2.5x the prior "to"
-    };
-    target.min(cfg.eff).max(bet_to)
+/// The legal raise "to" amounts at a node, by raise count: opens use the absolute
+/// `open_to` lattice; 3-bets/4-bets multiply the current bet level; 5-bet+ is a jam.
+/// Each size caps to all-in and duplicates collapse, so short stacks reduce to a
+/// single jam. Returns a stack buffer + count (no allocation in the hot loop).
+fn raise_targets(cfg: &SixMaxConfig, raises: u8, bet_to: f64) -> ([f64; MAX_RAISE_SIZES], usize) {
+    let mut out = [0.0f64; MAX_RAISE_SIZES];
+    let mut n = 0usize;
+    // raw candidate "to" amounts for this raise level (before cap/dedup).
+    let mut raw = [0.0f64; MAX_RAISE_SIZES];
+    let mut rn = 0usize;
+    match raises {
+        0 => for &s in cfg.open_to.iter() {
+            raw[rn] = s;
+            rn += 1;
+        },
+        1 => for &m in cfg.threebet_mult.iter() {
+            raw[rn] = bet_to * m;
+            rn += 1;
+        },
+        2 => for &m in cfg.fourbet_mult.iter() {
+            raw[rn] = bet_to * m;
+            rn += 1;
+        },
+        _ => {
+            raw[0] = cfg.eff; // 5-bet jam
+            rn = 1;
+        }
+    }
+    for i in 0..rn {
+        let t = raw[i].min(cfg.eff);
+        if t > bet_to + 1e-9 {
+            let mut dup = false;
+            for k in 0..n {
+                if (out[k] - t).abs() < 1e-6 {
+                    dup = true;
+                    break;
+                }
+            }
+            if !dup && n < MAX_RAISE_SIZES {
+                out[n] = t;
+                n += 1;
+            }
+        }
+    }
+    // sort ascending (n ≤ 3)
+    for a in 0..n {
+        for b in (a + 1)..n {
+            if out[b] < out[a] {
+                out.swap(a, b);
+            }
+        }
+    }
+    (out, n)
 }
 
 /// Legal actions at the current state (indices into [fold, call, raise]).
@@ -420,13 +559,19 @@ fn legal_actions(cfg: &SixMaxConfig, s: &State) -> Vec<usize> {
         }
         return acts;
     }
-    // CALL/check: not allowed as an open-limp (no raise yet and not the BB option).
-    if !(no_raise_yet && !is_bb) {
+    // CALL/check. An open-limp (no raise yet, non-BB completing the blind) is allowed
+    // only when limping is enabled (MTT, where the dead ante makes it correct); the
+    // BB's option (check) and a normal call facing a raise are always allowed.
+    let open_limp = no_raise_yet && !is_bb;
+    if !open_limp || cfg.allow_limp {
         acts.push(CALL);
     }
-    // Raise if under the cap and there is room above the current bet.
+    // Raise: one action per legal bet size, if under the cap and there is room.
     if s.raises < cfg.raise_cap && cfg.eff > s.bet_to + 1e-9 {
-        acts.push(RAISE);
+        let (_, nt) = raise_targets(cfg, s.raises, s.bet_to);
+        for j in 0..nt {
+            acts.push(RAISE0 + j);
+        }
     }
     acts
 }
@@ -441,15 +586,181 @@ fn next_actor(cfg: &SixMaxConfig, s: &State, from: usize) -> Option<usize> {
     None
 }
 
+/// State of the post-draw subgame (draw decisions, then a ≤3-way betting round).
+/// Carries preflop `invested` so the pot and showdown payoffs are correct.
+#[derive(Clone)]
+struct PostState {
+    folded: [bool; MAX_SEATS],
+    invested: [f64; MAX_SEATS],
+    /// Post-draw action order (active seats, SB-first); fixed for the subgame.
+    order: Vec<usize>,
+    phase: u8,
+    cursor: usize, // draw phase: index in `order` of the next player to draw
+    to_act: usize, // bet phase: seat to act
+    bet_to: f64,   // current bet level (starts at the matched preflop amount)
+    raises: u8,
+    num_to_act: i32,
+    num_active: usize,
+    history: u128,
+    draw_off: usize, // cursor into the post-draw deck stock
+}
+
+impl PostState {
+    /// Build from a preflop "betting closed" state (all active players matched).
+    fn enter(cfg: &SixMaxConfig, s: &State) -> PostState {
+        let sb = cfg.sb_seat();
+        let mut order = Vec::new();
+        for k in 0..cfg.seats {
+            let seat = (sb + k) % cfg.seats;
+            if !s.folded[seat] {
+                order.push(seat);
+            }
+        }
+        PostState {
+            folded: s.folded,
+            invested: s.invested,
+            order,
+            phase: PHASE_DRAW,
+            cursor: 0,
+            to_act: 0,
+            bet_to: s.bet_to, // all active matched this amount
+            raises: 0,
+            num_to_act: 0,
+            num_active: s.num_active,
+            history: s.history,
+            draw_off: 0,
+        }
+    }
+
+    fn pot(&self, cfg: &SixMaxConfig) -> f64 {
+        self.invested[..cfg.seats].iter().sum::<f64>() + cfg.ante
+    }
+
+    /// Acting seat `order[cursor]` draws `k`: advance to the next drawer, or open
+    /// the betting round once everyone has drawn.
+    fn after_draw(&self, cfg: &SixMaxConfig, k: usize) -> PostState {
+        let mut n = self.clone();
+        n.history = self.history * RADIX + (k as u128 + 1);
+        n.draw_off += k;
+        n.cursor += 1;
+        if n.cursor >= n.order.len() {
+            n.phase = PHASE_BET;
+            n.to_act = n.order[0]; // SB-first
+            n.num_to_act = n.num_active as i32;
+        }
+        n
+    }
+
+    /// Legal post-draw betting actions (constants) for the seat to act.
+    fn post_legal(&self, cfg: &SixMaxConfig) -> Vec<usize> {
+        let p = self.to_act;
+        let facing = self.bet_to - self.invested[p];
+        let mut acts = Vec::with_capacity(3);
+        if facing > 1e-9 {
+            acts.push(PFOLD);
+        }
+        acts.push(PCALLCHK); // call (facing) or check (not facing)
+        if self.raises < 2 && cfg.eff > self.bet_to + 1e-9 {
+            acts.push(PBET); // bet (not facing) or raise-jam (facing)
+        }
+        acts
+    }
+
+    fn next_in_order(&self) -> usize {
+        let idx = self.order.iter().position(|&x| x == self.to_act).unwrap();
+        for step in 1..=self.order.len() {
+            let q = self.order[(idx + step) % self.order.len()];
+            if !self.folded[q] {
+                return q;
+            }
+        }
+        self.to_act
+    }
+
+    fn post_apply(&self, cfg: &SixMaxConfig, action: usize) -> PostState {
+        let mut n = self.clone();
+        let p = self.to_act;
+        n.history = self.history * RADIX + (action as u128 + 1);
+        match action {
+            PFOLD => {
+                n.folded[p] = true;
+                n.num_active -= 1;
+                n.num_to_act -= 1;
+            }
+            PCALLCHK => {
+                n.invested[p] = self.bet_to.min(cfg.eff);
+                n.num_to_act -= 1;
+            }
+            _ => {
+                // PBET: a fresh bet (not facing) or a raise-to-jam (facing).
+                let facing = self.bet_to - self.invested[p];
+                let to = if facing > 1e-9 {
+                    cfg.eff // raise = jam (bounds the post-draw tree)
+                } else {
+                    (self.invested[p] + cfg.post_bet_frac * self.pot(cfg)).min(cfg.eff)
+                };
+                n.invested[p] = to;
+                n.bet_to = to;
+                n.raises += 1;
+                let mut cnt = 0i32;
+                for &q in &self.order {
+                    if q != p && !n.folded[q] {
+                        cnt += 1;
+                    }
+                }
+                n.num_to_act = cnt;
+            }
+        }
+        n.to_act = n.next_in_order();
+        n
+    }
+}
+
+/// Apply draw action `k` to `hand`, drawing the first `k` cards of `stock`.
+fn draw_hand(game: &dyn Game, hand: [Card; 5], k: usize, stock: &[Card]) -> [Card; 5] {
+    if k == 0 {
+        return hand;
+    }
+    let kept = game.keep_given_draw(hand, k); // 5-k cards
+    let mut out = [hand[0]; 5];
+    for (i, &c) in kept.iter().enumerate() {
+        out[i] = c;
+    }
+    for i in 0..k {
+        out[kept.len() + i] = stock[i];
+    }
+    out
+}
+
+/// Sample an action index from a strategy distribution.
+fn sample_idx(strat: &[f64], rng: &mut SplitMix64) -> usize {
+    let r = (rng.next_u64() as f64) / (u64::MAX as f64);
+    let mut acc = 0.0;
+    for (i, &p) in strat.iter().enumerate() {
+        acc += p;
+        if r <= acc {
+            return i;
+        }
+    }
+    strat.len() - 1
+}
+
 fn apply(cfg: &SixMaxConfig, s: &State, action: usize) -> State {
     let mut n = s.clone();
     let p = s.to_act;
-    n.history = s.history * 4 + (action as u128 + 1);
+    n.history = s.history * RADIX + (action as u128 + 1);
     match action {
         FOLD => {
             n.folded[p] = true;
             n.num_active -= 1;
             n.num_to_act -= 1;
+            // With limping, the in-pot count tracks LIVE committed players (so the
+            // ≤max_in showdown cap stays correct when an entrant later folds). Cash
+            // keeps the original entry-only counting (untouched).
+            if cfg.allow_limp && n.in_mask & (1 << p) != 0 {
+                n.in_mask &= !(1 << p);
+                n.n_in -= 1;
+            }
         }
         CALL => {
             let facing = s.bet_to - s.invested[p];
@@ -465,8 +776,11 @@ fn apply(cfg: &SixMaxConfig, s: &State, action: usize) -> State {
             }
             n.num_to_act -= 1;
         }
-        RAISE => {
-            let to = raise_to(cfg, s.raises, s.bet_to);
+        a => {
+            // RAISE0 + j : the j-th legal bet size at this node.
+            let j = a - RAISE0;
+            let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to);
+            let to = tgts[j.min(nt.saturating_sub(1))];
             n.invested[p] = to;
             n.bet_to = to;
             n.raises += 1;
@@ -486,7 +800,6 @@ fn apply(cfg: &SixMaxConfig, s: &State, action: usize) -> State {
             }
             n.num_to_act = cnt;
         }
-        _ => unreachable!(),
     }
     if let Some(next) = next_actor(cfg, &n, p) {
         n.to_act = next;
@@ -520,6 +833,8 @@ pub struct SixMaxSolver<'a> {
     cfg: SixMaxConfig,
     nodes: HashMap<(u128, u8), Node>,
     game: &'a dyn Game,
+    /// Sum of Linear-CFR+ iteration weights, for the average-regret bound.
+    total_weight: f64,
 }
 
 impl<'a> SixMaxSolver<'a> {
@@ -528,7 +843,24 @@ impl<'a> SixMaxSolver<'a> {
             cfg,
             nodes: HashMap::new(),
             game,
+            total_weight: 0.0,
         }
+    }
+
+    /// Bias-free average-regret convergence bound (mbb), covering ALL nodes
+    /// (preflop + post-draw). `Σ_I maxₐ R⁺(I,a) / (W · seats)`, which → 0 as the
+    /// solver converges. Used as the certificate for post-draw solves (the sampled
+    /// best-response is impractical through the post-draw subgame).
+    pub fn regret_bound_mbb(&self) -> f64 {
+        if self.total_weight <= 0.0 {
+            return f64::INFINITY;
+        }
+        let mut sum = 0.0;
+        for n in self.nodes.values() {
+            let mx = n.regret.iter().cloned().fold(0.0f64, f64::max);
+            sum += mx;
+        }
+        (sum / self.total_weight / self.cfg.seats as f64) * 1000.0
     }
 
     pub fn game(&self) -> &dyn Game {
@@ -546,31 +878,48 @@ impl<'a> SixMaxSolver<'a> {
     pub fn solve(&mut self, table: &BucketTable, iters: u64, seed: u64) {
         let mut rng = SplitMix64::new(seed);
         let nb = table.num_buckets();
+        // Some games have unreachable pre-buckets (e.g. Archie's "made 6-low + pair":
+        // a made low has five distinct ranks, so it can never be paired). Stratified
+        // traverser-bucket sampling must cycle over only the NON-EMPTY pools — an empty
+        // pool has no hand to force-deal, and asking for one divides by zero in
+        // `deal_stratified`. For games whose every bucket is populated this list is
+        // `0..nb` in order, so behavior (and output) is byte-identical.
+        let nonempty: Vec<usize> = (0..nb).filter(|&b| !table.pools[b].is_empty()).collect();
         for t in 0..iters {
             let traverser = (t as usize) % self.cfg.seats;
-            let target_bucket = ((t as usize) / self.cfg.seats) % nb;
-            let hands = deal_stratified(&mut rng, self.cfg.seats, traverser, target_bucket, table);
+            let target_bucket = nonempty[((t as usize) / self.cfg.seats) % nonempty.len()];
+            let (hands, deck) =
+                deal_stratified(&mut rng, self.cfg.seats, traverser, target_bucket, table);
             let buckets: Vec<u8> = hands.iter().map(|h| table.bucket_of(h)).collect();
             let root = State::root(&self.cfg);
             // Linear CFR+: weight iteration t's contribution by (t+1), which makes
             // later (better-trained) iterations dominate and accelerates
             // convergence on the rarely-reached late-position nodes.
             let weight = (t + 1) as f64;
-            self.es(&root, traverser, &hands, &buckets, table, weight, &mut rng);
+            self.total_weight += weight;
+            self.es(&root, traverser, &hands, &buckets, &deck, table, weight, &mut rng);
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn es(
         &mut self,
         s: &State,
         traverser: usize,
         hands: &[[Card; 5]],
         buckets: &[u8],
+        deck: &[Card],
         table: &BucketTable,
         weight: f64,
         rng: &mut SplitMix64,
     ) -> f64 {
         if is_terminal(s) {
+            // Real post-draw subgame (deep stacks, ≥2 players in) replaces the
+            // all-in equity leaf when enabled.
+            if self.cfg.post_draw_active() && s.num_active >= 2 && s.num_to_act <= 0 {
+                let ps = PostState::enter(&self.cfg, s);
+                return self.es_post(&ps, traverser, hands, deck, table, weight, rng);
+            }
             return terminal_util(self.game, &self.cfg, s, traverser, hands, table, rng);
         }
         let p = s.to_act;
@@ -598,7 +947,7 @@ impl<'a> SixMaxSolver<'a> {
             let mut node_util = 0.0;
             for (i, &a) in actions.iter().enumerate() {
                 let child = apply(&self.cfg, s, a);
-                util[i] = self.es(&child, traverser, hands, buckets, table, weight, rng);
+                util[i] = self.es(&child, traverser, hands, buckets, deck, table, weight, rng);
                 node_util += strat[i] * util[i];
             }
             let node = self.nodes.get_mut(&key).unwrap();
@@ -626,7 +975,127 @@ impl<'a> SixMaxSolver<'a> {
                 }
             }
             let child = apply(&self.cfg, s, actions[chosen]);
-            self.es(&child, traverser, hands, buckets, table, weight, rng)
+            self.es(&child, traverser, hands, buckets, deck, table, weight, rng)
+        }
+    }
+
+    /// External-sampling MCCFR over the post-draw subgame (draw decisions + a ≤3-way
+    /// post-draw betting round + real-card showdown). `hands` are the live hands
+    /// (updated as players draw); `deck` is the post-draw card stock.
+    #[allow(clippy::too_many_arguments)]
+    fn es_post(
+        &mut self,
+        ps: &PostState,
+        traverser: usize,
+        hands: &[[Card; 5]],
+        deck: &[Card],
+        table: &BucketTable,
+        weight: f64,
+        rng: &mut SplitMix64,
+    ) -> f64 {
+        // terminal: only one player left (others folded post-draw), or betting closed.
+        if ps.num_active == 1 {
+            let w = (0..self.cfg.seats).find(|&i| !ps.folded[i]).unwrap();
+            let pot = ps.pot(&self.cfg);
+            let mine = ps.invested[traverser] + self.cfg.ante_of(traverser);
+            return if traverser == w { pot - mine } else { -mine };
+        }
+        if ps.phase == PHASE_BET && ps.num_to_act <= 0 {
+            return self.post_showdown(ps, traverser, hands);
+        }
+
+        if ps.phase == PHASE_DRAW {
+            let p = ps.order[ps.cursor];
+            let pre_b = table.bucket_of(&hands[p]);
+            let na = NUM_DRAW; // pat/1/2/3
+            let key = (ps.history, pre_b);
+            let strat = self.node_strat(key, na);
+            if p == traverser {
+                let mut util = [0.0f64; NUM_DRAW];
+                let mut node_util = 0.0;
+                for k in 0..na {
+                    let nh = draw_hand(self.game, hands[p], k, &deck[ps.draw_off..]);
+                    let mut nhands = hands.to_vec();
+                    nhands[p] = nh;
+                    let nps = ps.after_draw(&self.cfg, k);
+                    util[k] = self.es_post(&nps, traverser, &nhands, deck, table, weight, rng);
+                    node_util += strat[k] * util[k];
+                }
+                self.update_regret(key, na, &util, node_util, weight);
+                node_util
+            } else {
+                self.accumulate_strat(key, na, &strat, weight);
+                let k = sample_idx(&strat, rng);
+                let nh = draw_hand(self.game, hands[p], k, &deck[ps.draw_off..]);
+                let mut nhands = hands.to_vec();
+                nhands[p] = nh;
+                let nps = ps.after_draw(&self.cfg, k);
+                self.es_post(&nps, traverser, &nhands, deck, table, weight, rng)
+            }
+        } else {
+            // post-draw betting
+            let p = ps.to_act;
+            let post_b = self.game.post_bucket(hands[p]) as u8;
+            let actions = ps.post_legal(&self.cfg);
+            let na = actions.len();
+            let key = (ps.history, post_b);
+            let strat = self.node_strat(key, na);
+            if p == traverser {
+                let mut util = vec![0.0f64; na];
+                let mut node_util = 0.0;
+                for (i, &a) in actions.iter().enumerate() {
+                    let nps = ps.post_apply(&self.cfg, a);
+                    util[i] = self.es_post(&nps, traverser, hands, deck, table, weight, rng);
+                    node_util += strat[i] * util[i];
+                }
+                self.update_regret(key, na, &util, node_util, weight);
+                node_util
+            } else {
+                self.accumulate_strat(key, na, &strat, weight);
+                let i = sample_idx(&strat, rng);
+                let nps = ps.post_apply(&self.cfg, actions[i]);
+                self.es_post(&nps, traverser, hands, deck, table, weight, rng)
+            }
+        }
+    }
+
+    /// Real-card showdown at the end of the post-draw round: split the pot by
+    /// `game.award` over the active players' final hands.
+    fn post_showdown(&self, ps: &PostState, traverser: usize, hands: &[[Card; 5]]) -> f64 {
+        let pot = ps.pot(&self.cfg);
+        let mine = ps.invested[traverser] + self.cfg.ante_of(traverser);
+        let actives: Vec<usize> = (0..self.cfg.seats).filter(|&i| !ps.folded[i]).collect();
+        let finals: Vec<[Card; 5]> = actives.iter().map(|&i| hands[i]).collect();
+        let shares = self.game.award(&finals);
+        if let Some(pos) = actives.iter().position(|&i| i == traverser) {
+            shares[pos] * pot - mine
+        } else {
+            -mine
+        }
+    }
+
+    // --- small node-table helpers shared by es_post ---
+    fn node_strat(&mut self, key: (u128, u8), na: usize) -> Vec<f64> {
+        let node = self.nodes.entry(key).or_insert_with(|| Node {
+            regret: vec![0.0; na],
+            strat_sum: vec![0.0; na],
+        });
+        if node.regret.len() != na {
+            node.regret = vec![0.0; na];
+            node.strat_sum = vec![0.0; na];
+        }
+        regret_match(&node.regret)
+    }
+    fn update_regret(&mut self, key: (u128, u8), na: usize, util: &[f64], node_util: f64, weight: f64) {
+        let node = self.nodes.get_mut(&key).unwrap();
+        for i in 0..na {
+            node.regret[i] = (node.regret[i] + weight * (util[i] - node_util)).max(0.0);
+        }
+    }
+    fn accumulate_strat(&mut self, key: (u128, u8), na: usize, strat: &[f64], weight: f64) {
+        let node = self.nodes.get_mut(&key).unwrap();
+        for i in 0..na {
+            node.strat_sum[i] += weight * strat[i];
         }
     }
 
@@ -675,14 +1144,11 @@ fn expected_terminal(
     if s.num_active == 1 {
         let winner = (0..cfg.seats).find(|&i| !s.folded[i]).unwrap();
         let pot = s.pot(cfg);
-        return if seat == winner {
-            pot - s.invested[seat]
-        } else {
-            -s.invested[seat]
-        };
+        let mine = s.invested[seat] + cfg.ante_of(seat);
+        return if seat == winner { pot - mine } else { -mine };
     }
     if s.folded[seat] {
-        return -s.invested[seat];
+        return -(s.invested[seat] + cfg.ante_of(seat));
     }
     let _ = r; // leaf is exact (precomputed table); no averaging needed
     terminal_util(game, cfg, s, seat, hands, table, rng)
@@ -872,7 +1338,7 @@ fn deal_stratified(
     traverser: usize,
     target_bucket: usize,
     table: &BucketTable,
-) -> Vec<[Card; 5]> {
+) -> (Vec<[Card; 5]>, Vec<Card>) {
     let mut used = [false; 52];
     let mut hands = vec![[Card::from_index(0); 5]; seats];
 
@@ -887,8 +1353,8 @@ fn deal_stratified(
         .filter(|&i| !used[i as usize])
         .map(Card::from_index)
         .collect();
-    let need = (seats - 1) * 5;
-    for i in 0..need {
+    // full shuffle so both the dealt hands and the post-draw stock are random.
+    for i in 0..deck.len().saturating_sub(1) {
         let j = i + rng.below(deck.len() - i);
         deck.swap(i, j);
     }
@@ -900,7 +1366,9 @@ fn deal_stratified(
         hands[s] = [deck[off], deck[off + 1], deck[off + 2], deck[off + 3], deck[off + 4]];
         off += 5;
     }
-    hands
+    // remaining cards are the live post-draw stock.
+    let rest: Vec<Card> = deck[off..].to_vec();
+    (hands, rest)
 }
 
 /// Utility (bb) to `traverser` at a terminal state: a fold-out award or an
@@ -917,16 +1385,13 @@ fn terminal_util(
     rng: &mut SplitMix64,
 ) -> f64 {
     let pot = s.pot(cfg);
+    let mine = s.invested[traverser] + cfg.ante_of(traverser);
     if s.num_active == 1 {
         let winner = (0..cfg.seats).find(|&i| !s.folded[i]).unwrap();
-        return if traverser == winner {
-            pot - s.invested[traverser]
-        } else {
-            -s.invested[traverser]
-        };
+        return if traverser == winner { pot - mine } else { -mine };
     }
     if s.folded[traverser] {
-        return -s.invested[traverser];
+        return -mine;
     }
     let _ = (game, rng); // exact leaf below uses the precomputed table, no sampling
     // all-in showdown among active players (≤ MAX_IN of them): exact expected share
@@ -936,7 +1401,7 @@ fn terminal_util(
         .filter(|&i| i != traverser && !s.folded[i])
         .map(|i| table.bucket_of(&hands[i]))
         .collect();
-    table.share_of(me, &others) * pot - s.invested[traverser]
+    table.share_of(me, &others) * pot - mine
 }
 
 /// The history code for the opening (RFI) decision of `seat`: all earlier seats
@@ -944,7 +1409,7 @@ fn terminal_util(
 pub fn rfi_history(seat: usize) -> u128 {
     let mut h: u128 = 1;
     for _ in 0..seat {
-        h = h * 4 + (FOLD as u128 + 1);
+        h = h * RADIX + (FOLD as u128 + 1);
     }
     h
 }
@@ -953,19 +1418,20 @@ pub fn rfi_history(seat: usize) -> u128 {
 pub fn node_history(actions: &[usize]) -> u128 {
     let mut h: u128 = 1;
     for &a in actions {
-        h = h * 4 + (a as u128 + 1);
+        h = h * RADIX + (a as u128 + 1);
     }
     h
 }
 
-/// History for the node where `responder` faces a single open from `opener`
-/// (everyone between folds). `responder` must act after `opener`.
+/// History for the node where `responder` faces the **canonical** open (the first
+/// open size, `RAISE0`) from `opener`, everyone between folding. Used for the
+/// size-collapsed `vs_open` summary read-out; the full size detail lives in `tree`.
 pub fn vs_open_history(opener: usize, responder: usize) -> u128 {
     let mut acts = Vec::new();
     for _ in 0..opener {
         acts.push(FOLD);
     }
-    acts.push(RAISE); // opener opens
+    acts.push(RAISE0); // opener opens (canonical size)
     for _ in (opener + 1)..responder {
         acts.push(FOLD);
     }
@@ -975,4 +1441,357 @@ pub fn vs_open_history(opener: usize, responder: usize) -> u128 {
 /// Action constants (exposed for read-out / labeling).
 pub const A_FOLD: usize = FOLD;
 pub const A_CALL: usize = CALL;
-pub const A_RAISE: usize = RAISE;
+/// The canonical (first) raise action constant.
+pub const A_RAISE: usize = RAISE0;
+
+/// One legal action at a preflop decision node (in `legal_actions` order, which
+/// matches the order of [`SixMaxSolver::avg_strategy`]'s returned vector).
+#[derive(Clone, Debug)]
+pub struct PreflopAction {
+    /// "fold" | "check" | "call" | "raise" | "allin".
+    pub kind: String,
+    /// The "to" amount in bb (call/check = current bet level; raise = next size).
+    pub size_bb: f64,
+    /// History code of the child node reached by taking this action.
+    pub child: u128,
+}
+
+/// A reachable decision node (one acting seat facing the current line). Covers the
+/// preflop tree and, when post-draw is enabled, the draw + post-draw betting tree.
+#[derive(Clone, Debug)]
+pub struct PreflopNode {
+    pub history: u128,
+    pub seat: usize,
+    pub bet_to: f64,
+    pub raises: u8,
+    pub actions: Vec<PreflopAction>,
+    /// "pre" (keyed by pre-bucket: preflop betting + draw decisions) or "post"
+    /// (keyed by post/made-hand bucket: post-draw betting).
+    pub stage: &'static str,
+}
+
+/// Enumerate every reachable preflop **decision** node for `cfg` (the full action
+/// rotation tree under the ≤`max_in` cap and raise cap). Each node carries its
+/// acting seat and its legal actions with sizes and child-history pointers, so a
+/// UI can walk the tree and a solver read-out can attach each node's strategy.
+/// Terminal nodes are not emitted (they have no decision).
+pub fn enumerate_preflop_tree(cfg: &SixMaxConfig) -> Vec<PreflopNode> {
+    let mut out = Vec::new();
+    let root = State::root(cfg);
+    walk(cfg, &root, &mut out);
+    out
+}
+
+fn walk(cfg: &SixMaxConfig, s: &State, out: &mut Vec<PreflopNode>) {
+    if is_terminal(s) {
+        // continue into the post-draw subgame when enabled (deep, ≥2 in, none all-in)
+        if cfg.post_draw_active()
+            && s.num_active >= 2
+            && s.num_to_act <= 0
+            && (0..cfg.seats).all(|i| s.folded[i] || !s.allin[i])
+        {
+            walk_post(cfg, &PostState::enter(cfg, s), out);
+        }
+        return;
+    }
+    let p = s.to_act;
+    let legal = legal_actions(cfg, s);
+    if legal.is_empty() {
+        return;
+    }
+    let facing = s.bet_to - s.invested[p];
+    let mut actions = Vec::with_capacity(legal.len());
+    let mut children = Vec::with_capacity(legal.len());
+    for &a in &legal {
+        let child = apply(cfg, s, a);
+        let (kind, size) = match a {
+            FOLD => ("fold".to_string(), 0.0),
+            CALL => {
+                let k = if facing > 1e-9 { "call" } else { "check" };
+                (k.to_string(), s.bet_to.min(cfg.eff))
+            }
+            _ => {
+                let j = a - RAISE0;
+                let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to);
+                let to = tgts[j.min(nt.saturating_sub(1))];
+                let k = if to >= cfg.eff - 1e-9 { "allin" } else { "raise" };
+                (k.to_string(), to)
+            }
+        };
+        actions.push(PreflopAction {
+            kind,
+            size_bb: size,
+            child: child.history,
+        });
+        children.push(child);
+    }
+    out.push(PreflopNode {
+        history: s.history,
+        seat: p,
+        bet_to: s.bet_to,
+        raises: s.raises,
+        actions,
+        stage: "pre",
+    });
+    for c in &children {
+        walk(cfg, c, out);
+    }
+}
+
+/// Enumerate the post-draw public tree (draw decisions, then a ≤3-way betting
+/// round). Draw nodes key by pre-bucket ("pre"); betting nodes key by the made-hand
+/// post-bucket ("post").
+fn walk_post(cfg: &SixMaxConfig, ps: &PostState, out: &mut Vec<PreflopNode>) {
+    if ps.num_active == 1 {
+        return; // fold-out terminal
+    }
+    if ps.phase == PHASE_BET && ps.num_to_act <= 0 {
+        return; // showdown terminal
+    }
+    if ps.phase == PHASE_DRAW {
+        let seat = ps.order[ps.cursor];
+        let mut actions = Vec::with_capacity(NUM_DRAW);
+        let mut kids = Vec::with_capacity(NUM_DRAW);
+        for k in 0..NUM_DRAW {
+            let n = ps.after_draw(cfg, k);
+            actions.push(PreflopAction {
+                kind: ["pat", "draw1", "draw2", "draw3"][k].to_string(),
+                size_bb: k as f64,
+                child: n.history,
+            });
+            kids.push(n);
+        }
+        out.push(PreflopNode {
+            history: ps.history,
+            seat,
+            bet_to: 0.0,
+            raises: 0,
+            actions,
+            stage: "pre", // draw decision keyed by pre-bucket
+        });
+        for n in &kids {
+            walk_post(cfg, n, out);
+        }
+    } else {
+        let seat = ps.to_act;
+        let facing = ps.bet_to - ps.invested[seat];
+        let legal = ps.post_legal(cfg);
+        let mut actions = Vec::with_capacity(legal.len());
+        let mut kids = Vec::with_capacity(legal.len());
+        for &a in &legal {
+            let n = ps.post_apply(cfg, a);
+            let (kind, size) = match a {
+                PFOLD => ("fold".to_string(), 0.0),
+                PCALLCHK => {
+                    let k = if facing > 1e-9 { "call" } else { "check" };
+                    (k.to_string(), ps.bet_to)
+                }
+                _ => {
+                    let to = if facing > 1e-9 {
+                        cfg.eff
+                    } else {
+                        (ps.invested[seat] + cfg.post_bet_frac * ps.pot(cfg)).min(cfg.eff)
+                    };
+                    let k = if to >= cfg.eff - 1e-9 { "allin" } else { "bet" };
+                    (k.to_string(), to)
+                }
+            };
+            actions.push(PreflopAction { kind, size_bb: size, child: n.history });
+            kids.push(n);
+        }
+        out.push(PreflopNode {
+            history: ps.history,
+            seat,
+            bet_to: ps.bet_to,
+            raises: ps.raises,
+            actions,
+            stage: "post", // betting decision keyed by made-hand bucket
+        });
+        for n in &kids {
+            walk_post(cfg, n, out);
+        }
+    }
+}
+
+/// Reach-guided enumeration: emit each decision node (with all its actions), but
+/// only descend into children whose **public-line reach** ≥ `thr`. `mix(history,
+/// is_post, n)` returns the population-weighted action mix at a node (the caller
+/// supplies it from the solved strategy). This keeps the post-draw tree small
+/// (only realistic lines) instead of the full ~1.2M-node enumeration.
+/// `thr_pre` bounds the preflop tree (keep realistic lines); `thr_post` (much
+/// lower) bounds the post-draw subgame of each kept preflop close, so the bounded
+/// draw + betting tree is retained even though its per-line reach is small.
+pub fn enumerate_pruned(
+    cfg: &SixMaxConfig,
+    thr_pre: f64,
+    thr_post: f64,
+    mix: &dyn Fn(u128, bool, usize) -> Vec<f64>,
+) -> Vec<PreflopNode> {
+    let mut out = Vec::new();
+    let root = State::root(cfg);
+    walk_pruned(cfg, &root, 1.0, thr_pre, thr_post, mix, &mut out);
+    out
+}
+
+fn walk_pruned(
+    cfg: &SixMaxConfig,
+    s: &State,
+    reach: f64,
+    thr: f64,
+    thr_post: f64,
+    mix: &dyn Fn(u128, bool, usize) -> Vec<f64>,
+    out: &mut Vec<PreflopNode>,
+) {
+    if is_terminal(s) {
+        if cfg.post_draw_active()
+            && s.num_active >= 2
+            && s.num_to_act <= 0
+            && (0..cfg.seats).all(|i| s.folded[i] || !s.allin[i])
+        {
+            walk_post_pruned(cfg, &PostState::enter(cfg, s), reach, thr_post, mix, out);
+        }
+        return;
+    }
+    let p = s.to_act;
+    let legal = legal_actions(cfg, s);
+    if legal.is_empty() {
+        return;
+    }
+    let facing = s.bet_to - s.invested[p];
+    let m = mix(s.history, false, legal.len());
+    let mut actions = Vec::with_capacity(legal.len());
+    let mut kids: Vec<(State, f64)> = Vec::with_capacity(legal.len());
+    for (idx, &a) in legal.iter().enumerate() {
+        let child = apply(cfg, s, a);
+        let (kind, size) = match a {
+            FOLD => ("fold".to_string(), 0.0),
+            CALL => {
+                let k = if facing > 1e-9 { "call" } else { "check" };
+                (k.to_string(), s.bet_to.min(cfg.eff))
+            }
+            _ => {
+                let j = a - RAISE0;
+                let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to);
+                let to = tgts[j.min(nt.saturating_sub(1))];
+                let k = if to >= cfg.eff - 1e-9 { "allin" } else { "raise" };
+                (k.to_string(), to)
+            }
+        };
+        actions.push(PreflopAction { kind, size_bb: size, child: child.history });
+        kids.push((child, reach * m.get(idx).copied().unwrap_or(0.0)));
+    }
+    out.push(PreflopNode {
+        history: s.history,
+        seat: p,
+        bet_to: s.bet_to,
+        raises: s.raises,
+        actions,
+        stage: "pre",
+    });
+    for (c, cr) in kids {
+        if cr >= thr {
+            walk_pruned(cfg, &c, cr, thr, thr_post, mix, out);
+        }
+    }
+}
+
+fn walk_post_pruned(
+    cfg: &SixMaxConfig,
+    ps: &PostState,
+    reach: f64,
+    thr: f64,
+    mix: &dyn Fn(u128, bool, usize) -> Vec<f64>,
+    out: &mut Vec<PreflopNode>,
+) {
+    if ps.num_active == 1 || (ps.phase == PHASE_BET && ps.num_to_act <= 0) {
+        return;
+    }
+    if ps.phase == PHASE_DRAW {
+        let seat = ps.order[ps.cursor];
+        let m = mix(ps.history, false, NUM_DRAW);
+        let mut actions = Vec::with_capacity(NUM_DRAW);
+        let mut kids = Vec::with_capacity(NUM_DRAW);
+        for k in 0..NUM_DRAW {
+            let n = ps.after_draw(cfg, k);
+            actions.push(PreflopAction {
+                kind: ["pat", "draw1", "draw2", "draw3"][k].to_string(),
+                size_bb: k as f64,
+                child: n.history,
+            });
+            kids.push((n, reach * m.get(k).copied().unwrap_or(0.0)));
+        }
+        out.push(PreflopNode {
+            history: ps.history,
+            seat,
+            bet_to: 0.0,
+            raises: 0,
+            actions,
+            stage: "pre",
+        });
+        for (n, cr) in kids {
+            if cr >= thr {
+                walk_post_pruned(cfg, &n, cr, thr, mix, out);
+            }
+        }
+    } else {
+        let seat = ps.to_act;
+        let facing = ps.bet_to - ps.invested[seat];
+        let legal = ps.post_legal(cfg);
+        let m = mix(ps.history, true, legal.len());
+        let mut actions = Vec::with_capacity(legal.len());
+        let mut kids = Vec::with_capacity(legal.len());
+        for (idx, &a) in legal.iter().enumerate() {
+            let n = ps.post_apply(cfg, a);
+            let (kind, size) = match a {
+                PFOLD => ("fold".to_string(), 0.0),
+                PCALLCHK => {
+                    let k = if facing > 1e-9 { "call" } else { "check" };
+                    (k.to_string(), ps.bet_to)
+                }
+                _ => {
+                    let to = if facing > 1e-9 {
+                        cfg.eff
+                    } else {
+                        (ps.invested[seat] + cfg.post_bet_frac * ps.pot(cfg)).min(cfg.eff)
+                    };
+                    let k = if to >= cfg.eff - 1e-9 { "allin" } else { "bet" };
+                    (k.to_string(), to)
+                }
+            };
+            actions.push(PreflopAction { kind, size_bb: size, child: n.history });
+            kids.push((n, reach * m.get(idx).copied().unwrap_or(0.0)));
+        }
+        out.push(PreflopNode {
+            history: ps.history,
+            seat,
+            bet_to: ps.bet_to,
+            raises: ps.raises,
+            actions,
+            stage: "post",
+        });
+        for (n, cr) in kids {
+            if cr >= thr {
+                walk_post_pruned(cfg, &n, cr, thr, mix, out);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod bucket_consistency_test {
+    use super::*;
+    #[test]
+    fn bucket_of_matches_pre_bucket() {
+        let g = deuce_game::FiveLow;
+        let table = BucketTable::build_for(&g);
+        let hands = deuce_game::all_hands();
+        let mut bad = 0;
+        for i in (0..hands.len()).step_by(4999) {
+            if table.bucket_of(&hands[i]) as usize != g.pre_bucket(hands[i]) {
+                bad += 1;
+            }
+        }
+        eprintln!("bucket_of mismatches (a5): {bad}");
+        assert_eq!(bad, 0, "deuce-sixmax bucket_of is scrambled");
+    }
+}

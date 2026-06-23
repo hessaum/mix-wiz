@@ -1,6 +1,6 @@
-import { useState } from "react";
-import type { SixMaxFile } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS } from "../lib/ranges";
+import { useEffect, useMemo, useState } from "react";
+import type { SixMaxFile, TreeNode, ClassExamples } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, loadClassExamples } from "../lib/ranges";
 import { TableTrainer } from "./TableTrainer";
 
 interface Props {
@@ -49,7 +49,15 @@ function rangeMix(
 }
 
 export function SixMaxView({ file }: Props) {
-  const [view, setView] = useState<"strategy" | "trainer">("strategy");
+  // Default to the interactive in-container walker (GTO-Wizard-style) when a tree
+  // is available; fall back to the static per-position browse otherwise.
+  const [view, setView] = useState<"strategy" | "walk" | "trainer">(file.tree ? "walk" : "strategy");
+  // Example "worst playable" holdings per class (loaded once), shown under in-range classes.
+  const [examples, setExamples] = useState<ClassExamples | null>(null);
+  useEffect(() => {
+    loadClassExamples().then(setExamples).catch(() => {});
+  }, []);
+  const gameEx = examples?.[file.game ?? ""] ?? {};
   const openers = file.positions.filter((p) => file.rfi[p]); // UTG..SB
   const [pos, setPos] = useState<string>(openers[0] ?? file.positions[0]);
   // line: "rfi" | a vs_open key ("OPENER_v_<pos>") | "<key>_3bet"
@@ -90,15 +98,24 @@ export function SixMaxView({ file }: Props) {
   if (view === "trainer") {
     return (
       <div>
-        <ViewTabs view={view} setView={setView} />
+        <ViewTabs view={view} setView={setView} hasTree={!!file.tree} />
         <TableTrainer file={file} />
+      </div>
+    );
+  }
+
+  if (view === "walk") {
+    return (
+      <div className="gw">
+        <ViewTabs view={view} setView={setView} hasTree={!!file.tree} />
+        {file.tree ? <TreeWalk file={file} /> : <div className="muted">No action-tree data for this spot.</div>}
       </div>
     );
   }
 
   return (
     <div className="gw">
-      <ViewTabs view={view} setView={setView} />
+      <ViewTabs view={view} setView={setView} hasTree={!!file.tree} />
 
       {/* position strip — each seat's summary, selected highlighted, all clickable */}
       <div className="gw-seats">
@@ -179,26 +196,37 @@ export function SixMaxView({ file }: Props) {
               <div className="gw-rows">
                 {file.classes.map((ci) => {
                   const f = table![ci.slug] ?? {};
+                  const inRange = (f["fold"] ?? 0) < 0.99; // plays at least 1% of the time
+                  const ex = inRange ? gameEx[ci.slug] ?? [] : [];
                   return (
                     <div className="gw-row" key={ci.slug}>
                       <div className="gw-row-label" title={ci.label}>
                         {ci.label}
                       </div>
-                      <div className="gw-bar">
-                        {acts.map((a) => {
-                          const v = (f[a.key] ?? 0) * 100;
-                          if (v <= 0.05) return null;
-                          return (
-                            <div
-                              key={a.key}
-                              className="gw-seg"
-                              style={{ width: `${v}%`, background: COLOR[a.key] }}
-                              title={`${a.label} ${v.toFixed(1)}%`}
-                            >
-                              {v >= 14 ? `${Math.round(v)}` : ""}
-                            </div>
-                          );
-                        })}
+                      <div className="gw-row-main">
+                        <div className="gw-bar">
+                          {acts.map((a) => {
+                            const v = (f[a.key] ?? 0) * 100;
+                            if (v <= 0.05) return null;
+                            return (
+                              <div
+                                key={a.key}
+                                className="gw-seg"
+                                style={{ width: `${v}%`, background: COLOR[a.key] }}
+                                title={`${a.label} ${v.toFixed(1)}%`}
+                              >
+                                {v >= 14 ? `${Math.round(v)}` : ""}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {ex.length > 0 && (
+                          <div className="gw-examples" title="Worst playable hands in this class (examples)">
+                            {ex.map((h) => (
+                              <Hand key={h} cards={h} />
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -238,7 +266,8 @@ export function SixMaxView({ file }: Props) {
           </div>
           {file.nash_gap_bb != null && (
             <div className="gw-rail-note muted small">
-              Solved to ε-Nash gap {file.nash_gap_bb.toFixed(3)} bb · ≤{file.max_in ?? 3} in pot ·{" "}
+              {file.mc_br_bb != null && <>Real-game exploitability ~{file.mc_br_bb.toFixed(2)} bb · </>}
+              abstraction regret {(file.nash_gap_bb*1000).toFixed(0)} mbb · ≤{file.max_in ?? 3} in pot ·{" "}
               {(file.preflop_infosets ?? 0).toLocaleString()} infosets
             </div>
           )}
@@ -253,21 +282,299 @@ function describeLine(line: "rfi" | string, pos: string, file: SixMaxFile): stri
   if (line === "rfi") return `${pos} first to act (everyone before folds) — opening range`;
   if (line.endsWith("_3bet")) {
     const bb = file.positions[file.positions.length - 1];
-    return `${pos} opens 2.5 · folds to ${bb} · ${bb} 3-bets to 8.5 · ${pos} to act`;
+    return `${pos} opens 2.5 · folds to ${bb} · ${bb} 3-bets to 6.25 · ${pos} to act`;
   }
   const opener = line.split("_v_")[0];
   return `${opener} opens 2.5 · folds to ${pos} · ${pos} to act`;
 }
 
-function ViewTabs({ view, setView }: { view: string; setView: (v: "strategy" | "trainer") => void }) {
+function ViewTabs({
+  view,
+  setView,
+  hasTree,
+}: {
+  view: string;
+  setView: (v: "strategy" | "walk" | "trainer") => void;
+  hasTree: boolean;
+}) {
   return (
     <div className="seg-toggle small" style={{ marginBottom: 14 }}>
+      <button className={view === "walk" ? "on" : ""} onClick={() => setView("walk")} disabled={!hasTree}>
+        Walk the action ▸
+      </button>
       <button className={view === "strategy" ? "on" : ""} onClick={() => setView("strategy")}>
-        Strategy
+        Browse positions
       </button>
       <button className={view === "trainer" ? "on" : ""} onClick={() => setView("trainer")}>
         Trainer
       </button>
+    </div>
+  );
+}
+
+const kindColor = (k: string) => KIND_COLOR[k] ?? "#5a6b86";
+
+/** Population-weighted action mix for a node (per-action fraction over its range).
+ * Post-draw nodes are keyed by made-hand tier with no population weights, so they
+ * use a uniform average over the tier rows. */
+function nodeMix(file: SixMaxFile, node: TreeNode): number[] {
+  if (node.post) {
+    const rows = node.strategy.length || 1;
+    return node.actions.map((_, ai) => node.strategy.reduce((s, r) => s + (r[ai] ?? 0), 0) / rows);
+  }
+  const w = file.classes.map((c) => file.class_weights[c.slug] ?? 0);
+  const wsum = w.reduce((a, b) => a + b, 0) || 1;
+  return node.actions.map((_, ai) => {
+    let acc = 0;
+    file.classes.forEach((_, ci) => (acc += w[ci] * (node.strategy[ci]?.[ai] ?? 0)));
+    return acc / wsum;
+  });
+}
+/** The class list (rows) for a node: made-hand tiers for post-draw, else pre classes. */
+function nodeClasses(file: SixMaxFile, node: TreeNode) {
+  return node.post ? file.post_classes ?? [] : file.classes;
+}
+
+/**
+ * Interactive action-rotation walker, GTO-Wizard style: each seat's action menu
+ * lives **inside its position container**. Click an action in a seat's container
+ * to set its line; the rotation advances to the next live seat and the grid below
+ * shows that seat's GTO solution, conditioned on the exact line so far. Clicking a
+ * different action on an already-acted seat re-roots the line from there.
+ */
+function TreeWalk({ file }: { file: SixMaxFile }) {
+  const tree = file.tree!;
+  const root = file.tree_root!;
+  const [path, setPath] = useState<string[]>([root]);
+
+  const lastH = path[path.length - 1];
+  const curNode: TreeNode | undefined = tree[lastH];
+  const curSeat = curNode?.seat ?? -1;
+
+  // For each seat, the most-recent node on the current line where it acts, the
+  // action it chose there (or -1 if it is the seat currently to act), and its mix.
+  type SeatInfo = { h: string; node: TreeNode; chosenIdx: number; toAct: boolean };
+  const seatInfo = useMemo(() => {
+    const m: Record<number, SeatInfo> = {};
+    for (let i = 0; i < path.length; i++) {
+      const node = tree[path[i]];
+      if (!node) break;
+      const next = path[i + 1];
+      const chosenIdx = next ? node.actions.findIndex((a) => a.to === next) : -1;
+      m[node.seat] = { h: path[i], node, chosenIdx, toAct: chosenIdx === -1 };
+    }
+    return m;
+  }, [path, tree]);
+
+  // Choose action `ai` at node `h`: truncate the line to h, then take that action.
+  function chooseAt(h: string, ai: number) {
+    const node = tree[h];
+    if (!node) return;
+    const idx = path.indexOf(h);
+    setPath([...path.slice(0, idx + 1), node.actions[ai].to]);
+  }
+
+  const lineText = path
+    .slice(0, -1)
+    .map((h, i) => {
+      const from = tree[h];
+      const a = from?.actions.find((x) => x.to === path[i + 1]);
+      return from && a ? `${file.positions[from.seat]} ${actionLabel(a).toLowerCase()}` : "";
+    })
+    .filter(Boolean)
+    .join("  ·  ");
+
+  return (
+    <div>
+      {/* position strip — each seat's ACTION MENU lives in its container (GTO-Wizard) */}
+      <div className="gw-seats walk">
+        {file.positions.map((p, i) => {
+          const info = seatInfo[i];
+          const folded = info && info.chosenIdx >= 0 && info.node.actions[info.chosenIdx].kind === "fold";
+          const mix = info ? nodeMix(file, info.node) : [];
+          return (
+            <div key={p} className={`gw-seat ${info?.toAct ? "sel" : ""} ${folded ? "folded" : ""}`}>
+              <div className="gw-seat-top">
+                <span className="gw-seat-name">{p}</span>
+                <span className="gw-seat-stack">{file.depth_bb}</span>
+              </div>
+              {info ? (
+                <div className="gw-seat-menu">
+                  {info.node.actions.map((a, ai) => {
+                    const chosen = ai === info.chosenIdx;
+                    const pct = Math.round((mix[ai] ?? 0) * 100);
+                    return (
+                      <button
+                        key={ai}
+                        className={`gw-seat-actrow ${chosen ? "chosen" : ""}`}
+                        onClick={() => chooseAt(info.h, ai)}
+                        title={info.toAct ? "pick this action" : "change the line from here"}
+                      >
+                        <span className="lab" style={{ color: kindColor(a.kind) }}>
+                          {actionLabel(a)}
+                        </span>
+                        <span className="pct">{pct}%</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="gw-seat-acts muted small">yet to act</div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* controls + line breadcrumb */}
+      <div className="gw-walk-bar">
+        <button className="gw-walk-btn" disabled={path.length <= 1} onClick={() => setPath(path.slice(0, -1))}>
+          ‹ Back
+        </button>
+        <button className="gw-walk-btn" disabled={path.length <= 1} onClick={() => setPath([root])}>
+          ⟲ Reset
+        </button>
+        <div className="gw-actionline" style={{ flex: 1 }}>
+          {lineText || "Preflop — UTG first to act"}
+        </div>
+      </div>
+
+      {curNode ? (
+        <div className="gw-body">
+          <div className="gw-main">
+            <div className="gw-actionline">
+              <b>{file.positions[curSeat]}</b> to act{curNode.post ? " post-draw" : ""} — its GTO solution given the line
+              above.{" "}
+              {curNode.post
+                ? "Rows are made-hand tiers (best → worst). "
+                : ""}
+              Pick its action in the <b>{file.positions[curSeat]}</b> box to advance.
+            </div>
+            {!curNode.post && <CompactStrip file={file} node={curNode} />}
+            <div className="gw-rows">
+              {nodeClasses(file, curNode).map((ci, idx) => {
+                const row = curNode.strategy[idx] ?? [];
+                return (
+                  <div className="gw-row" key={ci.slug}>
+                    <div className="gw-row-label" title={ci.label}>
+                      {ci.label}
+                    </div>
+                    <div className="gw-bar">
+                      {curNode.actions.map((a, ai) => {
+                        const v = (row[ai] ?? 0) * 100;
+                        if (v <= 0.05) return null;
+                        return (
+                          <div
+                            key={ai}
+                            className="gw-seg"
+                            style={{ width: `${v}%`, background: kindColor(a.kind) }}
+                            title={`${actionLabel(a)} ${v.toFixed(1)}%`}
+                          >
+                            {v >= 14 ? `${Math.round(v)}` : ""}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* right rail: read-only Actions summary for the acting seat */}
+          <aside className="gw-rail">
+            <div className="gw-rail-head">Actions — {file.positions[curSeat]}</div>
+            <div className="gw-actions">
+              {curNode.actions
+                .map((a, ai) => ({ a, ai, pct: nodeMix(file, curNode)[ai] ?? 0 }))
+                .sort((x, y) => y.pct - x.pct)
+                .map(({ a, ai, pct }) => {
+                  const child = tree[a.to];
+                  const combos = Math.round(pct * TOTAL_COMBOS);
+                  return (
+                    <div className="gw-act-box" key={ai} style={{ background: kindColor(a.kind) }}>
+                      <div className="gw-act-label">{actionLabel(a)}</div>
+                      <div className="gw-act-pct">{(pct * 100).toFixed(1)}%</div>
+                      <div className="gw-act-combos">
+                        {child ? `${combos.toLocaleString()} combos` : "hand ends"}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+            <div className="gw-act-bar">
+              {curNode.actions.map((a, ai) => {
+                const v = (nodeMix(file, curNode)[ai] ?? 0) * 100;
+                if (v <= 0.05) return null;
+                return <div key={ai} style={{ width: `${v}%`, background: kindColor(a.kind) }} />;
+              })}
+            </div>
+            {file.nash_gap_bb != null && (
+              <div className="gw-rail-note muted small">
+                {file.mc_br_bb != null && <>real-game exploitability ~{file.mc_br_bb.toFixed(2)} bb · </>}
+                abstraction regret {(file.nash_gap_bb*1000).toFixed(0)} mbb · ≤{file.max_in ?? 3} in pot
+              </div>
+            )}
+          </aside>
+        </div>
+      ) : (
+        <div className="panel" style={{ marginTop: 12 }}>
+          <h3 style={{ marginTop: 0 }}>Line ends here</h3>
+          <p className="muted">
+            Either the hand is over (everyone folded to a raise, or betting closed and it goes to the draw), or this is a
+            very rarely-played branch that was pruned from the solved tree. Click a different action in any seat above, or
+            use <b>Back</b>.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Render a space-separated card string ("8s 7h 6d 3c 2s") as compact colored cards.
+const SUIT_GLYPH: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
+const SUIT_COLOR: Record<string, string> = { c: "#9aa7bd", d: "#5aa0ff", h: "#ff6b81", s: "#e8edf5" };
+function Hand({ cards }: { cards: string }) {
+  return (
+    <span className="gw-hand">
+      {cards.split(/\s+/).map((c, i) => {
+        const r = c[0];
+        const s = c[1];
+        return (
+          <span key={i} className="gw-hand-card" style={{ color: SUIT_COLOR[s] ?? "#e8edf5" }}>
+            {r}
+            {SUIT_GLYPH[s] ?? s}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** Population-weighted range strip for a tree node (compact strategy arrays). */
+function CompactStrip({ file, node }: { file: SixMaxFile; node: TreeNode }) {
+  return (
+    <div className="gw-strip">
+      {file.classes.map((ci, idx) => {
+        const w = (file.class_weights[ci.slug] ?? 0) * 100;
+        if (w <= 0) return null;
+        const row = node.strategy[idx] ?? [];
+        return (
+          <div className="gw-strip-col" key={ci.slug} style={{ flex: 1 }} title={`${ci.label} — ${w.toFixed(1)}% of range`}>
+            <div className="gw-strip-stack">
+              {node.actions.map((a, ai) => {
+                const h = (row[ai] ?? 0) * 100;
+                if (h <= 0.05) return null;
+                return <div key={ai} style={{ height: `${h}%`, background: kindColor(a.kind) }} />;
+              })}
+            </div>
+            <div className="gw-strip-label">
+              {SHORT[ci.slug] ?? ci.slug}
+              <span className="gw-strip-wt">{w.toFixed(0)}%</span>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -289,7 +596,7 @@ function RangeStrip({
         if (w <= 0) return null;
         const f = table[ci.slug] ?? {};
         return (
-          <div className="gw-strip-col" key={ci.slug} style={{ width: `${w}%` }} title={`${ci.label} — ${w.toFixed(1)}%`}>
+          <div className="gw-strip-col" key={ci.slug} style={{ flex: 1 }} title={`${ci.label} — ${w.toFixed(1)}% of range`}>
             <div className="gw-strip-stack">
               {acts.map((a) => {
                 const h = (f[a.key] ?? 0) * 100;
@@ -297,7 +604,10 @@ function RangeStrip({
                 return <div key={a.key} style={{ height: `${h}%`, background: COLOR[a.key] }} />;
               })}
             </div>
-            <div className="gw-strip-label">{w > 4 ? SHORT[ci.slug] ?? "" : ""}</div>
+            <div className="gw-strip-label">
+              {SHORT[ci.slug] ?? ci.slug}
+              <span className="gw-strip-wt">{w.toFixed(0)}%</span>
+            </div>
           </div>
         );
       })}

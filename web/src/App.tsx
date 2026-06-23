@@ -3,22 +3,35 @@ import { RangeChart } from "./components/RangeChart";
 import { RangeStrip } from "./components/RangeStrip";
 import { HandLookup } from "./components/HandLookup";
 import { Quiz } from "./components/Quiz";
+import { FullHandWalker } from "./components/FullHandWalker";
 import { DrawStrategy } from "./components/DrawStrategy";
 import { EquityPanel } from "./components/EquityPanel";
 import { SixMaxView } from "./components/SixMaxView";
+import { HumcView } from "./components/HumcView";
 import {
   availableVariants,
   loadEquityResearch,
   loadManifest,
   loadSixMax,
   loadSixMaxManifest,
+  loadHumc,
+  loadHumcManifest,
+  parseHumcSpot,
   loadSpot,
+  loadFullHand,
+  type FullHandFile,
   parseMpSpot,
   MP_GAME_LABEL,
+  HU_BET_SIZES,
+  MP_BET_SIZES,
+  BLINDS_NOTE,
+  type BetSize,
   SPOT_ACTIONS,
   SPOT_LABELS,
   type EquityResearch,
   type Format,
+  type HumcFile,
+  type HumcManifest,
   type Manifest,
   type RangeFile,
   type SixMaxFile,
@@ -30,7 +43,7 @@ import "./App.css";
 
 const SPOTS: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
 type Tab = "strategy" | "draws" | "equity" | "trainer";
-type TableMode = "hu" | "sixmax";
+type TableMode = "hu" | "sixmax" | "snow";
 
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -42,6 +55,8 @@ export default function App() {
   const [spot, setSpot] = useState<SpotKey>("rfi");
   const [tab, setTab] = useState<Tab>("strategy");
   const [range, setRange] = useState<RangeFile | null>(null);
+  const [trainerMode, setTrainerMode] = useState<"preflop" | "fullhand">("preflop");
+  const [fullHand, setFullHand] = useState<FullHandFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tableMode, setTableMode] = useState<TableMode>("hu");
   const [sixManifest, setSixManifest] = useState<SixMaxManifest | null>(null);
@@ -50,13 +65,50 @@ export default function App() {
   const [mpGame, setMpGame] = useState<string>("deuce");
   const [mpSeats, setMpSeats] = useState<number>(6);
   const [mpFmtDepth, setMpFmtDepth] = useState<string>("cash_100bb");
+  // snow (real-card MCCFR) selectors
+  const [humcManifest, setHumcManifest] = useState<HumcManifest | null>(null);
+  const [humcFile, setHumcFile] = useState<HumcFile | null>(null);
+  const [snowGame, setSnowGame] = useState<string>("deuce");
+  const [snowFmt, setSnowFmt] = useState<Format>("cash");
+  const [snowDepth, setSnowDepth] = useState<number>(100);
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
-    loadEquityResearch().then(setResearch).catch(() => {});
     availableVariants().then(setVariants).catch(() => {});
     loadSixMaxManifest().then(setSixManifest).catch(() => {});
+    loadHumcManifest().then(setHumcManifest).catch(() => {});
   }, []);
+
+  // Equity-vs-draws research is per-variant: reload when the game changes.
+  useEffect(() => {
+    setResearch(null);
+    loadEquityResearch(variant.prefix).then(setResearch).catch(() => {});
+  }, [variant]);
+
+  // structured snow spots from the humc manifest
+  const snowSpots = useMemo(
+    () => (humcManifest?.spots ?? []).map(parseHumcSpot).filter((s): s is NonNullable<typeof s> => !!s),
+    [humcManifest]
+  );
+  const snowGames = useMemo(() => [...new Set(snowSpots.map((s) => s.game))], [snowSpots]);
+  const snowDepths = useMemo(
+    () =>
+      [...new Set(snowSpots.filter((s) => s.game === snowGame && s.format === snowFmt).map((s) => s.depth))].sort(
+        (a, b) => b - a
+      ),
+    [snowSpots, snowGame, snowFmt]
+  );
+  useEffect(() => {
+    if (snowGames.length && !snowGames.includes(snowGame)) setSnowGame(snowGames[0]);
+  }, [snowGames, snowGame]);
+  useEffect(() => {
+    if (snowDepths.length && !snowDepths.includes(snowDepth)) setSnowDepth(snowDepths[0]);
+  }, [snowDepths, snowDepth]);
+  useEffect(() => {
+    if (!snowSpots.length || !snowDepths.includes(snowDepth)) return;
+    setHumcFile(null);
+    loadHumc(`humc_${snowGame}_${snowFmt}_${snowDepth}bb`).then(setHumcFile).catch(() => {});
+  }, [snowSpots, snowGame, snowFmt, snowDepth, snowDepths]);
 
   // parse the multiplayer manifest into structured spots
   const mpSpots = useMemo(
@@ -114,6 +166,18 @@ export default function App() {
     loadSpot(variant.prefix, format, depth).then(setRange).catch((e) => setError(String(e)));
   }, [variant, format, depth, depths]);
 
+  // Full-hand data exists for 2-7 / A-5 at deep depths (>=50bb, post-draw betting).
+  const fullHandGame = variant.slug === "deuce" ? "deuce" : variant.slug === "a5" ? "a5" : null;
+  useEffect(() => {
+    setFullHand(null);
+    if (!fullHandGame || depth < 50) return;
+    loadFullHand(fullHandGame, format, depth).then(setFullHand).catch(() => {});
+  }, [fullHandGame, format, depth]);
+  // fall back to preflop mode when full-hand isn't available for the selection
+  useEffect(() => {
+    if (trainerMode === "fullhand" && (!fullHandGame || depth < 50)) setTrainerMode("preflop");
+  }, [trainerMode, fullHandGame, depth]);
+
   return (
     <div className="app">
       <header className="topbar">
@@ -133,6 +197,14 @@ export default function App() {
             disabled={!sixManifest}
           >
             6/7/8-max
+          </button>
+          <button
+            className={tableMode === "snow" ? "on" : ""}
+            onClick={() => setTableMode("snow")}
+            disabled={!humcManifest}
+            title="Card-removal-aware snowing (real-card MCCFR)"
+          >
+            Snow ❄
           </button>
         </div>
       </header>
@@ -177,14 +249,21 @@ export default function App() {
               </div>
             </div>
           </section>
+          <BetSizing sizes={MP_BET_SIZES} />
           {sixFile && (
             <section className="badges" style={{ marginTop: 14 }}>
               <Badge label="Preflop infosets" value={(sixFile.preflop_infosets ?? 0).toLocaleString()} />
+              {sixFile.mc_br_bb != null && (
+                <Badge
+                  label="Real-game exploitability (best-response)"
+                  value={`~${sixFile.mc_br_bb.toFixed(2)} bb`}
+                  tone={sixFile.mc_br_bb < 0.5 ? "good" : sixFile.mc_br_bb < 2 ? "warn" : "bad"}
+                />
+              )}
               {sixFile.nash_gap_bb != null && (
                 <Badge
-                  label="ε-Nash gap (max BR)"
-                  value={`${sixFile.nash_gap_bb.toFixed(3)} bb`}
-                  tone={sixFile.nash_gap_bb < 1 ? "good" : sixFile.nash_gap_bb < 3 ? "warn" : "bad"}
+                  label="Abstraction regret bound (not real-game ε)"
+                  value={`${(sixFile.nash_gap_bb * 1000).toFixed(0)} mbb`}
                 />
               )}
               <Badge label="Max in pot" value={`${sixFile.max_in ?? 3}`} />
@@ -197,6 +276,50 @@ export default function App() {
               {mpFmtDepth.replace("_", " ").toUpperCase()}
             </h2>
             {sixFile ? <SixMaxView file={sixFile} /> : <div className="loading">Loading…</div>}
+          </div>
+        </section>
+      )}
+
+      {tableMode === "snow" && (
+        <section className="snow-wrap">
+          <section className="controls">
+            <div className="control">
+              <label>Game</label>
+              <div className="seg-toggle small">
+                {snowGames.map((g) => (
+                  <button key={g} className={snowGame === g ? "on" : ""} onClick={() => setSnowGame(g)}>
+                    {MP_GAME_LABEL[g] ?? g}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control">
+              <label>Format</label>
+              <div className="seg-toggle small">
+                {(["cash", "mtt"] as Format[]).map((f) => (
+                  <button key={f} className={snowFmt === f ? "on" : ""} onClick={() => setSnowFmt(f)}>
+                    {f === "cash" ? "Cash" : "MTT"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control grow">
+              <label>Effective stack</label>
+              <div className="chips">
+                {snowDepths.map((d) => (
+                  <button key={d} className={`chip ${snowDepth === d ? "on" : ""}`} onClick={() => setSnowDepth(d)}>
+                    {d}bb
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+          <BetSizing sizes={HU_BET_SIZES} />
+          <div className="panel" style={{ marginTop: 14 }}>
+            <h2>
+              Snowing — {MP_GAME_LABEL[snowGame] ?? snowGame} {snowFmt.toUpperCase()} {snowDepth}bb · real-card MCCFR
+            </h2>
+            {humcFile ? <HumcView file={humcFile} /> : <div className="loading">Loading…</div>}
           </div>
         </section>
       )}
@@ -225,6 +348,8 @@ export default function App() {
                     ? "Badeucy"
                     : v.slug === "badacey"
                     ? "Badacey"
+                    : v.slug === "archie"
+                    ? "Archie 66"
                     : v.slug.toUpperCase()}
                 </button>
               ))}
@@ -263,6 +388,8 @@ export default function App() {
         </div>
       </section>
 
+      <BetSizing sizes={HU_BET_SIZES} />
+
       {range && <Breadcrumb spot={spot} depth={depth} format={format} />}
 
       {range && (
@@ -294,7 +421,7 @@ export default function App() {
               <h2>{SPOT_LABELS[spot]} — {format.toUpperCase()} {depth}bb</h2>
               <RangeStrip range={range} spot={spot} />
               <div className="divider" />
-              <RangeChart range={range} spot={spot} />
+              <RangeChart range={range} spot={spot} game={variant.slug} />
             </div>
             <aside className="panel side">
               <HandLookup range={range} spot={spot} />
@@ -312,20 +439,41 @@ export default function App() {
         {range && tab === "equity" && (
           <div className="panel">
             <h2>Theoretical equity vs opponent draws</h2>
-            {research && variant.slug === "deuce" ? (
-              <EquityPanel research={research} classes={range.classes} />
+            {research ? (
+              <EquityPanel
+                key={variant.slug}
+                research={research}
+                classes={range.classes}
+                handLookup={variant.slug === "deuce"}
+                game={variant.slug}
+              />
             ) : (
-              <div className="muted">
-                Equity-vs-draws research is currently computed for 2-7 only. Switch the game to 2-7
-                to view it.
-              </div>
+              <div className="muted">Loading equity research for {variant.label}…</div>
             )}
           </div>
         )}
 
         {range && tab === "trainer" && (
           <div className="panel quiz-panel">
-            <Quiz range={range} spot={spot} />
+            {fullHandGame && depth >= 50 && (
+              <div className="seg-toggle" style={{ marginBottom: 12 }}>
+                <button className={trainerMode === "preflop" ? "on" : ""} onClick={() => setTrainerMode("preflop")}>
+                  Preflop
+                </button>
+                <button
+                  className={trainerMode === "fullhand" ? "on" : ""}
+                  onClick={() => setTrainerMode("fullhand")}
+                  disabled={!fullHand}
+                >
+                  Full hand
+                </button>
+              </div>
+            )}
+            {trainerMode === "fullhand" && fullHand ? (
+              <FullHandWalker file={fullHand} />
+            ) : (
+              <Quiz range={range} spot={spot} />
+            )}
           </div>
         )}
       </main>
@@ -336,8 +484,13 @@ export default function App() {
         <p>
           <strong>Honest scope:</strong> v1 RFI is a <em>late-position vs the big blind</em> opening
           range (heads-up subgame), not full-ring positional RFI. Solved with real CFR+ over an
-          abstracted game; deep-stack ranges model one post-draw betting round. Multiway figures are
-          equity research (not full multiway CFR betting solves).
+          abstracted game; deep-stack heads-up ranges model a post-draw betting round. Multiway
+          (6/7/8-max) is a <strong>full multi-size preflop MCCFR betting solve</strong> (every seat,
+          capped raise ladder, ≤3 to the draw) with an all-in draw-equity leaf — ε reported per spot,
+          a certified approximate equilibrium (not a-priori Nash for N&gt;2). A multiway
+          <em>post-draw</em> betting engine exists but is not shipped: its ~2M-infoset tree doesn't
+          converge at feasible compute (it produced unreliable ranges), so multiway stops at the
+          equity leaf for now.
         </p>
       </footer>
     </div>
@@ -374,6 +527,22 @@ function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; for
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+function BetSizing({ sizes }: { sizes: BetSize[] }) {
+  return (
+    <div className="bet-sizing">
+      <span className="bs-title">Bet sizing</span>
+      <div className="bs-chips">
+        {sizes.map((s) => (
+          <span key={s.label} className="bs-chip">
+            <b>{s.label}</b> {s.value}
+          </span>
+        ))}
+      </div>
+      <span className="bs-note">{BLINDS_NOTE}</span>
     </div>
   );
 }

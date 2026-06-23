@@ -440,6 +440,99 @@ fn avg_values(tree: &Tree, sol: &Solution) -> (Vec<f64>, Vec<f64>) {
 
 /// Best-response value to `br_player` when the opponent plays `sol`'s average
 /// strategy. Returns the prior-weighted root value to `br_player` (in bb).
+/// Per-decision-node action EVs under the average strategy:
+/// `map[node][bucket][action]` = the acting player's expected value (bb) when it
+/// holds `bucket` and takes `action`, conditional on the opponent's range reaching
+/// the node (so it reads as a clean "play X with this class → net Y bb"). Mirrors
+/// [`avg_values`] but records each action's value and normalizes by opponent reach.
+pub type NodeActionEv = std::collections::HashMap<usize, Vec<Vec<f64>>>;
+/// Acting player's reach vector (over its buckets) at each decision node, under the
+/// average strategy — the aggregation weight for display-class summaries.
+pub type NodeReach = std::collections::HashMap<usize, Vec<f64>>;
+
+pub fn action_values(tree: &Tree, sol: &Solution) -> (NodeActionEv, NodeReach) {
+    fn rec(
+        tree: &Tree,
+        sol: &Solution,
+        id: NodeId,
+        r0: &[f64],
+        r1: &[f64],
+        out: &mut NodeActionEv,
+        reach: &mut NodeReach,
+    ) -> (Vec<f64>, Vec<f64>) {
+        let node = &tree.nodes[id];
+        match &node.body {
+            NodeBody::Terminal { p0, p1 } => terminal_values(p0, p1, r0, r1),
+            NodeBody::Transition { player, matrix, child } => {
+                let player = *player;
+                let to_dim = tree.nodes[*child].space[player];
+                let (cr0, cr1) = if player == 0 {
+                    (remap_forward(r0, matrix, to_dim), r1.to_vec())
+                } else {
+                    (r0.to_vec(), remap_forward(r1, matrix, to_dim))
+                };
+                let (cv0, cv1) = rec(tree, sol, *child, &cr0, &cr1, out, reach);
+                if player == 0 {
+                    (remap_backward(&cv0, matrix), cv1)
+                } else {
+                    (cv0, remap_backward(&cv1, matrix))
+                }
+            }
+            NodeBody::Decision { player, children } => {
+                let player = *player;
+                let na = children.len();
+                let sp = node.space[player];
+                let (own_reach, opp_reach): (&[f64], &[f64]) =
+                    if player == 0 { (r0, r1) } else { (r1, r0) };
+                reach.insert(id, own_reach.to_vec());
+                let mut child_v_own: Vec<Vec<f64>> = Vec::with_capacity(na);
+                let mut acc_v_opp = vec![0.0; opp_reach.len()];
+                for a in 0..na {
+                    let mut reach_a = own_reach.to_vec();
+                    for b in 0..sp {
+                        reach_a[b] *= sol.strategy(id, b)[a];
+                    }
+                    let (cv0, cv1) = if player == 0 {
+                        rec(tree, sol, children[a], &reach_a, opp_reach, out, reach)
+                    } else {
+                        rec(tree, sol, children[a], opp_reach, &reach_a, out, reach)
+                    };
+                    let (v_own_a, v_opp_a) = if player == 0 { (cv0, cv1) } else { (cv1, cv0) };
+                    for (k, x) in v_opp_a.iter().enumerate() {
+                        acc_v_opp[k] += x;
+                    }
+                    child_v_own.push(v_own_a);
+                }
+                // record per-action conditional EVs (normalize by opponent reach mass)
+                let opp_mass: f64 = opp_reach.iter().sum();
+                let mut ev = vec![vec![0.0; na]; sp];
+                for b in 0..sp {
+                    for a in 0..na {
+                        ev[b][a] = if opp_mass > 1e-12 { child_v_own[a][b] / opp_mass } else { 0.0 };
+                    }
+                }
+                out.insert(id, ev);
+
+                let mut v_own = vec![0.0; sp];
+                for b in 0..sp {
+                    for a in 0..na {
+                        v_own[b] += sol.strategy(id, b)[a] * child_v_own[a][b];
+                    }
+                }
+                if player == 0 {
+                    (v_own, acc_v_opp)
+                } else {
+                    (acc_v_opp, v_own)
+                }
+            }
+        }
+    }
+    let mut out = NodeActionEv::new();
+    let mut reach = NodeReach::new();
+    rec(tree, sol, tree.root, &tree.priors[0], &tree.priors[1], &mut out, &mut reach);
+    (out, reach)
+}
+
 fn best_response(tree: &Tree, sol: &Solution, br_player: usize) -> f64 {
     // Returns the value vector to br_player at this node (best-responding), given
     // the opponent's reach vector (opp uses average strategy).

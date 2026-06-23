@@ -17,11 +17,36 @@ function dealHand(): number[] {
   return hand;
 }
 
+// Sampling weight for the trainer: how worth-practicing a class's decision is.
+// Combines two signals so the deal is distributed across practical EV decisions:
+//   • non-fold mass — automatic folds (trash) carry almost no weight, so the
+//     ~50% of combos that just fold rarely appear (the user's explicit ask);
+//   • mixedness — when a class genuinely splits its action (e.g. 3-bet/call/fold,
+//     jam/fold), it is the most instructive, so weight it highest.
+// A pure open keeps moderate weight (it is still a real "enter the pot" decision),
+// while a pure fold is suppressed. Returns a raw weight ≥ 0; caller adds a floor.
+function decisionWeight(freqs: Record<string, number>, keys: string[]): number {
+  let maxf = 0;
+  let total = 0;
+  for (const k of keys) {
+    const v = freqs[k] ?? 0;
+    total += v;
+    if (v > maxf) maxf = v;
+  }
+  if (total <= 0) return 0; // no data for this class
+  const fold = (freqs["fold"] ?? 0) / total;
+  const nonFold = 1 - fold; // 0 for a pure fold, 1 for never-fold
+  const mixed = 1 - maxf / total; // 0 for any pure action, up to ~1 for an even split
+  return nonFold + mixed;
+}
+
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
 const SUIT_CLR = ["#9aa7bd", "#5aa0ff", "#ff6b81", "#e8edf5"];
 
 export function Quiz({ range, spot }: Props) {
   const actions = SPOT_ACTIONS[spot];
+  const actionKeys = actions.map((a) => a.key);
+  const [focusDecisions, setFocusDecisions] = useState(true);
   const [hand, setHand] = useState<number[]>(() => dealHand());
   const [revealed, setRevealed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -31,24 +56,49 @@ export function Quiz({ range, spot }: Props) {
   const slug = classify(hand);
   const freqs = range.ranges[spot]?.[slug] ?? {};
 
-  const next = useCallback(() => {
-    // redeal until we hit a hand whose spot has data
-    let h = dealHand();
-    let guard = 0;
-    while (Object.keys(range.ranges[spot]?.[classify(h)] ?? {}).length === 0 && guard < 20) {
-      h = dealHand();
-      guard++;
+  // Deal a hand, biasing toward decision-rich spots when focus is on. Weighted
+  // reservoir sampling over candidates: weight = floor + interest, so near-pure
+  // automatic decisions (mostly trash folds) appear rarely but never fully vanish.
+  const dealNext = useCallback((): number[] => {
+    const hasData = (h: number[]) =>
+      Object.keys(range.ranges[spot]?.[classify(h)] ?? {}).length > 0;
+    if (!focusDecisions) {
+      let h = dealHand();
+      for (let g = 0; g < 40 && !hasData(h); g++) h = dealHand();
+      return h;
     }
-    setHand(h);
+    const FLOOR = 0.05;
+    const N = 64;
+    let best: number[] | null = null;
+    let bestKey = -1;
+    let fallback: number[] | null = null;
+    for (let i = 0; i < N; i++) {
+      const h = dealHand();
+      const f = range.ranges[spot]?.[classify(h)];
+      if (!f || Object.keys(f).length === 0) continue;
+      fallback = h;
+      const w = FLOOR + decisionWeight(f, actionKeys);
+      // Efraimidis–Spirakis weighted reservoir: pick max of rand^(1/w).
+      const key = Math.pow(Math.random(), 1 / w);
+      if (key > bestKey) {
+        bestKey = key;
+        best = h;
+      }
+    }
+    return best ?? fallback ?? dealHand();
+  }, [range, spot, focusDecisions, actionKeys]);
+
+  const next = useCallback(() => {
+    setHand(dealNext());
     setRevealed(false);
     setPicked(null);
-  }, [range, spot]);
+  }, [dealNext]);
 
-  // reset the round when the spot/range changes
+  // reset the round when the spot/range/focus changes
   useEffect(() => {
     next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [range.format, range.depth_bb, spot]);
+  }, [range.format, range.depth_bb, spot, focusDecisions]);
 
   function pick(action: string) {
     if (revealed) return;
@@ -70,6 +120,14 @@ export function Quiz({ range, spot }: Props) {
         <div>
           <div className="muted">{SPOT_LABELS[spot]} · {range.format.toUpperCase()} {range.depth_bb}bb</div>
           <div className="muted small">Pick the action you'd take. Score = GTO frequency of your choice.</div>
+          <label className="muted small" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 4, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={focusDecisions}
+              onChange={(e) => setFocusDecisions(e.target.checked)}
+            />
+            Focus on real decisions (down-weight automatic folds)
+          </label>
         </div>
         <div className="score">
           {rounds > 0 ? `${((score / rounds) * 100).toFixed(0)}%` : "—"}

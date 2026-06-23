@@ -57,7 +57,7 @@ export function RangeStrip({ range, spot }: Props) {
             <div
               className="strip-col"
               key={ci.slug}
-              style={{ width: `${w}%` }}
+              style={{ flex: 1 }}
               title={`${ci.label} — ${w.toFixed(1)}% of hands`}
             >
               <div className="strip-stack">
@@ -67,14 +67,17 @@ export function RangeStrip({ range, spot }: Props) {
                   return <div key={a.key} className="strip-seg" style={{ height: `${h}%`, background: a.color }} />;
                 })}
               </div>
-              <div className="strip-label">{w > 3 ? SHORT[ci.slug] ?? "" : ""}</div>
+              <div className="strip-label">
+                {SHORT[ci.slug] ?? ci.slug}
+                <span className="strip-wt">{w.toFixed(0)}%</span>
+              </div>
             </div>
           );
         })}
       </div>
       <div className="muted small">
-        Column width = how often the class is dealt; fill = its action mix. Strong classes are narrow
-        (rare); trash is wide (common).
+        Each class is an evenly-spaced column (fill = its action mix); the % under each label is how
+        often that class is dealt.
       </div>
     </div>
   );

@@ -230,6 +230,84 @@ pub fn badugi_size(cards: [Card; 5]) -> usize {
     (badugi_strength(cards) >> 24) as usize
 }
 
+// ---- Archie 66 (split-pot triple-draw, pair-66 high / six-or-better low) ----
+
+/// Archie 66 LOW qualifier: a made A-5 low of **six-or-better** — five DISTINCT
+/// ace-low ranks all ≤ 6 (e.g. 6-4-3-2-A). Straights/flushes don't matter for low.
+pub fn archie_low_qualifies(cards: [Card; 5]) -> bool {
+    let mut seen = [false; 7];
+    for c in &cards {
+        let v = if c.rank() == 14 { 1 } else { c.rank() }; // ace low
+        if v > 6 || seen[v as usize] {
+            return false;
+        }
+        seen[v as usize] = true;
+    }
+    true // five distinct ranks, all ≤ 6
+}
+
+/// Archie 66 HIGH qualifier: a **pair of sixes or better** — any 5-card high hand
+/// ranked at least as high as a pair of sixes (so any two-pair+, trips, etc. also
+/// qualify; a pair of fives or a no-pair hand does not).
+pub fn archie_high_qualifies(cards: [Card; 5]) -> bool {
+    let s = high_strength(cards);
+    let cat = s >> 20; // 0 high,1 pair,2 two-pair,3 trips,...
+    if cat >= 2 {
+        return true; // two-pair or better always beats a pair of sixes
+    }
+    if cat == 1 {
+        let pair_rank = (s >> 16) & 0xF; // first tiebreak nibble = pair rank
+        return pair_rank >= 6;
+    }
+    false
+}
+
+/// Archie 66 pot-share award for the active players' FINAL hands. Half to the best
+/// qualifying low (six-or-better), half to the best qualifying high (pair-66+). An
+/// unqualified half rolls to the other; if neither half qualifies, the best high
+/// hand takes the pot. Ties within a half split it. Returns each player's fraction.
+pub fn archie_award(finals: &[[Card; 5]]) -> Vec<f64> {
+    let n = finals.len();
+    let mut shares = vec![0.0; n];
+    if n == 0 {
+        return shares;
+    }
+    // best qualifying low (highest a5 strength among low-qualifiers)
+    let low_q: Vec<bool> = finals.iter().map(|&h| archie_low_qualifies(h)).collect();
+    let low_s: Vec<u32> = finals.iter().map(|&h| a5_low_strength(h)).collect();
+    let high_q: Vec<bool> = finals.iter().map(|&h| archie_high_qualifies(h)).collect();
+    let high_s: Vec<u32> = finals.iter().map(|&h| high_strength(h)).collect();
+
+    let award_to = |shares: &mut Vec<f64>, eligible: &dyn Fn(usize) -> bool, key: &[u32], amt: f64| {
+        let mut best = None;
+        for i in 0..n {
+            if eligible(i) && (best.is_none() || key[i] > key[best.unwrap()]) {
+                best = Some(i);
+            }
+        }
+        if let Some(b) = best {
+            let winners: Vec<usize> = (0..n).filter(|&i| eligible(i) && key[i] == key[b]).collect();
+            let each = amt / winners.len() as f64;
+            for i in winners {
+                shares[i] += each;
+            }
+        }
+    };
+
+    let has_low = low_q.iter().any(|&x| x);
+    let has_high = high_q.iter().any(|&x| x);
+    match (has_low, has_high) {
+        (true, true) => {
+            award_to(&mut shares, &|i| low_q[i], &low_s, 0.5);
+            award_to(&mut shares, &|i| high_q[i], &high_s, 0.5);
+        }
+        (true, false) => award_to(&mut shares, &|i| low_q[i], &low_s, 1.0), // low scoops
+        (false, true) => award_to(&mut shares, &|i| high_q[i], &high_s, 1.0), // high scoops
+        (false, false) => award_to(&mut shares, &|_| true, &high_s, 1.0),    // best high takes it
+    }
+    shares
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,6 +316,63 @@ mod tests {
     fn h(s: &str) -> [Card; 5] {
         let v = parse_cards(s).unwrap();
         [v[0], v[1], v[2], v[3], v[4]]
+    }
+
+    #[test]
+    fn archie_low_qualifier() {
+        assert!(archie_low_qualifies(h("6d 4s 3h 2c Ad"))); // 6-low qualifies
+        assert!(archie_low_qualifies(h("5d 4s 3h 2c Ad"))); // 5-low (best) qualifies
+        assert!(!archie_low_qualifies(h("7d 4s 3h 2c Ad"))); // 7-low: too high
+        assert!(!archie_low_qualifies(h("6d 6s 3h 2c Ad"))); // paired: not a low
+        assert!(archie_low_qualifies(h("6d 5s 4h 3c 2d"))); // 6-5-4-3-2 is a valid 6-low
+    }
+
+    #[test]
+    fn archie_high_qualifier() {
+        assert!(archie_high_qualifies(h("6d 6s 9h 4c 2d"))); // pair of sixes: qualifies
+        assert!(archie_high_qualifies(h("7d 7s 9h 4c 2d"))); // pair of sevens: qualifies
+        assert!(!archie_high_qualifies(h("5d 5s 9h 4c 2d"))); // pair of fives: no
+        assert!(!archie_high_qualifies(h("Kd 9s 7h 4c 2d"))); // king high: no
+        assert!(archie_high_qualifies(h("2d 2s 3h 3c 9d"))); // two pair (beats pair of 6s)
+        assert!(archie_high_qualifies(h("4d 4s 4h 9c 2d"))); // trips: qualifies
+    }
+
+    #[test]
+    fn archie_award_split_and_scoop() {
+        // P0 a clean 6-low (low only), P1 a pair of kings (high only): split 0.5/0.5
+        let s = archie_award(&[h("6d 4s 3h 2c Ad"), h("Kd Ks 9h 4c 2s")]);
+        assert!((s[0] - 0.5).abs() < 1e-9 && (s[1] - 0.5).abs() < 1e-9);
+        // P0 6-low, P1 a NON-qualifying king-high: no high qualifier -> low scoops
+        let s = archie_award(&[h("6d 4s 3h 2c Ad"), h("Kd 9s 7h 4c 2s")]);
+        assert!((s[0] - 1.0).abs() < 1e-9 && s[1].abs() < 1e-9);
+        // both pair-of-kings, neither a low: high-only, better high wins it all
+        let s = archie_award(&[h("Kd Ks 9h 4c 2s"), h("Qd Qs 9h 4c 2s")]);
+        assert!((s[0] - 1.0).abs() < 1e-9 && s[1].abs() < 1e-9);
+        // neither qualifies for either half (7-lows, no pair): best high takes it
+        let s = archie_award(&[h("7d 5s 4h 3c 2d"), h("8d 5s 4h 3c 2d")]);
+        assert!((s[0] + s[1] - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn archie_award_n3_multiway() {
+        // (regression) n>=3 paths: tie-within-half, no-high rollover, no-qualifier scoop.
+        // P0/P1 tie the 6-low half (0.25 each), P2 takes the high half (0.5).
+        let s = archie_award(&[h("6d 4s 3h 2c Ad"), h("6h 4d 3s 2h As"), h("Kd Ks 9h 4c 2s")]);
+        assert!((s[0] - 0.25).abs() < 1e-9 && (s[1] - 0.25).abs() < 1e-9 && (s[2] - 0.5).abs() < 1e-9);
+        // no qualifying high among the three: low qualifiers split the whole pot.
+        let s = archie_award(&[h("6d 4s 3h 2c Ad"), h("6h 4d 3s 2h As"), h("5d 5s 9h 4c 2s")]);
+        assert!((s[0] - 0.5).abs() < 1e-9 && (s[1] - 0.5).abs() < 1e-9 && s[2].abs() < 1e-9);
+        // neither half qualifies (8-lows, no pair): tied best high splits, third gets 0.
+        let s = archie_award(&[h("8d 6s 4h 3c 2s"), h("8h 6d 4s 3h 2c"), h("7d 5s 4h 3c 2d")]);
+        assert!((s[0] - 0.5).abs() < 1e-9 && (s[1] - 0.5).abs() < 1e-9 && s[2].abs() < 1e-9);
+        // shares always sum to ~1.
+        for combo in [
+            [h("6d 4s 3h 2c Ad"), h("Kd Ks 9h 4c 2s"), h("9d 9s 9h 4c 2s")],
+            [h("Ad 2s 3h 4c 5d"), h("Th 9d 8s 7h 6c"), h("Qd Qs Jh Jc 2s")],
+        ] {
+            let s = archie_award(&combo);
+            assert!((s.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        }
     }
 
     #[test]

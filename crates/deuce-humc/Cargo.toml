@@ -1,0 +1,25 @@
+[package]
+name = "deuce-humc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Heads-up external-sampling MCCFR over real cards (shared deck = card removal) for all draw variants; captures blocker-aware snowing."
+
+[[bin]]
+name = "humc"
+path = "src/bin/humc.rs"
+
+[[bin]]
+name = "humc_batch"
+path = "src/bin/humc_batch.rs"
+
+[dependencies]
+deuce-eval = { path = "../deuce-eval" }
+deuce-abstract = { path = "../deuce-abstract" }
+deuce-game = { path = "../deuce-game" }
+rand = { workspace = true }
+rand_chacha = { workspace = true }
+rayon = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

@@ -10,17 +10,17 @@ interface Props {
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
 const SUIT_CLR = ["#9aa7bd", "#5aa0ff", "#ff6b81", "#e8edf5"];
 
-// Seat geometry around an oval table (percent positions), hero anchored bottom.
-const SEAT_POS: Record<string, { top: string; left: string }> = {
-  BB: { top: "86%", left: "50%" }, // hero seat (bottom center) is filled dynamically
-  SB: { top: "70%", left: "12%" },
-  BTN: { top: "30%", left: "10%" },
-  CO: { top: "8%", left: "38%" },
-  HJ: { top: "8%", left: "62%" },
-  UTG: { top: "30%", left: "90%" },
-};
-// fixed clockwise ring so the hero always sits at the bottom
-const RING = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+// Seat geometry: place each seat around the oval by its rotational OFFSET from the
+// hero, so the hero always sits at the bottom and the action proceeds clockwise
+// (the next-to-act seat is up the hero's left, the last-to-act on the lower right).
+// Works for any seat count (6/7/8-max), unlike a fixed name->position map.
+function seatStyle(offset: number, n: number): { top: string; left: string } {
+  const cx = 50, cy = 46, rx = 41, ry = 38;
+  const t = offset / n; // 0 = hero (bottom)
+  const x = cx - rx * Math.sin(2 * Math.PI * t);
+  const y = cy + ry * Math.cos(2 * Math.PI * t);
+  return { top: `${y}%`, left: `${x}%` };
+}
 
 function deal(): number[] {
   const h: number[] = [];
@@ -29,6 +29,15 @@ function deal(): number[] {
     if (!h.includes(c)) h.push(c);
   }
   return h;
+}
+
+// Pot before the hero acts, consistent with the displayed action labels (open 2.0,
+// 3-bet 5.0) and blind/ante structure (SB 0.5 / BB 1.0, MTT adds a 1bb ante).
+function potBb(kind: Scenario["kind"], format: string): number {
+  const base = 0.5 + 1.0 + (format === "mtt" ? 1.0 : 0.0); // SB + BB + ante
+  if (kind === "rfi") return base;
+  if (kind === "defend") return base + 2.0; // + open
+  return base + 2.0 + 5.0; // vs-3bet: + open + 3-bet
 }
 
 interface Scenario {
@@ -64,7 +73,7 @@ function pickScenario(file: SixMaxFile): Scenario {
     const hIdx = order.indexOf(hero);
     const actions: Scenario["actions"] = [];
     for (let i = 0; i < hIdx; i++) {
-      if (i === oIdx) actions.push({ seat: order[i], label: "Raise 2.5", tone: "raise" });
+      if (i === oIdx) actions.push({ seat: order[i], label: "Raise 2.0", tone: "raise" });
       else actions.push({ seat: order[i], label: "Fold", tone: "fold" });
     }
     return { hero, actions, table: file.vs_open[key], acts: RESPONSE_ACTIONS, kind: "defend", opener };
@@ -76,8 +85,8 @@ function pickScenario(file: SixMaxFile): Scenario {
   const tIdx = order.indexOf(threebettor);
   const actions: Scenario["actions"] = [];
   for (let i = 0; i < order.length; i++) {
-    if (i === hIdx) actions.push({ seat: order[i], label: "Raise 2.5", tone: "raise" });
-    else if (i === tIdx) actions.push({ seat: order[i], label: "3-bet 8.5", tone: "raise" });
+    if (i === hIdx) actions.push({ seat: order[i], label: "Raise 2.0", tone: "raise" });
+    else if (i === tIdx) actions.push({ seat: order[i], label: "3-bet 5.0", tone: "raise" });
     else if (i < tIdx) actions.push({ seat: order[i], label: "Fold", tone: "fold" });
   }
   return {
@@ -160,15 +169,18 @@ export function TableTrainer({ file }: Props) {
         <div className="tt-table-wrap">
           <div className="tt-table">
             <div className="tt-pot">
-              {sc.kind === "vs3bet" ? "pot 12.5 bb" : sc.kind === "defend" ? "pot 4.0 bb" : "pot 1.5 bb"}
+              pot {potBb(sc.kind, file.format).toFixed(1)} bb
               <span className="muted small"> · {file.depth_bb}bb deep</span>
             </div>
-            {RING.map((p) => {
+            {file.positions.map((p) => {
               const isHero = p === sc.hero;
               const a = seatAction.get(p);
               const folded = a?.tone === "fold";
               const raised = a?.tone === "raise";
-              const pos = isHero ? { top: "86%", left: "50%" } : SEAT_POS[p];
+              const n = file.positions.length;
+              const heroIdx = file.positions.indexOf(sc.hero);
+              const offset = (file.positions.indexOf(p) - heroIdx + n) % n;
+              const pos = seatStyle(offset, n);
               return (
                 <div
                   key={p}
@@ -181,7 +193,9 @@ export function TableTrainer({ file }: Props) {
                     {p}
                     {p === "BTN" && <span className="tt-dealer">D</span>}
                   </div>
-                  <div className="tt-seat-stack">{folded ? "folded" : raised ? "raise 2.5" : "100bb"}</div>
+                  <div className="tt-seat-stack">
+                    {folded ? "folded" : raised ? (a?.label ?? "raise") : `${file.depth_bb}bb`}
+                  </div>
                   {isHero && (
                     <div className="tt-hole">
                       {hand.map((c) => (
@@ -202,8 +216,8 @@ export function TableTrainer({ file }: Props) {
             {sc.kind === "rfi"
               ? `You are ${sc.hero}, first to act.`
               : sc.kind === "defend"
-              ? `${sc.opener} opens to 2.5. You are ${sc.hero}.`
-              : `You (${sc.hero}) opened; ${sc.threebettor} 3-bet to 8.5. Action?`}{" "}
+              ? `${sc.opener} opens to 2.0. You are ${sc.hero}.`
+              : `You (${sc.hero}) opened; ${sc.threebettor} 3-bet to 5.0. Action?`}{" "}
             <span className="muted">— holding a {classLabel}</span>
           </div>
           <div className="tt-actions">

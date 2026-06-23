@@ -7,6 +7,7 @@
 //!   deuce inspect <cash|mtt> <depth> [it] solve one spot, print ranges to the terminal
 
 mod export;
+mod fullhand_export;
 mod sixmax_export;
 mod variant_export;
 
@@ -34,10 +35,29 @@ fn main() {
         "inspect" => solve_one(&args, true),
         "converge" => converge(&args),
         "sixmax-exploit" => sixmax_exploit(&args),
-        "sixmax" => sixmax(parse_iters(args.get(1))),
+        "sixmax" => sixmax(
+            parse_iters(args.get(1)),
+            args.get(2).map(|s| s.as_str()),
+            args.get(3).map(|s| s.as_str()),
+        ),
+        "sixmax-postdraw" => sixmax_postdraw(
+            parse_iters(args.get(1)),
+            args.get(2).map(|s| s.as_str()).unwrap_or("ranges"),
+            args.get(3).map(|s| s.as_str()),
+            args.get(4).map(|s| s.as_str()) != Some("preflop"), // 4th arg "preflop" = no post-draw
+        ),
         "sixmax-one" => sixmax_one(&args),
         "solve-variant" => solve_variant(
             args.get(1).map(|s| s.as_str()).unwrap_or(""),
+            parse_iters(args.get(2)),
+        ),
+        "equity" => equity_only(
+            args.get(1).map(|s| s.as_str()).unwrap_or("all"),
+            args.get(2).map(|s| s.as_str()).unwrap_or("ranges"),
+        ),
+        "class-examples" => class_examples(args.get(1).map(|s| s.as_str()).unwrap_or("web/public/ranges")),
+        "fullhand" => fullhand(
+            args.get(1).map(|s| s.as_str()).unwrap_or("all"),
             parse_iters(args.get(2)),
         ),
         _ => {
@@ -182,12 +202,180 @@ fn solve_one(args: &[String], print_only: bool) {
     );
 }
 
+/// Compute + write equity-research JSON for one game (or `all`) WITHOUT solving
+/// or building any card model — equity research only needs the `Game` trait. 2-7
+/// uses its dedicated ace-high path (`equity_research`); the other four use the
+/// generic Game-trait path (`equity_research_for`), correct for high/low/split.
+/// Output: `equity_research.json` (2-7) and `<slug>_equity_research.json`.
+fn equity_only(which: &str, outdir: &str) {
+    std::fs::create_dir_all(outdir).expect("create outdir");
+    let targets: Vec<&str> = if which == "all" {
+        vec!["deuce", "a5", "high", "badeucy", "badacey", "archie"]
+    } else {
+        vec![which]
+    };
+    for slug in targets {
+        let t = std::time::Instant::now();
+        let (research, path) = if slug == "deuce" {
+            (
+                deuce_game::equity_research(EQUITY_SAMPLES, 0xDEC0DE),
+                format!("{outdir}/equity_research.json"),
+            )
+        } else {
+            let game = mp_game_by_slug(slug);
+            (
+                deuce_game::equity_research_for(game.as_ref(), EQUITY_SAMPLES, 0xDEC0DE ^ slug_seed(slug)),
+                format!("{outdir}/{slug}_equity_research.json"),
+            )
+        };
+        std::fs::write(&path, serde_json::to_string_pretty(&research).unwrap())
+            .expect("write equity research");
+        println!(
+            "{slug:<8} equity research ({} samples, {} classes) -> {path}  [{:.1}s]",
+            research.samples,
+            research.table.len(),
+            t.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// Full-hand trainer export: solve 2-7 / A-5 at the DEEP depths (>=50bb, which have
+/// a post-draw betting round) and write the whole preflop->draw->post-draw tree with
+/// per-action EVs to `fullhand_<game>_<fmt>_<depth>bb.json`. Heads-up only.
+fn fullhand(games: &str, iters: u64) {
+    use rayon::prelude::*;
+    let outdir = "web/public/ranges";
+    std::fs::create_dir_all(outdir).ok();
+    let slugs: Vec<&str> = if games == "all" {
+        vec!["deuce", "a5"]
+    } else {
+        games.split(',').filter(|s| matches!(*s, "deuce" | "a5")).collect()
+    };
+    // deep spots only (post-draw betting needs chips behind: >=50bb)
+    let mut spots: Vec<Spot> = all_spots();
+    spots.retain(|s| s.has_post_draw_betting());
+    let mut manifest: Vec<String> = Vec::new();
+    for slug in slugs {
+        // game + its card model
+        let (game, model): (Box<dyn deuce_game::Game>, CardModel) = if slug == "deuce" {
+            (Box::new(deuce_game::SevenLow), load_model())
+        } else {
+            let g = game_by_slug(slug).expect("variant");
+            let mp = format!("ranges/{slug}_card_model.json");
+            let m = CardModel::load(&mp).unwrap_or_else(|| {
+                eprintln!("building {slug} card model (one-time)...");
+                let m = deuce_game::build_card_model(g.as_ref());
+                m.save(&mp).ok();
+                m
+            });
+            (g, m)
+        };
+        eprintln!("[fullhand {slug}] solving {} deep spots x {iters} iters...", spots.len());
+        let keys: Vec<String> = spots
+            .par_iter()
+            .map(|&spot| {
+                let f = fullhand_export::export_full_hand(game.as_ref(), spot, &model, iters);
+                let key = format!("fullhand_{slug}_{}_{}bb", spot.format.slug(), spot.depth_bb as u32);
+                std::fs::write(format!("{outdir}/{key}.json"), serde_json::to_string(&f).unwrap()).unwrap();
+                eprintln!(
+                    "  {slug} {} {}bb: {} nodes, ε {:.2} mbb, EV {:+.3}",
+                    spot.format.slug(), spot.depth_bb as u32, f.nodes.len(), f.exploitability_mbb, f.opener_ev_bb
+                );
+                key
+            })
+            .collect();
+        manifest.extend(keys);
+    }
+    manifest.sort();
+    std::fs::write(
+        format!("{outdir}/fullhand_manifest.json"),
+        serde_json::to_string_pretty(&serde_json::json!({ "iterations": iters, "spots": manifest })).unwrap(),
+    )
+    .unwrap();
+    println!("wrote {} full-hand spots + fullhand_manifest.json", manifest.len());
+}
+
+/// Precompute, per game and per display class, example "worst playable" holdings:
+/// the 5 weakest concrete 5-card hands of that class (by `Game::strength` ascending),
+/// deduped by rank pattern so they aren't suit-permutations of each other. The web
+/// browse view shows these under each in-range category so users see the marginal
+/// hands they'd actually play. Output: `<outdir>/class_examples.json`.
+fn class_examples(outdir: &str) {
+    use deuce_eval::Card;
+    use rayon::prelude::*;
+    std::fs::create_dir_all(outdir).ok();
+    let games = ["deuce", "a5", "high", "badeucy", "badacey", "archie"];
+    let hands = deuce_game::all_hands();
+    const KEEP: usize = 90; // weakest kept per class per chunk (>= 50 final, room for rank-dedup)
+    const TAKE: usize = 50; // worst-N example hands per class
+    let mut out: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+    for slug in games {
+        let t = std::time::Instant::now();
+        let game = mp_game_by_slug(slug);
+        let g = game.as_ref();
+        let disp = g.display_classes();
+        let nd = disp.len();
+        // Parallel over fixed-order chunks; each chunk keeps only the KEEP weakest
+        // (strength, ranks, hand) per class to bound memory, then we merge.
+        let partials: Vec<Vec<Vec<(u32, [u8; 5], [Card; 5])>>> = hands
+            .par_chunks(40_000)
+            .map(|chunk| {
+                let mut per: Vec<Vec<(u32, [u8; 5], [Card; 5])>> = vec![Vec::new(); nd];
+                for &h in chunk {
+                    let d = g.pre_to_display(g.pre_bucket(h));
+                    let mut ranks = [h[0].rank(), h[1].rank(), h[2].rank(), h[3].rank(), h[4].rank()];
+                    ranks.sort_unstable();
+                    per[d].push((g.strength(h), ranks, h));
+                }
+                for v in per.iter_mut() {
+                    v.sort_by_key(|x| x.0);
+                    v.truncate(KEEP);
+                }
+                per
+            })
+            .collect();
+        // merge per class, keep 5 weakest deduped by rank pattern
+        let mut by_class = serde_json::Map::new();
+        for (d, (cslug, _)) in disp.iter().enumerate() {
+            let mut merged: Vec<(u32, [u8; 5], [Card; 5])> = Vec::new();
+            for part in &partials {
+                merged.extend_from_slice(&part[d]);
+            }
+            merged.sort_by_key(|x| x.0);
+            let mut seen: std::collections::HashSet<[u8; 5]> = std::collections::HashSet::new();
+            let mut examples: Vec<String> = Vec::new();
+            for (_, rk, h) in &merged {
+                if examples.len() >= TAKE {
+                    break;
+                }
+                if seen.insert(*rk) {
+                    examples.push(h.iter().map(|c| format!("{c}")).collect::<Vec<_>>().join(" "));
+                }
+            }
+            by_class.insert(cslug.clone(), serde_json::json!(examples));
+        }
+        out.insert(slug.to_string(), serde_json::Value::Object(by_class));
+        eprintln!("{slug}: {nd} classes [{:.1}s]", t.elapsed().as_secs_f64());
+    }
+    let path = format!("{outdir}/class_examples.json");
+    std::fs::write(&path, serde_json::to_string(&out).unwrap()).expect("write class examples");
+    println!("wrote {path}");
+}
+
+/// Deterministic per-variant seed offset (so each variant's MC stream differs).
+fn slug_seed(slug: &str) -> u64 {
+    slug.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x0100_0000_01B3)
+    })
+}
+
 fn game_by_slug(slug: &str) -> Option<Box<dyn deuce_game::Game>> {
     match slug {
         "a5" => Some(Box::new(deuce_game::FiveLow)),
         "high" => Some(Box::new(deuce_game::FiveHigh)),
         "badeucy" => Some(Box::new(deuce_game::SplitDraw::badeucy())),
         "badacey" => Some(Box::new(deuce_game::SplitDraw::badacey())),
+        "archie" => Some(Box::new(deuce_game::Archie)),
         _ => None,
     }
 }
@@ -231,6 +419,16 @@ fn solve_variant(slug: &str, iters: u64) {
             (spot, rf.opener_ev_bb, rf.exploitability_mbb)
         })
         .collect();
+
+    // Theoretical equity research (hero class vs K=1..3 opponents on each draw
+    // count), via the generic Game-trait path — correct for high/low/split scoring.
+    eprintln!("computing {slug} equity research (vs draw counts)...");
+    let research = deuce_game::equity_research_for(game, EQUITY_SAMPLES, 0xDEC0DE ^ slug_seed(slug));
+    std::fs::write(
+        format!("ranges/{slug}_equity_research.json"),
+        serde_json::to_string_pretty(&research).unwrap(),
+    )
+    .expect("write equity research");
 
     let mani = serde_json::json!({
         "slug": slug,
@@ -298,8 +496,9 @@ fn mp_game_by_slug(slug: &str) -> Box<dyn deuce_game::Game> {
         "high" => Box::new(deuce_game::FiveHigh),
         "badeucy" => Box::new(deuce_game::SplitDraw::badeucy()),
         "badacey" => Box::new(deuce_game::SplitDraw::badacey()),
+        "archie" => Box::new(deuce_game::Archie),
         other => {
-            eprintln!("unknown game '{other}' (deuce|a5|high|badeucy|badacey)");
+            eprintln!("unknown game '{other}' (deuce|a5|high|badeucy|badacey|archie)");
             std::process::exit(1);
         }
     }
@@ -317,11 +516,11 @@ fn sixmax_one(args: &[String]) {
     let game = mp_game_by_slug(slug);
     std::fs::create_dir_all("ranges").ok();
     let table = BucketTable::build_for(game.as_ref());
-    let f = sixmax_export::export_sixmax(game.as_ref(), format, seats, depth, &table, iters);
+    let f = sixmax_export::export_sixmax(game.as_ref(), format, seats, depth, &table, iters, false);
     let key = format!("{slug}_{seats}max_{}_{}bb", format.slug(), depth);
     std::fs::write(
         format!("ranges/sixmax_{key}.json"),
-        serde_json::to_string_pretty(&f).unwrap(),
+        serde_json::to_string(&f).unwrap(),
     )
     .unwrap();
     // merge into the manifest (keep any existing entries)
@@ -346,11 +545,65 @@ const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;
 
 /// Solve multiplayer (6/7/8-max) preflop for all games × seat counts (≤3 in pot).
 /// Usage: deuce sixmax [iters] [seats-csv e.g. 6,7,8]
-fn sixmax(iters_arg: u64) {
-    sixmax_multi(iters_arg, &[6, 7, 8]);
+fn sixmax(iters_arg: u64, game_filter: Option<&str>, format_filter: Option<&str>) {
+    sixmax_multi(iters_arg, &[6, 7, 8], game_filter, format_filter);
 }
 
-fn sixmax_multi(iters_arg: u64, seat_counts: &[usize]) {
+/// Narrow-scope post-draw solve: 6-max, deep depths (≥50bb), all 5 games, WITH a
+/// real draw + ≤3-way post-draw betting round. Overwrites those spots' JSON with
+/// the richer post-draw tree (the keys already exist in the sixmax manifest).
+fn sixmax_postdraw(iters_arg: u64, outdir: &str, game_filter: Option<&str>, post_draw: bool) {
+    use deuce_sixmax::BucketTable;
+    let iters = if iters_arg == DEFAULT_ITERS { 25_000_000 } else { iters_arg };
+    std::fs::create_dir_all(outdir).ok();
+    let all = ["deuce", "a5", "high", "badeucy", "badacey", "archie"];
+    let games: Vec<&str> = match game_filter {
+        Some(f) if f != "all" => f.split(',').filter(|s| all.contains(s)).collect(),
+        _ => all.to_vec(),
+    };
+    let seats = 6usize;
+    // deep depths only (post-draw betting needs chips behind)
+    let depths: Vec<(Format, u32)> = vec![
+        (Format::Cash, 100),
+        (Format::Cash, 50),
+        (Format::Mtt, 100),
+    ];
+    let tables: Vec<(&str, BucketTable)> = games
+        .iter()
+        .map(|&slug| {
+            eprintln!("building {slug} bucket table...");
+            (slug, BucketTable::build_for(mp_game_by_slug(slug).as_ref()))
+        })
+        .collect();
+    let mut jobs: Vec<(usize, Format, u32)> = Vec::new();
+    for gi in 0..games.len() {
+        for &(fmt, depth) in &depths {
+            jobs.push((gi, fmt, depth));
+        }
+    }
+    eprintln!("solving {} post-draw spots ({iters} iters each)...", jobs.len());
+    jobs.par_iter().for_each(|&(gi, fmt, depth)| {
+        let slug = games[gi];
+        let game = mp_game_by_slug(slug);
+        let table = &tables[gi].1;
+        let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters, post_draw);
+        let key = format!("{slug}_{seats}max_{}_{}bb", fmt.slug(), depth);
+        std::fs::write(
+            format!("{outdir}/sixmax_{key}.json"),
+            serde_json::to_string(&f).unwrap(),
+        )
+        .unwrap();
+        println!(
+            "{slug} {seats}-max {} {depth}bb [post-draw]: regret-bound ≤ {:.0} mbb, {} tree nodes",
+            fmt.slug(),
+            f.nash_gap_bb * 1000.0,
+            f.tree.len()
+        );
+    });
+    eprintln!("\nwrote {} post-draw spots to ranges/ (manifest unchanged)", jobs.len());
+}
+
+fn sixmax_multi(iters_arg: u64, seat_counts: &[usize], game_filter: Option<&str>, format_filter: Option<&str>) {
     use deuce_sixmax::BucketTable;
     let iters = if iters_arg == DEFAULT_ITERS {
         SIXMAX_DEFAULT_ITERS
@@ -359,15 +612,25 @@ fn sixmax_multi(iters_arg: u64, seat_counts: &[usize]) {
     };
     std::fs::create_dir_all("ranges").ok();
 
-    let games = ["deuce", "a5", "high", "badeucy", "badacey"];
-    // Representative depths (multiplayer solves are expensive).
-    let spots: Vec<(Format, u32)> = vec![
-        (Format::Cash, 100),
-        (Format::Cash, 50),
-        (Format::Mtt, 40),
-        (Format::Mtt, 20),
-        (Format::Mtt, 10),
-    ];
+    let all = ["deuce", "a5", "high", "badeucy", "badacey", "archie"];
+    let filtered = matches!(game_filter, Some(f) if f != "all");
+    let games: Vec<&str> = match game_filter {
+        Some(f) if f != "all" => f.split(',').filter(|s| all.contains(s)).collect(),
+        _ => all.to_vec(),
+    };
+    // Full depth set (matches heads-up). Short stacks solve fast (raises collapse
+    // to all-in); deep stacks carry the multi-size lattice. An optional format filter
+    // (cash|mtt) restricts the re-solve (e.g. MTT-only after the ante/limp change).
+    let want_cash = !matches!(format_filter, Some("mtt"));
+    let want_mtt = !matches!(format_filter, Some("cash"));
+    let spots: Vec<(Format, u32)> = CASH_DEPTHS
+        .iter()
+        .filter(|_| want_cash)
+        .map(|&d| (Format::Cash, d))
+        .chain(MTT_DEPTHS.iter().filter(|_| want_mtt).map(|&d| (Format::Mtt, d)))
+        .collect();
+    // A partial re-solve (game or format filtered) must not clobber the manifest.
+    let filtered = filtered || format_filter.is_some_and(|f| f != "all");
     // Build each game's bucket table once (cheap), then solve all (game,seat,depth)
     // spots in parallel — each solve is single-threaded, certificate is sequential.
     let tables: Vec<(&str, BucketTable)> = games
@@ -394,11 +657,11 @@ fn sixmax_multi(iters_arg: u64, seat_counts: &[usize]) {
             let slug = games[gi];
             let game = mp_game_by_slug(slug);
             let table = &tables[gi].1;
-            let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters);
+            let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters, false);
             let key = format!("{slug}_{seats}max_{}_{}bb", fmt.slug(), depth);
             std::fs::write(
                 format!("ranges/sixmax_{key}.json"),
-                serde_json::to_string_pretty(&f).unwrap(),
+                serde_json::to_string(&f).unwrap(),
             )
             .unwrap();
             println!(
@@ -410,13 +673,22 @@ fn sixmax_multi(iters_arg: u64, seat_counts: &[usize]) {
             key
         })
         .collect();
-    let mani = serde_json::json!({ "spots": manifest });
-    std::fs::write(
-        "ranges/sixmax_manifest.json",
-        serde_json::to_string_pretty(&mani).unwrap(),
-    )
-    .unwrap();
-    println!("\nwrote {} multiplayer spots + manifest", manifest.len());
+    if filtered {
+        // Keys are unchanged for a partial re-solve; leave the existing manifest intact.
+        println!(
+            "\nre-solved {} multiplayer spots (filtered: {}); manifest left unchanged",
+            manifest.len(),
+            games.join(",")
+        );
+    } else {
+        let mani = serde_json::json!({ "spots": manifest });
+        std::fs::write(
+            "ranges/sixmax_manifest.json",
+            serde_json::to_string_pretty(&mani).unwrap(),
+        )
+        .unwrap();
+        println!("\nwrote {} multiplayer spots + manifest", manifest.len());
+    }
 }
 
 /// Demonstrate that a spot is solved to the Nash floor: solve at increasing

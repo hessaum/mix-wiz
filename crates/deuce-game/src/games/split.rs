@@ -202,8 +202,14 @@ fn natural_draw_of(pre: usize) -> usize {
     let bad_tier = pre % 3;
     if low_tier == 0 && bad_tier == 0 {
         0 // pat: strong low + made badugi
+    } else if low_tier == 0 || bad_tier == 0 {
+        // One half is already MADE (a strong 2-7/A-5 low, or a made/3-card badugi).
+        // Improve the weaker half with a single card — do NOT rip 2-3 and break the
+        // made half (the old `max(tier).clamp(1,3)` would draw 2 on a made low with a
+        // weak badugi, throwing away the made low half).
+        1
     } else {
-        // draw the weaker side; more for weaker hands
+        // neither half made: draw the weaker side; more for weaker hands
         (low_tier.max(bad_tier)).clamp(1, 3)
     }
 }
@@ -339,6 +345,24 @@ mod tests {
     fn h(s: &str) -> [Card; 5] {
         let v = parse_cards(s).unwrap();
         [v[0], v[1], v[2], v[3], v[4]]
+    }
+
+    #[test]
+    fn made_half_never_drawn_apart() {
+        // A made strong half (tier 0) must never draw more than 1 (which would break
+        // the made half). pre = low_tier*3 + bad_tier.
+        for pre in 0..NUM_PRE {
+            let low_tier = pre / 3;
+            let bad_tier = pre % 3;
+            let n = natural_draw_of(pre);
+            if low_tier == 0 && bad_tier == 0 {
+                assert_eq!(n, 0, "pre {pre}: both halves made -> pat");
+            } else if low_tier == 0 || bad_tier == 0 {
+                assert!(n <= 1, "pre {pre}: one half made -> draw <=1, got {n}");
+            } else {
+                assert!((1..=3).contains(&n), "pre {pre}: draw in 1..3, got {n}");
+            }
+        }
     }
 
     #[test]

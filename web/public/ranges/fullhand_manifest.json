@@ -1,0 +1,19 @@
+{
+  "iterations": 500000,
+  "spots": [
+    "fullhand_a5_cash_100bb",
+    "fullhand_a5_cash_150bb",
+    "fullhand_a5_cash_200bb",
+    "fullhand_a5_cash_50bb",
+    "fullhand_a5_mtt_100bb",
+    "fullhand_a5_mtt_50bb",
+    "fullhand_a5_mtt_75bb",
+    "fullhand_deuce_cash_100bb",
+    "fullhand_deuce_cash_150bb",
+    "fullhand_deuce_cash_200bb",
+    "fullhand_deuce_cash_50bb",
+    "fullhand_deuce_mtt_100bb",
+    "fullhand_deuce_mtt_50bb",
+    "fullhand_deuce_mtt_75bb"
+  ]
+}

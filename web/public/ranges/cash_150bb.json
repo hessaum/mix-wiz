@@ -1,9 +1,9 @@
 {
   "format": "cash",
   "depth_bb": 150,
-  "iterations": 60000,
+  "iterations": 1000000,
   "opener_ev_bb": 0.3626,
-  "exploitability_mbb": 0.0102,
+  "exploitability_mbb": 0.0005,
   "post_draw_betting": true,
   "abstraction_version": 2,
   "classes": [
@@ -129,8 +129,8 @@
         "fold": 0.0
       },
       "draw1_9": {
-        "3bet": 0.2515,
-        "call": 0.7485,
+        "3bet": 0.2516,
+        "call": 0.7484,
         "fold": 0.0
       },
       "draw2_strong": {
@@ -140,7 +140,7 @@
       },
       "draw2_weak": {
         "3bet": 0.0171,
-        "call": 0.9828,
+        "call": 0.9829,
         "fold": 0.0
       },
       "draw3_plus": {
@@ -176,24 +176,24 @@
         "fold": 1.0
       },
       "draw1_7": {
-        "4bet": 0.3883,
-        "call": 0.6117,
+        "4bet": 0.3882,
+        "call": 0.6118,
         "fold": 0.0
       },
       "draw1_8": {
-        "4bet": 0.2931,
-        "call": 0.7069,
+        "4bet": 0.293,
+        "call": 0.707,
         "fold": 0.0
       },
       "draw1_9": {
-        "4bet": 0.1112,
+        "4bet": 0.1114,
         "call": 0.1102,
-        "fold": 0.7786
+        "fold": 0.7784
       },
       "draw2_strong": {
         "4bet": 0.0,
-        "call": 0.5996,
-        "fold": 0.4004
+        "call": 0.5994,
+        "fold": 0.4006
       },
       "draw2_weak": {
         "4bet": 0.0661,

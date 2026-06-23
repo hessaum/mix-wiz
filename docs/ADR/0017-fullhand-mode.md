@@ -1,0 +1,41 @@
+# ADR-0017: Full-hand mode (heads-up 2-7 / A-5) — post-draw betting + per-action EV
+
+**Status:** shipped · **Date:** 2026-06-23
+
+## Context
+
+The heads-up trainer only exposed preflop ranges + the draw solution; the post-draw
+betting round (which the engine already solved with a single 0.75-pot bet) was not
+surfaced. The user wanted a **full-hand** mode: play preflop → see the reaction →
+draw → play the post-draw street, with a **solution for check/bet across 5 sizes
+(25/50/75/100/150% pot) and the EV of each size**. Preflop mode stays as-is.
+
+## What was built
+
+1. **Engine** (`config` + `tree_build`): the post-draw round now offers the
+   **5-size bet lattice** (`POST_DRAW_BET_FRACS`) for both the OOP first-bet and the
+   bet-after-check, plus **sized raises** facing a bet (`POST_DRAW_RAISE_MULTS` = 2×/3×
+   the bet, capped to all-in; facing a sized raise is fold/call/jam). Sizes cap and
+   dedupe so short stacks collapse cleanly. (`BetSizes.post_draw_bet_fracs[2]`=0.75
+   keeps the snow engine unchanged.)
+2. **Solver** (`deuce-solver`): new `action_values(tree, sol) -> (NodeActionEv,
+   NodeReach)` — a pass mirroring `avg_values` that records, at every decision node,
+   each action's **EV (bb) per bucket**, normalized by opponent reach (so it reads as
+   "play X with this class → net Y bb"). This is the "EV per bet size" capability.
+3. **Export** (`fullhand_export.rs`, `deuce fullhand`): serializes the whole
+   preflop→draw→post-draw tree into `fullhand_<game>_<fmt>_<depth>bb.json` — every
+   decision node with its actions (re-derived kind+size from node labels + the same
+   betting formulas), GTO strategy per display class/made-hand tier, and per-action
+   EV. Heads-up 2-7 + A-5, **deep depths only** (≥50bb, where post-draw betting
+   applies): Cash 200/150/100/50 + MTT 100/75/50 = 14 spots.
+4. **Web** (`FullHandWalker` + a Preflop/Full-hand toggle in the Trainer tab):
+   a GTO-Wizard-style line walker — click an action to advance; each cell shows the
+   GTO frequency and EV for that hand class (pre) or made-hand tier (post).
+
+## Validation
+
+All 14 spots solve to **ε ≈ 0 mbb** (vector CFR+ is exact for the abstraction). EVs
+are poker-correct: a post-draw nut bets 75–100% pot (value EV ≫ checking), a busted
+hand bluffs 100–150% (bluff EV ≫ giving up). `cargo test --workspace --release` green;
+`tsc` + `vite build` clean. The richer post-draw tree (~5–7k nodes/spot) did not break
+or hang the suite.

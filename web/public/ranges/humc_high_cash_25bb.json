@@ -1,0 +1,599 @@
+{
+  "engine": "mccfr-realcard",
+  "game": "high",
+  "format": "cash",
+  "depth_bb": 25,
+  "iterations": 30000000,
+  "opener_ev_bb": 0.3538,
+  "abstract_exploit_mbb": 10.2293,
+  "post_draw_betting": false,
+  "classes": [
+    {
+      "slug": "quads_fh",
+      "label": "quads / full house"
+    },
+    {
+      "slug": "pat_flush_straight",
+      "label": "flush / straight (pat)"
+    },
+    {
+      "slug": "trips",
+      "label": "trips"
+    },
+    {
+      "slug": "two_pair",
+      "label": "two pair"
+    },
+    {
+      "slug": "high_pair",
+      "label": "high pair (JJ+)"
+    },
+    {
+      "slug": "low_pair",
+      "label": "low pair"
+    },
+    {
+      "slug": "flush_draw",
+      "label": "flush draw"
+    },
+    {
+      "slug": "oesd",
+      "label": "open-ender"
+    },
+    {
+      "slug": "gutshot",
+      "label": "gutshot"
+    },
+    {
+      "slug": "two_broadway",
+      "label": "two broadway"
+    },
+    {
+      "slug": "trash",
+      "label": "trash"
+    }
+  ],
+  "class_weights": {
+    "flush_draw": 0.0295,
+    "gutshot": 0.0783,
+    "high_pair": 0.13,
+    "low_pair": 0.2925,
+    "oesd": 0.0233,
+    "pat_flush_straight": 0.0059,
+    "quads_fh": 0.0017,
+    "trash": 0.0953,
+    "trips": 0.0211,
+    "two_broadway": 0.2748,
+    "two_pair": 0.0475
+  },
+  "ranges": {
+    "rfi": {
+      "flush_draw": {
+        "fold": 0.9697,
+        "open": 0.0303
+      },
+      "gutshot": {
+        "fold": 0.9861,
+        "open": 0.0139
+      },
+      "high_pair": {
+        "fold": 0.0013,
+        "open": 0.9987
+      },
+      "low_pair": {
+        "fold": 0.0027,
+        "open": 0.9973
+      },
+      "oesd": {
+        "fold": 0.9834,
+        "open": 0.0166
+      },
+      "pat_flush_straight": {
+        "fold": 0.0017,
+        "open": 0.9983
+      },
+      "quads_fh": {
+        "fold": 0.0016,
+        "open": 0.9984
+      },
+      "trash": {
+        "fold": 0.9903,
+        "open": 0.0097
+      },
+      "trips": {
+        "fold": 0.0016,
+        "open": 0.9984
+      },
+      "two_broadway": {
+        "fold": 0.9699,
+        "open": 0.0301
+      },
+      "two_pair": {
+        "fold": 0.0013,
+        "open": 0.9987
+      }
+    },
+    "bb_3bet": {
+      "flush_draw": {
+        "3bet": 0.0424,
+        "call": 0.006,
+        "fold": 0.9515
+      },
+      "gutshot": {
+        "3bet": 0.0163,
+        "call": 0.0025,
+        "fold": 0.9811
+      },
+      "high_pair": {
+        "3bet": 0.0335,
+        "call": 0.9662,
+        "fold": 0.0003
+      },
+      "low_pair": {
+        "3bet": 0.0098,
+        "call": 0.9894,
+        "fold": 0.0008
+      },
+      "oesd": {
+        "3bet": 0.0218,
+        "call": 0.0034,
+        "fold": 0.9748
+      },
+      "pat_flush_straight": {
+        "3bet": 0.996,
+        "call": 0.0028,
+        "fold": 0.0012
+      },
+      "quads_fh": {
+        "3bet": 0.9963,
+        "call": 0.0026,
+        "fold": 0.0011
+      },
+      "trash": {
+        "3bet": 0.0074,
+        "call": 0.0018,
+        "fold": 0.9907
+      },
+      "trips": {
+        "3bet": 0.9964,
+        "call": 0.0026,
+        "fold": 0.001
+      },
+      "two_broadway": {
+        "3bet": 0.1509,
+        "call": 0.0026,
+        "fold": 0.8464
+      },
+      "two_pair": {
+        "3bet": 0.9941,
+        "call": 0.0046,
+        "fold": 0.0013
+      }
+    },
+    "opener_vs_3bet": {
+      "flush_draw": {
+        "4bet": 0.024,
+        "call": 0.0033,
+        "fold": 0.9726
+      },
+      "gutshot": {
+        "4bet": 0.0185,
+        "call": 0.0019,
+        "fold": 0.9796
+      },
+      "high_pair": {
+        "4bet": 0.0096,
+        "call": 0.9859,
+        "fold": 0.0044
+      },
+      "low_pair": {
+        "4bet": 0.0307,
+        "call": 0.0185,
+        "fold": 0.9508
+      },
+      "oesd": {
+        "4bet": 0.0387,
+        "call": 0.0031,
+        "fold": 0.9582
+      },
+      "pat_flush_straight": {
+        "4bet": 0.9919,
+        "call": 0.0058,
+        "fold": 0.0024
+      },
+      "quads_fh": {
+        "4bet": 0.9931,
+        "call": 0.005,
+        "fold": 0.0018
+      },
+      "trash": {
+        "4bet": 0.0182,
+        "call": 0.0014,
+        "fold": 0.9804
+      },
+      "trips": {
+        "4bet": 0.9894,
+        "call": 0.008,
+        "fold": 0.0027
+      },
+      "two_broadway": {
+        "4bet": 0.0112,
+        "call": 0.0013,
+        "fold": 0.9875
+      },
+      "two_pair": {
+        "4bet": 0.0231,
+        "call": 0.9747,
+        "fold": 0.0022
+      }
+    }
+  },
+  "draws": {
+    "oop": {
+      "flush_draw": {
+        "draw1": 0.0234,
+        "draw2": 0.0243,
+        "draw3": 0.9522,
+        "pat": 0.0001
+      },
+      "gutshot": {
+        "draw1": 0.0081,
+        "draw2": 0.0149,
+        "draw3": 0.977,
+        "pat": 0.0001
+      },
+      "high_pair": {
+        "draw1": 0.0093,
+        "draw2": 0.0271,
+        "draw3": 0.9597,
+        "pat": 0.0039
+      },
+      "low_pair": {
+        "draw1": 0.004,
+        "draw2": 0.0181,
+        "draw3": 0.977,
+        "pat": 0.001
+      },
+      "oesd": {
+        "draw1": 0.2553,
+        "draw2": 0.0231,
+        "draw3": 0.7216,
+        "pat": 0.0
+      },
+      "pat_flush_straight": {
+        "draw1": 0.0011,
+        "draw2": 0.0003,
+        "draw3": 0.0008,
+        "pat": 0.9977
+      },
+      "quads_fh": {
+        "draw1": 0.0428,
+        "draw2": 0.0168,
+        "draw3": 0.0018,
+        "pat": 0.9386
+      },
+      "trash": {
+        "draw1": 0.0007,
+        "draw2": 0.0039,
+        "draw3": 0.9955,
+        "pat": 0.0
+      },
+      "trips": {
+        "draw1": 0.4305,
+        "draw2": 0.265,
+        "draw3": 0.0003,
+        "pat": 0.3041
+      },
+      "two_broadway": {
+        "draw1": 0.0008,
+        "draw2": 0.0052,
+        "draw3": 0.994,
+        "pat": 0.0
+      },
+      "two_pair": {
+        "draw1": 0.9525,
+        "draw2": 0.0016,
+        "draw3": 0.0035,
+        "pat": 0.0424
+      }
+    },
+    "ip": {
+      "flush_draw": {
+        "draw1": 0.0208,
+        "draw2": 0.0439,
+        "draw3": 0.9353,
+        "pat": 0.0
+      },
+      "gutshot": {
+        "draw1": 0.0106,
+        "draw2": 0.0206,
+        "draw3": 0.9688,
+        "pat": 0.0
+      },
+      "high_pair": {
+        "draw1": 0.0086,
+        "draw2": 0.0369,
+        "draw3": 0.9542,
+        "pat": 0.0003
+      },
+      "low_pair": {
+        "draw1": 0.0056,
+        "draw2": 0.0317,
+        "draw3": 0.9626,
+        "pat": 0.0001
+      },
+      "oesd": {
+        "draw1": 0.2087,
+        "draw2": 0.036,
+        "draw3": 0.7552,
+        "pat": 0.0
+      },
+      "pat_flush_straight": {
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 0.0,
+        "pat": 0.9999
+      },
+      "quads_fh": {
+        "draw1": 0.0379,
+        "draw2": 0.0299,
+        "draw3": 0.0019,
+        "pat": 0.9303
+      },
+      "trash": {
+        "draw1": 0.0011,
+        "draw2": 0.008,
+        "draw3": 0.9909,
+        "pat": 0.0
+      },
+      "trips": {
+        "draw1": 0.2385,
+        "draw2": 0.7486,
+        "draw3": 0.0,
+        "pat": 0.0129
+      },
+      "two_broadway": {
+        "draw1": 0.0011,
+        "draw2": 0.0092,
+        "draw3": 0.9897,
+        "pat": 0.0
+      },
+      "two_pair": {
+        "draw1": 0.9848,
+        "draw2": 0.0012,
+        "draw3": 0.0027,
+        "pat": 0.0114
+      }
+    }
+  },
+  "snow": {
+    "ip_pat_by_vs_draw": {
+      "flush_draw": [
+        0.0027,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "gutshot": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "high_pair": [
+        0.0027,
+        0.0013,
+        0.0011,
+        0.0002
+      ],
+      "low_pair": [
+        0.0001,
+        0.0002,
+        0.0002,
+        0.0001
+      ],
+      "oesd": [
+        0.0005,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pat_flush_straight": [
+        0.9996,
+        0.9996,
+        1.0,
+        0.9999
+      ],
+      "quads_fh": [
+        0.2981,
+        0.4262,
+        0.9462,
+        0.9778
+      ],
+      "trash": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trips": [
+        0.3333,
+        0.1105,
+        0.0018,
+        0.0002
+      ],
+      "two_broadway": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "two_pair": [
+        0.3982,
+        0.0563,
+        0.0107,
+        0.001
+      ]
+    },
+    "ip_pat_by_blocker": {
+      "flush_draw": [
+        0.0007,
+        0.0,
+        0.0,
+        0.0,
+        0.0006
+      ],
+      "gutshot": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "high_pair": [
+        0.0,
+        0.0,
+        0.0,
+        0.0003,
+        0.0008
+      ],
+      "low_pair": [
+        0.0,
+        0.0,
+        0.0001,
+        0.0002,
+        0.0008
+      ],
+      "oesd": [
+        0.0,
+        0.0,
+        0.0,
+        0.0001,
+        0.0
+      ],
+      "pat_flush_straight": [
+        1.0,
+        0.9999,
+        0.9999,
+        0.9997,
+        0.9999
+      ],
+      "quads_fh": [
+        0.954,
+        0.4809,
+        0.9435,
+        0.9453,
+        0.941
+      ],
+      "trash": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trips": [
+        0.0058,
+        0.0065,
+        0.0271,
+        0.0061,
+        0.0275
+      ],
+      "two_broadway": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "two_pair": [
+        0.0095,
+        0.0112,
+        0.0108,
+        0.0111,
+        0.0164
+      ]
+    },
+    "oop_pat_by_blocker": {
+      "flush_draw": [
+        0.0,
+        0.0,
+        0.0001,
+        0.0001,
+        0.0002
+      ],
+      "gutshot": [
+        0.0,
+        0.0,
+        0.0001,
+        0.0001,
+        0.0001
+      ],
+      "high_pair": [
+        0.0,
+        0.0,
+        0.0042,
+        0.0033,
+        0.005
+      ],
+      "low_pair": [
+        0.0009,
+        0.0006,
+        0.0008,
+        0.0023,
+        0.0066
+      ],
+      "oesd": [
+        0.0,
+        0.0,
+        0.0,
+        0.0001,
+        0.0001
+      ],
+      "pat_flush_straight": [
+        0.9977,
+        0.9986,
+        0.9977,
+        0.9979,
+        0.9962
+      ],
+      "quads_fh": [
+        0.9823,
+        0.1042,
+        0.9734,
+        0.9628,
+        0.9503
+      ],
+      "trash": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "trips": [
+        0.1138,
+        0.1329,
+        0.1144,
+        0.5914,
+        0.593
+      ],
+      "two_broadway": [
+        0.0,
+        0.0,
+        0.0,
+        0.0001,
+        0.0
+      ],
+      "two_pair": [
+        0.0256,
+        0.0319,
+        0.035,
+        0.0468,
+        0.094
+      ]
+    },
+    "ip_bluff_after_pat": [],
+    "ip_bluff_after_draw": []
+  }
+}
