@@ -4,7 +4,7 @@
 //! multiplayer engine.)
 
 use crate::abstraction::{classify_refined, post_bucket, PostBucket, PreBucket};
-use crate::game::Game;
+use crate::game::{lowest_distinct_base_ace_high, Game};
 use deuce_abstract::HandClass;
 use deuce_eval::{deuce_low_strength, eval5, Card};
 
@@ -60,5 +60,47 @@ impl Game for SevenLow {
         } else {
             0
         }
+    }
+    /// 2-7 is ACE-HIGH: the ace is the worst card, so the draw base must pitch it
+    /// first. The default `keep_given_draw` uses an ace-LOW base (correct for A-5 /
+    /// badugi / Archie-low) which here would keep the ace and discard a good low
+    /// card — biasing every drawing hand that holds an ace. Override with the
+    /// ace-high base so the multiplayer all-in equity leaf draws correctly.
+    fn keep_given_draw(&self, hand: [Card; 5], num_draw: usize) -> Vec<Card> {
+        lowest_distinct_base_ace_high(hand, 5 - num_draw)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use deuce_eval::Card;
+
+    fn card(rank: u8, suit: u8) -> Card {
+        Card::new(rank, suit)
+    }
+
+    #[test]
+    fn keep_drops_the_ace_not_the_seven() {
+        // A-7-5-4-2 drawing 1: correct 2-7 play pitches the ACE and keeps 7-5-4-2.
+        // The buggy ace-low default kept {A,2,4,5} and discarded the 7.
+        let hand = [card(14, 0), card(7, 1), card(5, 2), card(4, 3), card(2, 0)];
+        let kept = SevenLow.keep_given_draw(hand, 1);
+        assert_eq!(kept.len(), 4);
+        assert!(!kept.iter().any(|c| c.rank() == 14), "must discard the ace");
+        assert!(kept.iter().any(|c| c.rank() == 7), "must keep the 7");
+        let mut ranks: Vec<u8> = kept.iter().map(|c| c.rank()).collect();
+        ranks.sort();
+        assert_eq!(ranks, vec![2, 4, 5, 7]);
+    }
+
+    #[test]
+    fn keep_no_ace_unaffected() {
+        // K-7-5-4-2 drawing 1: pitch the king, keep 7-5-4-2 (same as before).
+        let hand = [card(13, 0), card(7, 1), card(5, 2), card(4, 3), card(2, 0)];
+        let kept = SevenLow.keep_given_draw(hand, 1);
+        let mut ranks: Vec<u8> = kept.iter().map(|c| c.rank()).collect();
+        ranks.sort();
+        assert_eq!(ranks, vec![2, 4, 5, 7]);
     }
 }

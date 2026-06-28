@@ -116,6 +116,39 @@ pub fn lowest_distinct_base(hand: [Card; 5], num_keep: usize) -> Vec<Card> {
     kept
 }
 
+/// Keep the lowest `num_keep` distinct-rank cards treating the ACE AS HIGH (the
+/// worst card), the correct draw base for 2-7 (deuce) lowball where straights and
+/// flushes count and the ace is high — so an ace is the first card pitched. Mirror
+/// of [`lowest_distinct_base`] but with ace-high ordering. Falls back to filling
+/// from the remaining lowest cards if fewer than `num_keep` distinct ranks exist.
+pub fn lowest_distinct_base_ace_high(hand: [Card; 5], num_keep: usize) -> Vec<Card> {
+    let mut sorted = hand;
+    // ace-high ordering: rank() already returns 14 for the ace, so a plain
+    // ascending sort puts the ace last (discarded first).
+    sorted.sort_by_key(|c| c.rank());
+    let mut kept: Vec<Card> = Vec::with_capacity(num_keep);
+    let mut seen = [false; 15];
+    for &c in &sorted {
+        if kept.len() == num_keep {
+            break;
+        }
+        let v = c.rank() as usize;
+        if !seen[v] {
+            seen[v] = true;
+            kept.push(c);
+        }
+    }
+    for &c in &sorted {
+        if kept.len() == num_keep {
+            break;
+        }
+        if !kept.contains(&c) {
+            kept.push(c);
+        }
+    }
+    kept
+}
+
 /// Build a single-winner post-bucket equity table from a strength function and a
 /// post-bucketing, grouping hands into strength-classes for an exact O(C^2) pass.
 pub fn single_winner_equity(
