@@ -55,7 +55,19 @@ as draws resolve (public draw counts, as today).
 best ≤4-card badugi) — the faithful route; (2) approximate as 5-card "best-4
 badugi" — non-standard, labeled. Decision pending feasibility of (1).
 
-**Convergence gate.** Build the multi-round engine, solve ONE HU spot (2-7 TD
-100bb), confirm trainer-grade exploitability before scaling to the full matrix.
-If the tree doesn't converge at feasible compute (cf. ADR-0012 multiway
-post-draw), stop and document rather than ship unreliable ranges.
+**Convergence gate (measured).** The full no-limit 3-draw tree (4 draw actions ×
+both players × 3 rounds) is **~1.64M infosets** — at the documented wall
+(ADR-0012) and not convergeable at feasible compute. Capping **later-street draws
+to ≤2** (round 1 keeps all four) collapses the public-draw explosion ~16× to
+**~122k infosets**, which **converges to 0.004 mbb at 80k iters** (0.020 mbb at
+30k, ~93s). This `(r1=4, late=3)` abstraction is the production default
+(`build_triple_draw_tree`); it is faithful (drawing 3 after the first draw is rare
+and dominated) and trainer-grade. Reduced betting lattice (check/bet 0.75-pot,
+fold/call; preflop open + 3-bet-jam) keeps the 4 betting rounds bounded.
+
+**Status:** multi-round card model (`transition_post`) + HU triple-draw tree built
+and convergence-validated for 2-7. Remaining: TD game registrations (2-7, A-5; and
+Badugi — 4-card, needs handling), `solve-td` CLI + JSON export, the multi-street
+trainer UI, and the full cash+MTT solve matrix. Solves run ~1.5–4 min/spot, so the
+36-spot matrix is ~1–2 h of compute (must stay awake — laptop clamshell sleep
+kills background solves).

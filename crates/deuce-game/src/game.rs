@@ -262,14 +262,19 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
     };
     let score: Vec<u32> = (0..num_post).map(|p| game.post_score(p)).collect();
 
-    // Per-chunk accumulation: post-bucket mass per (pre, action) and pre counts.
+    // Per-chunk accumulation: post-bucket mass per (pre, action) and pre counts,
+    // PLUS the same keyed by the hand's POST-bucket (for triple-draw redraws).
     struct Acc {
-        mass: Vec<Vec<Vec<f64>>>, // [pre][action][post]
-        n: Vec<u64>,
+        mass: Vec<Vec<Vec<f64>>>,  // [pre][action][post]
+        n: Vec<u64>,               // [pre]
+        pmass: Vec<Vec<Vec<f64>>>, // [post][action][post']
+        pn: Vec<u64>,              // [post]
     }
     let zero = || Acc {
         mass: vec![vec![vec![0.0; num_post]; num_actions]; num_pre],
         n: vec![0u64; num_pre],
+        pmass: vec![vec![vec![0.0; num_post]; num_actions]; num_post],
+        pn: vec![0u64; num_post],
     };
 
     let partials: Vec<Acc> = hands
@@ -278,7 +283,9 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
             let mut acc = zero();
             for &hand in chunk {
                 let p = game.pre_bucket(hand);
+                let pb = game.post_bucket(hand);
                 acc.n[p] += 1;
+                acc.pn[pb] += 1;
                 for (ai, action) in DrawAction::ALL.iter().enumerate() {
                     let dist = best_draw_dist_fast(
                         hand,
@@ -290,6 +297,7 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
                     );
                     for k in 0..num_post {
                         acc.mass[p][ai][k] += dist[k];
+                        acc.pmass[pb][ai][k] += dist[k];
                     }
                 }
             }
@@ -307,6 +315,14 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
                 }
             }
         }
+        for p in 0..num_post {
+            total.pn[p] += part.pn[p];
+            for a in 0..num_actions {
+                for k in 0..num_post {
+                    total.pmass[p][a][k] += part.pmass[p][a][k];
+                }
+            }
+        }
     }
 
     let grand: u64 = total.n.iter().sum();
@@ -321,6 +337,17 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
             }
         }
     }
+    // post->post redraw transition (rounds 2 & 3). A pat (k=0) row is a point mass
+    // at the same post-bucket; redraws average best-draw over hands in that bucket.
+    let mut tp = vec![vec![vec![0.0f64; num_post]; num_actions]; num_post];
+    for p in 0..num_post {
+        let np = total.pn[p].max(1) as f64;
+        for a in 0..num_actions {
+            for k in 0..num_post {
+                tp[p][a][k] = total.pmass[p][a][k] / np;
+            }
+        }
+    }
 
     CardModel {
         pre_prior,
@@ -329,6 +356,7 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
             share: game.build_equity(),
         },
         abstraction_version: ABSTRACTION_VERSION,
+        transition_post: Some(TransitionMatrix { t: tp }),
     }
 }
 
