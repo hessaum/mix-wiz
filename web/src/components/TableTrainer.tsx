@@ -46,7 +46,10 @@ function potBb(sc: Scenario, format: string): number {
   const base = 0.5 + 1.0 + (format === "mtt" ? 1.0 : 0.0); // SB + BB + ante
   if (sc.kind === "rfi") return base;
   if (sc.kind === "defend") return base + (sc.openTo ?? 2.0); // + open
-  return base + (sc.openTo ?? 2.0) + (sc.threeBetTo ?? 5.0); // vs-3bet: + open + 3-bet
+  // vs-3bet: hero (opener) committed openTo; the 3-bettor is the BB, whose 1bb
+  // blind is already in `base`, so add only the chips it adds to reach threeBetTo
+  // (else the BB's blind is double-counted, inflating the pot by 1bb).
+  return base + (sc.openTo ?? 2.0) + ((sc.threeBetTo ?? 5.0) - 1.0);
 }
 
 interface Scenario {
