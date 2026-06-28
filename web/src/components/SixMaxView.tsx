@@ -18,10 +18,11 @@ const SHORT: Record<string, string> = {
   high_pair: "Hpr", low_pair: "Lpr", flush_draw: "FD", oesd: "OE", gutshot: "GS",
   two_broadway: "2BW", trash: "junk",
 };
-// GTO-Wizard-ish palette: aggressive warm, passive blue, fold slate.
+// GTO-Wizard palette: warm salmon raises, deep-brick all-in/4-bet, sage-green
+// call, cool-blue fold (matches KIND_COLOR / the GW theme variables in App.css).
 const COLOR: Record<string, string> = {
-  open: "#c97b4a", "3bet": "#c97b4a", "4bet": "#a23f2e", allin: "#a23f2e",
-  call: "#5b91c4", fold: "#5a6b86",
+  open: "#E9967A", "3bet": "#E9967A", "4bet": "#DA886E", allin: "#A3483B",
+  call: "#8FBC8B", fold: "#6DA2C0",
 };
 
 type ActSpec = { key: string; label: string };
@@ -445,8 +446,68 @@ function TreeWalk({ file }: { file: SixMaxFile }) {
     .filter(Boolean)
     .join("  ·  ");
 
+  // Chips committed per seat along the current line → live pot + pot-odds for the
+  // acting seat, shown on a GTO-Wizard-style table strip. "to" semantics: a
+  // raise/call/all-in of size X means that seat now has X bb in front of it.
+  const n = file.positions.length;
+  const sbIdx = n - 2;
+  const bbIdx = n - 1;
+  const committed: number[] = file.positions.map((_, i) => (i === sbIdx ? 0.5 : i === bbIdx ? 1 : 0));
+  for (let i = 0; i < path.length - 1; i++) {
+    const from = tree[path[i]];
+    const a = from?.actions.find((x) => x.to === path[i + 1]);
+    if (from && a && (a.kind === "raise" || a.kind === "allin" || a.kind === "call")) {
+      committed[from.seat] = Math.max(committed[from.seat], a.size_bb);
+    }
+  }
+  const ante = file.format === "mtt" ? 1.0 : 0;
+  const pot = committed.reduce((s, c) => s + c, 0) + ante;
+  const callAct = curNode?.actions.find((a) => a.kind === "call");
+  const toCall = callAct ? Math.max(0, callAct.size_bb - (committed[curSeat] ?? 0)) : 0;
+  const potOdds = callAct && pot + toCall > 0 ? toCall / (pot + toCall) : null;
+  const blindBase = (i: number) => (i === sbIdx ? 0.5 : i === bbIdx ? 1 : 0);
+
   return (
     <div>
+      {/* GTO-Wizard-style table: player strip + central pot / pot-odds */}
+      <div className="gw-table">
+        <div className="gw-ptable">
+          {file.positions.map((p, i) => {
+            const info = seatInfo[i];
+            const acted = info && info.chosenIdx >= 0;
+            const folded = acted && info!.node.actions[info!.chosenIdx].kind === "fold";
+            const bet = committed[i] > blindBase(i) ? committed[i] : 0;
+            return (
+              <div
+                key={p}
+                className={`gw-pseat ${folded ? "folded" : ""} ${info?.toAct ? "active" : ""}`}
+              >
+                <div className="gw-pseat-name">
+                  {p}
+                  {p === "BTN" && <span className="gw-dealer">D</span>}
+                </div>
+                <div className="gw-pseat-stack">{file.depth_bb}bb</div>
+                {bet > 0 ? (
+                  <div className="gw-pseat-bet">{bet % 1 === 0 ? bet : bet.toFixed(1)}</div>
+                ) : folded ? (
+                  <div className="gw-pseat-tag">fold</div>
+                ) : (
+                  <div className="gw-pseat-tag empty">·</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="gw-pot">
+          <span className="gw-pot-amt">{pot.toFixed(1)} BB</span>
+          {potOdds != null && (
+            <span className="gw-pot-odds">
+              Pot odds <b>{(potOdds * 100).toFixed(1)}%</b>
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* position strip — each seat's ACTION MENU lives in its container (GTO-Wizard) */}
       <div className="gw-seats walk">
         {file.positions.map((p, i) => {

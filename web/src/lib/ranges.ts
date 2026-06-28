@@ -267,12 +267,14 @@ export interface SixMaxFile {
 }
 
 // Action-kind colors for the walker (warm = aggressive, blue = passive, slate = fold).
+// GTO-Wizard action palette: fold = cool blue, call/check = sage green,
+// raise = warm salmon, all-in/jam = deep brick red.
 export const KIND_COLOR: Record<string, string> = {
-  raise: "#c97b4a",
-  allin: "#a23f2e",
-  call: "#5b91c4",
-  check: "#4f7bb0",
-  fold: "#5a6b86",
+  raise: "#E9967A",
+  allin: "#A3483B",
+  call: "#8FBC8B",
+  check: "#8FBC8B",
+  fold: "#6DA2C0",
 };
 export function actionLabel(a: TreeAction): string {
   switch (a.kind) {
