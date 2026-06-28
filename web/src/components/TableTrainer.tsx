@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { cardLabel, classify, suitOf, sortCardsDesc } from "../lib/cards";
-import type { SixMaxFile } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, openSizeBb, threeBetToBb, bbLabel } from "../lib/ranges";
+import { cardLabel, classify, suitOf, sortCardsDesc, parseHand } from "../lib/cards";
+import type { SixMaxFile, ClassExamples } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, openSizeBb, threeBetToBb, bbLabel, loadClassExamples } from "../lib/ranges";
 
 interface Props {
   file: SixMaxFile;
@@ -125,37 +125,78 @@ function pickScenario(file: SixMaxFile): Scenario {
   };
 }
 
+/** Pick a display class present in `table`, weighted by its population share.
+ * Restricted to classes that both have a solved row and have example holdings. */
+function pickWeightedClass(
+  file: SixMaxFile,
+  table: Record<string, Record<string, number>>,
+  ex: Record<string, string[]>
+): string | null {
+  const cands = file.classes
+    .map((c) => c.slug)
+    .filter((s) => Object.keys(table[s] ?? {}).length > 0 && (ex[s]?.length ?? 0) > 0);
+  if (!cands.length) return null;
+  const wsum = cands.reduce((a, s) => a + (file.class_weights[s] ?? 0), 0);
+  let r = Math.random() * (wsum > 0 ? wsum : cands.length);
+  for (const s of cands) {
+    r -= wsum > 0 ? file.class_weights[s] ?? 0 : 1;
+    if (r <= 0) return s;
+  }
+  return cands[cands.length - 1];
+}
+
+type Deal = { hand: number[]; slug: string; sc: Scenario };
+
+/** Deal a hand BY CLASS: pick a scenario, sample a class in its table weighted by
+ * population, then show a real example holding of that class for the active game.
+ * This classifies via the solver's own taxonomy (works for every variant) instead
+ * of mis-applying the 2-7 classifier to non-2-7 hands. */
+function dealForScenario(file: SixMaxFile, examples: ClassExamples): Deal {
+  const gameEx = examples[file.game ?? "deuce"] ?? {};
+  for (let i = 0; i < 12; i++) {
+    const sc = pickScenario(file);
+    const slug = pickWeightedClass(file, sc.table, gameEx);
+    if (slug) {
+      const list = gameEx[slug];
+      const hstr = list[Math.floor(Math.random() * list.length)];
+      const hand = parseHand(hstr);
+      if (hand) return { hand, slug, sc };
+    }
+  }
+  // Fallback (shouldn't happen): random deal classified the legacy way.
+  const sc = pickScenario(file);
+  const hand = deal();
+  return { hand, slug: classify(hand), sc };
+}
+
 export function TableTrainer({ file }: Props) {
-  const [hand, setHand] = useState<number[]>(() => deal());
-  const [sc, setSc] = useState<Scenario>(() => pickScenario(file));
+  const [examples, setExamples] = useState<ClassExamples | null>(null);
+  const [d, setD] = useState<Deal | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [rounds, setRounds] = useState(0);
 
-  const slug = classify(hand);
-  const freqs = sc.table[slug] ?? {};
-  const classLabel = file.classes.find((c) => c.slug === slug)?.label ?? slug;
+  useEffect(() => {
+    loadClassExamples().then(setExamples).catch(() => setExamples({}));
+  }, []);
 
   const next = useCallback(() => {
-    let h = deal();
-    let s = pickScenario(file);
-    let guard = 0;
-    while (Object.keys(s.table[classify(h)] ?? {}).length === 0 && guard < 30) {
-      h = deal();
-      s = pickScenario(file);
-      guard++;
-    }
-    setHand(h);
-    setSc(s);
+    if (!examples) return;
+    setD(dealForScenario(file, examples));
     setRevealed(false);
     setPicked(null);
-  }, [file]);
+  }, [file, examples]);
 
   useEffect(() => {
     next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file.format, file.depth_bb]);
+  }, [examples, file.format, file.depth_bb, file.game]);
+
+  if (!d) return <div className="loading">Loading…</div>;
+  const { hand, slug, sc } = d;
+  const freqs = sc.table[slug] ?? {};
+  const classLabel = file.classes.find((c) => c.slug === slug)?.label ?? slug;
 
   function pick(a: string) {
     if (revealed) return;
