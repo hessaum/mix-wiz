@@ -21,6 +21,13 @@ export const rankOf = (card: number) => (card >> 2) + 2; // card/4 + 2
 export const suitOf = (card: number) => card & 3;
 export const cardLabel = (card: number) => RANK_LABEL[rankOf(card)] + SUIT_LABEL[suitOf(card)];
 
+/** Sort numeric cards by rank, highest first (for descending L→R display). */
+export const sortCardsDesc = (cards: number[]): number[] =>
+  [...cards].sort((a, b) => rankOf(b) - rankOf(a));
+/** Sort string cards ("As", "Td", "7h") by rank, highest first. */
+export const sortCardStrDesc = (cards: string[]): string[] =>
+  [...cards].sort((a, b) => (RANK_CHARS[b[0]?.toUpperCase()] ?? 0) - (RANK_CHARS[a[0]?.toUpperCase()] ?? 0));
+
 /** Parse one card like "7h", "Td", "As" (case-insensitive). */
 export function parseCard(s: string): number | null {
   s = s.trim();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { classifyGame, parseHand, recommendedDraw, cardLabel, LOOKUP_GAMES } from "../lib/cards";
+import { classifyGame, parseHand, recommendedDraw, cardLabel, sortCardsDesc, LOOKUP_GAMES } from "../lib/cards";
 import type { RangeFile, SpotKey } from "../lib/ranges";
 import { SPOT_ACTIONS, SPOT_LABELS } from "../lib/ranges";
 
@@ -70,7 +70,7 @@ export function HandLookup({ range, spot, game }: Props) {
               <strong>
                 {draw.numDraw === 0
                   ? "stand pat"
-                  : `draw ${draw.numDraw} (pitch ${draw.discards.map(cardLabel).join(" ")})`}
+                  : `draw ${draw.numDraw} (pitch ${sortCardsDesc(draw.discards).map(cardLabel).join(" ")})`}
               </strong>
             </div>
           )}

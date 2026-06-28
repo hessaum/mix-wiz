@@ -59,6 +59,21 @@ export default function App() {
   const [fullHand, setFullHand] = useState<FullHandFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tableMode, setTableMode] = useState<TableMode>("hu");
+  // Card deck coloring: 4-color (default) or 2-color, persisted across sessions.
+  const [deck4, setDeck4] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("deckColors") !== "2";
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("deckColors", deck4 ? "4" : "2");
+    } catch {
+      /* storage unavailable */
+    }
+  }, [deck4]);
   const [sixManifest, setSixManifest] = useState<SixMaxManifest | null>(null);
   const [sixFile, setSixFile] = useState<SixMaxFile | null>(null);
   // multiplayer selectors
@@ -200,7 +215,7 @@ export default function App() {
   }, [trainerMode, fullHandGame, depth]);
 
   return (
-    <div className="app">
+    <div className={deck4 ? "app" : "app deck-2color"}>
       <header className="topbar">
         <div className="brand">
           <h1>
@@ -226,6 +241,14 @@ export default function App() {
             title="Card-removal-aware snowing (real-card MCCFR)"
           >
             Snow ❄
+          </button>
+        </div>
+        <div className="seg-toggle small deck-toggle" title="Card deck coloring">
+          <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
+            4-color
+          </button>
+          <button className={!deck4 ? "on" : ""} onClick={() => setDeck4(false)}>
+            2-color
           </button>
         </div>
       </header>

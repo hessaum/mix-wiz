@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { RangeFile, SpotKey, ClassExamples } from "../lib/ranges";
 import { SPOT_ACTIONS, loadClassExamples } from "../lib/ranges";
+import { sortCardStrDesc } from "../lib/cards";
 
 interface Props {
   range: RangeFile;
@@ -9,11 +10,14 @@ interface Props {
 }
 
 const SUIT_GLYPH: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
-const SUIT_COLOR: Record<string, string> = { c: "#9aa7bd", d: "#5aa0ff", h: "#ff6b81", s: "#e8edf5" };
+// CSS vars → respond to the 2-/4-color deck toggle on the app root.
+const SUIT_COLOR: Record<string, string> = {
+  c: "var(--suit-c)", d: "var(--suit-d)", h: "var(--suit-h)", s: "var(--suit-s)",
+};
 function Hand({ cards }: { cards: string }) {
   return (
     <span className="rc-hand">
-      {cards.split(/\s+/).map((c, i) => (
+      {sortCardStrDesc(cards.split(/\s+/)).map((c, i) => (
         <span key={i} style={{ color: SUIT_COLOR[c[1]] ?? "#e8edf5" }}>
           {c[0]}
           {SUIT_GLYPH[c[1]] ?? c[1]}

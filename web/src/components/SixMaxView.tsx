@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SixMaxFile, TreeNode, TreeAction, ClassExamples } from "../lib/ranges";
 import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, openPhrase, loadClassExamples } from "../lib/ranges";
 import { TableTrainer } from "./TableTrainer";
-import { parseHand, classifyGame, LOOKUP_GAMES } from "../lib/cards";
+import { parseHand, classifyGame, LOOKUP_GAMES, sortCardStrDesc } from "../lib/cards";
 
 interface Props {
   file: SixMaxFile;
@@ -633,11 +633,14 @@ function TreeWalk({ file }: { file: SixMaxFile }) {
 
 // Render a space-separated card string ("8s 7h 6d 3c 2s") as compact colored cards.
 const SUIT_GLYPH: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
-const SUIT_COLOR: Record<string, string> = { c: "#9aa7bd", d: "#5aa0ff", h: "#ff6b81", s: "#e8edf5" };
+// CSS vars → respond to the 2-/4-color deck toggle on the app root.
+const SUIT_COLOR: Record<string, string> = {
+  c: "var(--suit-c)", d: "var(--suit-d)", h: "var(--suit-h)", s: "var(--suit-s)",
+};
 function Hand({ cards }: { cards: string }) {
   return (
     <span className="gw-hand">
-      {cards.split(/\s+/).map((c, i) => {
+      {sortCardStrDesc(cards.split(/\s+/)).map((c, i) => {
         const r = c[0];
         const s = c[1];
         return (

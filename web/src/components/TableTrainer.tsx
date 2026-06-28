@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { cardLabel, classify, suitOf } from "../lib/cards";
+import { cardLabel, classify, suitOf, sortCardsDesc } from "../lib/cards";
 import type { SixMaxFile } from "../lib/ranges";
 import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, openSizeBb, threeBetToBb, bbLabel } from "../lib/ranges";
 
@@ -8,7 +8,9 @@ interface Props {
 }
 
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
-const SUIT_CLR = ["#9aa7bd", "#5aa0ff", "#ff6b81", "#e8edf5"];
+// Suit index 0=c,1=d,2=h,3=s — colors come from CSS vars so the 2-/4-color deck
+// toggle (.deck-2color on the app root) recolors every card display at once.
+const SUIT_CLR = ["var(--suit-c)", "var(--suit-d)", "var(--suit-h)", "var(--suit-s)"];
 
 // GTO-Wizard action palette (warm raises, sage call, blue fold, brick all-in).
 const ACT_CLR: Record<string, string> = {
@@ -219,7 +221,7 @@ export function TableTrainer({ file }: Props) {
                   )}
                   {isHero && (
                     <div className="tt-hole">
-                      {hand.map((c) => (
+                      {sortCardsDesc(hand).map((c) => (
                         <span key={c} className="tt-card" style={{ color: SUIT_CLR[suitOf(c)] }}>
                           {cardLabel(c)[0]}
                           {SUIT_SYM[suitOf(c)]}

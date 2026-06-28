@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { cardLabel, classify, suitOf } from "../lib/cards";
+import { cardLabel, classify, suitOf, sortCardsDesc } from "../lib/cards";
 import type { RangeFile, SpotKey } from "../lib/ranges";
 import { SPOT_ACTIONS, SPOT_LABELS } from "../lib/ranges";
 
@@ -41,7 +41,8 @@ function decisionWeight(freqs: Record<string, number>, keys: string[]): number {
 }
 
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
-const SUIT_CLR = ["#9aa7bd", "#5aa0ff", "#ff6b81", "#e8edf5"];
+// Colors from CSS vars so the 2-/4-color deck toggle recolors cards globally.
+const SUIT_CLR = ["var(--suit-c)", "var(--suit-d)", "var(--suit-h)", "var(--suit-s)"];
 
 export function Quiz({ range, spot }: Props) {
   const actions = SPOT_ACTIONS[spot];
@@ -136,7 +137,7 @@ export function Quiz({ range, spot }: Props) {
       </div>
 
       <div className="cards">
-        {hand.map((c) => (
+        {sortCardsDesc(hand).map((c) => (
           <div key={c} className="card-face" style={{ color: SUIT_CLR[suitOf(c)] }}>
             <span>{cardLabel(c)[0]}</span>
             <span className="suit">{SUIT_SYM[suitOf(c)]}</span>
