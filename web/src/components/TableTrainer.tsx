@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { cardLabel, classify, suitOf } from "../lib/cards";
 import type { SixMaxFile } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, openSizeBb, threeBetToBb, bbLabel } from "../lib/ranges";
 
 interface Props {
   file: SixMaxFile;
@@ -31,13 +31,13 @@ function deal(): number[] {
   return h;
 }
 
-// Pot before the hero acts, consistent with the displayed action labels (open 2.0,
-// 3-bet 5.0) and blind/ante structure (SB 0.5 / BB 1.0, MTT adds a 1bb ante).
-function potBb(kind: Scenario["kind"], format: string): number {
+// Pot before the hero acts, consistent with the scenario's actual per-position
+// open/3-bet sizes and blind/ante structure (SB 0.5 / BB 1.0, MTT adds a 1bb ante).
+function potBb(sc: Scenario, format: string): number {
   const base = 0.5 + 1.0 + (format === "mtt" ? 1.0 : 0.0); // SB + BB + ante
-  if (kind === "rfi") return base;
-  if (kind === "defend") return base + 2.0; // + open
-  return base + 2.0 + 5.0; // vs-3bet: + open + 3-bet
+  if (sc.kind === "rfi") return base;
+  if (sc.kind === "defend") return base + (sc.openTo ?? 2.0); // + open
+  return base + (sc.openTo ?? 2.0) + (sc.threeBetTo ?? 5.0); // vs-3bet: + open + 3-bet
 }
 
 interface Scenario {
@@ -48,6 +48,8 @@ interface Scenario {
   kind: "rfi" | "defend" | "vs3bet";
   opener?: string;
   threebettor?: string;
+  openTo?: number; // actual opener raise-to (bb), per position
+  threeBetTo?: number; // actual 3-bet raise-to (bb)
 }
 
 function pickScenario(file: SixMaxFile): Scenario {
@@ -71,22 +73,31 @@ function pickScenario(file: SixMaxFile): Scenario {
     const [opener, hero] = key.split("_v_");
     const oIdx = order.indexOf(opener);
     const hIdx = order.indexOf(hero);
+    const openTo = openSizeBb(file, opener) ?? 2.0;
+    const openLabel = bbLabel(openTo, file.depth_bb);
     const actions: Scenario["actions"] = [];
     for (let i = 0; i < hIdx; i++) {
-      if (i === oIdx) actions.push({ seat: order[i], label: "Raise 2.0", tone: "raise" });
+      if (i === oIdx)
+        actions.push({ seat: order[i], label: openLabel === "all-in" ? "All-in" : `Raise ${openLabel}`, tone: "raise" });
       else actions.push({ seat: order[i], label: "Fold", tone: "fold" });
     }
-    return { hero, actions, table: file.vs_open[key], acts: RESPONSE_ACTIONS, kind: "defend", opener };
+    return { hero, actions, table: file.vs_open[key], acts: RESPONSE_ACTIONS, kind: "defend", opener, openTo };
   }
   // vs-3bet: hero = opener, faces a 3-bet from the 3-bettor (BB), now acts
   const key = vs3Keys[Math.floor(Math.random() * vs3Keys.length)];
   const [hero, threebettor] = key.split("_v_");
   const hIdx = order.indexOf(hero);
   const tIdx = order.indexOf(threebettor);
+  const openTo = openSizeBb(file, hero) ?? 2.0;
+  const threeBetTo = threeBetToBb(file, hero, threebettor) ?? 5.0;
+  const openLabel = bbLabel(openTo, file.depth_bb);
+  const tbLabel = bbLabel(threeBetTo, file.depth_bb);
   const actions: Scenario["actions"] = [];
   for (let i = 0; i < order.length; i++) {
-    if (i === hIdx) actions.push({ seat: order[i], label: "Raise 2.0", tone: "raise" });
-    else if (i === tIdx) actions.push({ seat: order[i], label: "3-bet 5.0", tone: "raise" });
+    if (i === hIdx)
+      actions.push({ seat: order[i], label: openLabel === "all-in" ? "All-in" : `Raise ${openLabel}`, tone: "raise" });
+    else if (i === tIdx)
+      actions.push({ seat: order[i], label: tbLabel === "all-in" ? "3-bet all-in" : `3-bet ${tbLabel}`, tone: "raise" });
     else if (i < tIdx) actions.push({ seat: order[i], label: "Fold", tone: "fold" });
   }
   return {
@@ -97,6 +108,8 @@ function pickScenario(file: SixMaxFile): Scenario {
     kind: "vs3bet",
     opener: hero,
     threebettor,
+    openTo,
+    threeBetTo,
   };
 }
 
@@ -169,7 +182,7 @@ export function TableTrainer({ file }: Props) {
         <div className="tt-table-wrap">
           <div className="tt-table">
             <div className="tt-pot">
-              pot {potBb(sc.kind, file.format).toFixed(1)} bb
+              pot {potBb(sc, file.format).toFixed(1)} bb
               <span className="muted small"> · {file.depth_bb}bb deep</span>
             </div>
             {file.positions.map((p) => {
@@ -216,8 +229,8 @@ export function TableTrainer({ file }: Props) {
             {sc.kind === "rfi"
               ? `You are ${sc.hero}, first to act.`
               : sc.kind === "defend"
-              ? `${sc.opener} opens to 2.0. You are ${sc.hero}.`
-              : `You (${sc.hero}) opened; ${sc.threebettor} 3-bet to 5.0. Action?`}{" "}
+              ? `${sc.opener} ${bbLabel(sc.openTo ?? 2.0, file.depth_bb) === "all-in" ? "jams" : `opens to ${bbLabel(sc.openTo ?? 2.0, file.depth_bb)}`}. You are ${sc.hero}.`
+              : `You (${sc.hero}) opened to ${bbLabel(sc.openTo ?? 2.0, file.depth_bb)}; ${sc.threebettor} 3-bet to ${bbLabel(sc.threeBetTo ?? 5.0, file.depth_bb)}. Action?`}{" "}
             <span className="muted">— holding a {classLabel}</span>
           </div>
           <div className="tt-actions">

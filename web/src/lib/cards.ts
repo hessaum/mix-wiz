@@ -168,6 +168,70 @@ export function classify(hand: number[]): ClassSlug {
   return "draw3_plus";
 }
 
+// ---- A-5 (Ace-to-Five) classifier — faithful port of crates/.../games/a5.rs ----
+// Ace plays LOW; straights & flushes don't count, so any no-pair hand is a made low
+// ranked by its (ace-low) high card.
+const aceLow = (card: number) => {
+  const r = rankOf(card);
+  return r === 14 ? 1 : r;
+};
+/** High card (ace-low) of a no-pair made low, or null if the hand is paired. */
+function madeLowHighA5(hand: number[]): number | null {
+  const seen = new Array(15).fill(false);
+  let hi = 0;
+  for (const c of hand) {
+    const v = aceLow(c);
+    if (seen[v]) return null;
+    seen[v] = true;
+    if (v > hi) hi = v;
+  }
+  return hi;
+}
+/** Smallest achievable made-low high card (ace-low) drawing exactly `k` cards. */
+function bestLowHighA5(hand: number[], k: number): number | null {
+  const live = liveDeck(hand);
+  let best: number | null = null;
+  forEachCombo(hand, k, (discard) => {
+    if (best === 5) return; // wheel — can't do better
+    const kept = hand.filter((c) => !discard.includes(c));
+    forEachCombo(live, k, (draw) => {
+      const hi = madeLowHighA5(kept.concat(draw));
+      if (hi !== null) best = best === null ? hi : Math.min(best, hi);
+    });
+  });
+  return best;
+}
+/** Classify a 5-card hand into the A-5 display classes (matches the Rust solver). */
+export function classifyA5(hand: number[]): string {
+  const m = madeLowHighA5(hand);
+  if (m !== null) {
+    if (m <= 6) return "pat6";
+    if (m === 7) return "pat7";
+    if (m === 8) return "pat8";
+    if (m === 9) return "pat9";
+    if (m === 10) return "pat10";
+    // J+ made low falls through and is treated as a draw
+  }
+  const b1 = bestLowHighA5(hand, 1);
+  if (b1 !== null && b1 <= 6) return "draw1_6";
+  if (b1 === 7) return "draw1_7";
+  if (b1 === 8) return "draw1_8";
+  if (b1 === 9 || b1 === 10) return "draw1_rough";
+  const b2 = bestLowHighA5(hand, 2);
+  if (b2 !== null && b2 <= 7) return "draw2_strong";
+  if (b2 === 8 || b2 === 9 || b2 === 10) return "draw2_weak";
+  return "draw3_plus";
+}
+
+/** Game-aware classification. Returns the solver class slug, or null if the game's
+ * classifier isn't ported to the browser yet (2-7 and A-5 are). */
+export function classifyGame(hand: number[], game: string): string | null {
+  if (game === "deuce") return classify(hand);
+  if (game === "a5") return classifyA5(hand);
+  return null;
+}
+export const LOOKUP_GAMES = ["deuce", "a5"];
+
 // Benchmark hand 9-7-5-4-2 (no-pair nine), matching the Rust draw policy.
 const BENCHMARK = eval5([
   (9 - 2) * 4 + 0, (7 - 2) * 4 + 1, (5 - 2) * 4 + 2, (4 - 2) * 4 + 3, (2 - 2) * 4 + 0,

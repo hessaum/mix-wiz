@@ -56,6 +56,13 @@ fn main() {
             args.get(2).map(|s| s.as_str()).unwrap_or("ranges"),
         ),
         "class-examples" => class_examples(args.get(1).map(|s| s.as_str()).unwrap_or("web/public/ranges")),
+        "classify" => classify(
+            args.get(1).map(|s| s.as_str()).unwrap_or("deuce"),
+            args.get(2).map(|s| s.as_str()).unwrap_or(""),
+        ),
+        "open-sizing" => open_sizing(&args),
+        "open-sizing-sweep" => open_sizing_sweep(&args),
+        "sixmax-deploy" => sixmax_deploy(&args),
         "fullhand" => fullhand(
             args.get(1).map(|s| s.as_str()).unwrap_or("all"),
             parse_iters(args.get(2)),
@@ -455,6 +462,272 @@ fn solve_variant(slug: &str, iters: u64) {
     println!("wrote ranges/{slug}_*.json + {slug}_manifest.json");
 }
 
+/// Classify a concrete 5-card hand into its solve pre-bucket + display class for a
+/// given game — maps a real broadcast hand onto the solved strategy tables.
+/// Usage: deuce classify <game> "9s 7c 5d 4s 3h"
+fn classify(slug: &str, hand_str: &str) {
+    let game = mp_game_by_slug(slug);
+    let cards = deuce_eval::parse_cards(hand_str).unwrap_or_else(|e| {
+        eprintln!("bad hand '{hand_str}': {e}");
+        std::process::exit(1);
+    });
+    if cards.len() != 5 {
+        eprintln!("need exactly 5 cards, got {}", cards.len());
+        std::process::exit(1);
+    }
+    let h = [cards[0], cards[1], cards[2], cards[3], cards[4]];
+    let pre = game.pre_bucket(h);
+    let disp = game.pre_to_display(pre);
+    let classes = game.display_classes();
+    let out = serde_json::json!({
+        "game": slug,
+        "hand": hand_str,
+        "pre_bucket": pre,
+        "display_index": disp,
+        "class_slug": classes[disp].0,
+        "class_label": classes[disp].1,
+        "natural_draw": game.natural_draw(pre),
+    });
+    println!("{}", serde_json::to_string(&out).unwrap());
+}
+
+/// DEPLOY the winning per-position open sizes (from ranges/open_sizing.json) into the
+/// shipped 2-7 multiway dataset: re-solve cash 6/7/8-max + MTT 6/7-max with each seat
+/// opening to its single GTO size (+ jam), full export (rfi/responses/tree/trainer),
+/// write to ranges/ and web/public/ranges/, and remove the out-of-scope MTT 8-max.
+/// Usage: deuce sixmax-deploy [iters]
+fn sixmax_deploy(args: &[String]) {
+    use deuce_sixmax::{position_names, BucketTable, MAX_SEATS};
+    use rayon::prelude::*;
+    let iters = parse_iters(args.get(1)).max(25_000_000);
+    let oj: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string("ranges/open_sizing.json")
+            .expect("ranges/open_sizing.json missing — run `deuce open-sizing-sweep` first"),
+    )
+    .expect("parse open_sizing.json");
+    let game = mp_game_by_slug("deuce");
+    eprintln!("building deuce bucket table...");
+    let table = BucketTable::build_for(game.as_ref());
+
+    // per-seat winning open size for a spot (the highest-frequency size in the sweep).
+    let size_for = |fmt: Format, seats: usize, depth: u32| -> [f64; MAX_SEATS] {
+        let key = format!("{}_{seats}max_{depth}bb", fmt.slug());
+        let mut out = [0.0f64; MAX_SEATS];
+        if let Some(obj) = oj.get(&key) {
+            for (i, pos) in position_names(seats).iter().enumerate() {
+                if let Some(mix) = obj.get(pos).and_then(|p| p.get("mix")).and_then(|m| m.as_array()) {
+                    let mut best = ("", -1.0f64);
+                    for e in mix {
+                        let sz = e.get("size").and_then(|x| x.as_str()).unwrap_or("");
+                        let f = e.get("freq").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                        if f > best.1 {
+                            best = (sz, f);
+                        }
+                    }
+                    out[i] = match best.0 {
+                        "2bb" => 2.0,
+                        "3bb" => 3.0,
+                        "jam" => depth as f64,
+                        _ => 2.0,
+                    };
+                }
+            }
+        }
+        out
+    };
+
+    let mut jobs: Vec<(Format, usize, u32)> = Vec::new();
+    for &s in &[6usize, 7, 8] {
+        for &d in CASH_DEPTHS.iter() {
+            jobs.push((Format::Cash, s, d));
+        }
+    }
+    for &s in &[6usize, 7] {
+        for &d in MTT_DEPTHS.iter() {
+            jobs.push((Format::Mtt, s, d));
+        }
+    }
+    std::fs::create_dir_all("web/public/ranges").ok();
+    eprintln!("deploying open sizes — re-solving {} spots ({iters} iters each)...", jobs.len());
+    let keys: Vec<String> = jobs
+        .par_iter()
+        .map(|&(fmt, seats, depth)| {
+            let sizes = size_for(fmt, seats, depth);
+            // preserve the post-draw overlay on the deep 6-max spots (sixmax-postdraw scope).
+            let post = seats == 6
+                && ((fmt == Format::Cash && (depth == 100 || depth == 50)) || (fmt == Format::Mtt && depth == 100));
+            let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, &table, iters, post, sizes);
+            let key = format!("deuce_{seats}max_{}_{}bb", fmt.slug(), depth);
+            let json = serde_json::to_string(&f).unwrap();
+            std::fs::write(format!("ranges/sixmax_{key}.json"), &json).unwrap();
+            std::fs::write(format!("web/public/ranges/sixmax_{key}.json"), &json).unwrap();
+            let opens: Vec<String> = position_names(seats).iter().take(seats - 1).enumerate()
+                .map(|(i, p)| {
+                    let lab = if (sizes[i] - depth as f64).abs() < 1e-6 { "jam".to_string() } else { format!("{:.0}bb", sizes[i]) };
+                    format!("{p} {lab}")
+                })
+                .collect();
+            println!("{key}:  [{}]  (post-draw: {post})", opens.join(" · "));
+            key
+        })
+        .collect();
+
+    // remove the out-of-scope MTT 8-max solves from both dirs and the manifests.
+    for d in MTT_DEPTHS.iter() {
+        for dir in &["ranges", "web/public/ranges"] {
+            std::fs::remove_file(format!("{dir}/sixmax_deuce_8max_mtt_{d}bb.json")).ok();
+        }
+    }
+    for dir in &["ranges", "web/public/ranges"] {
+        let p = format!("{dir}/sixmax_manifest.json");
+        if let Ok(s) = std::fs::read_to_string(&p) {
+            if let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&s) {
+                if let Some(arr) = v.get_mut("spots").and_then(|x| x.as_array_mut()) {
+                    arr.retain(|x| x.as_str().map(|k| !k.starts_with("deuce_8max_mtt_")).unwrap_or(true));
+                }
+                std::fs::write(&p, serde_json::to_string_pretty(&v).unwrap()).ok();
+            }
+        }
+    }
+    eprintln!("\ndeployed {} spots; removed MTT 8-max; manifests updated", keys.len());
+}
+
+/// Full open-sizing sweep: 2-7 cash 6/7/8-max (all cash depths) + MTT 6/7-max (all
+/// MTT depths). Builds the bucket table once, solves every spot in parallel (each
+/// with the 2bb/3bb/jam open candidates), and reports the GTO-preferred open size per
+/// position. Writes ranges/open_sizing.json. Usage: deuce open-sizing-sweep [iters]
+fn open_sizing_sweep(args: &[String]) {
+    use deuce_sixmax::{open_size_distribution, BucketTable, SixMaxConfig, SixMaxSolver};
+    use rayon::prelude::*;
+    let iters = parse_iters(args.get(1)).max(25_000_000);
+    let game = mp_game_by_slug("deuce");
+    eprintln!("building deuce bucket table...");
+    let table = BucketTable::build_for(game.as_ref());
+    let mut jobs: Vec<(Format, usize, u32)> = Vec::new();
+    for &s in &[6usize, 7, 8] {
+        for &d in CASH_DEPTHS.iter() {
+            jobs.push((Format::Cash, s, d));
+        }
+    }
+    for &s in &[6usize, 7] {
+        for &d in MTT_DEPTHS.iter() {
+            jobs.push((Format::Mtt, s, d));
+        }
+    }
+    eprintln!("solving {} open-sizing spots in parallel ({iters} iters each)...", jobs.len());
+    let results: Vec<(Format, usize, u32, Vec<deuce_sixmax::OpenSizing>)> = jobs
+        .par_iter()
+        .map(|&(fmt, seats, depth)| {
+            let cfg = SixMaxConfig::new(fmt, seats, depth).with_max_in(3);
+            let mut solver = SixMaxSolver::new(cfg, game.as_ref());
+            let seed = 0x0517_5121u64 ^ ((seats as u64) << 40) ^ ((depth as u64) << 8) ^ (fmt as u64);
+            solver.solve(&table, iters, seed);
+            (fmt, seats, depth, open_size_distribution(&solver, &table))
+        })
+        .collect();
+    let lbl = |sz: f64, eff: f64| {
+        if (sz - eff).abs() < 1e-6 { "jam".to_string() } else { format!("{:.0}bb", sz) }
+    };
+    // console table: dominant size per position, grouped by format+seats
+    let mut json = serde_json::Map::new();
+    for fmt in [Format::Cash, Format::Mtt] {
+        for seats in [6usize, 7, 8] {
+            let mut spots: Vec<&(Format, usize, u32, Vec<deuce_sixmax::OpenSizing>)> =
+                results.iter().filter(|r| r.0 == fmt && r.1 == seats).collect();
+            if spots.is_empty() { continue; }
+            spots.sort_by_key(|r| std::cmp::Reverse(r.2));
+            println!("\n=== {} {seats}-max — GTO standard open size per position ===", fmt.slug().to_uppercase());
+            for (_, _, depth, dist) in spots.iter().map(|r| (&r.0, &r.1, r.2, &r.3)) {
+                let eff = depth as f64;
+                let cells: Vec<String> = dist.iter().map(|d| {
+                    let opened: f64 = d.size_freq.iter().sum();
+                    if opened < 0.01 { return format!("{}:—", d.position); }
+                    let (bi, bf) = d.size_freq.iter().enumerate()
+                        .fold((0usize, 0.0f64), |(bi, bf), (i, &f)| if f > bf { (i, f) } else { (bi, bf) });
+                    format!("{}:{}({:.0}%)", d.position, lbl(d.sizes_bb[bi], eff), bf / opened * 100.0)
+                }).collect();
+                println!("  {depth:>3}bb:  {}", cells.join("  "));
+                // json
+                let key = format!("{}_{seats}max_{depth}bb", fmt.slug());
+                let obj: serde_json::Map<String, serde_json::Value> = dist.iter().map(|d| {
+                    let opened: f64 = d.size_freq.iter().sum();
+                    let (bi, _) = d.size_freq.iter().enumerate()
+                        .fold((0usize, 0.0f64), |(bi, bf), (i, &f)| if f > bf { (i, f) } else { (bi, bf) });
+                    let dom = if opened < 0.01 { "fold".to_string() } else { lbl(d.sizes_bb[bi], eff) };
+                    let mix: Vec<serde_json::Value> = d.sizes_bb.iter().zip(&d.size_freq)
+                        .map(|(sz, f)| serde_json::json!({"size": lbl(*sz, eff), "freq": (f*10000.0).round()/10000.0})).collect();
+                    (d.position.clone(), serde_json::json!({
+                        "dominant": dom, "open_pct": (opened*1000.0).round()/10.0,
+                        "fold_pct": (d.fold_freq*1000.0).round()/10.0, "mix": mix }))
+                }).collect();
+                json.insert(key, serde_json::Value::Object(obj));
+            }
+        }
+    }
+    std::fs::create_dir_all("ranges").ok();
+    std::fs::write("ranges/open_sizing.json", serde_json::to_string_pretty(&json).unwrap()).ok();
+    eprintln!("\nwrote ranges/open_sizing.json ({} spots)", results.len());
+}
+
+/// Solve a multiway spot (with the open-jam candidate added) and report each
+/// opening position's GTO-preferred open size, to find the single best standard
+/// size per position/depth. Usage: deuce open-sizing <game> <cash|mtt> <depth> <seats> [iters]
+fn open_sizing(args: &[String]) {
+    use deuce_sixmax::{open_size_distribution, BucketTable, SixMaxConfig, SixMaxSolver};
+    let slug = args.get(1).map(|s| s.as_str()).unwrap_or("deuce");
+    let format = parse_format(args.get(2).map(|s| s.as_str()).unwrap_or("cash"));
+    let depth: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100);
+    let seats: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(6);
+    let iters = parse_iters(args.get(5)).max(20_000_000);
+    let game = mp_game_by_slug(slug);
+    let table = BucketTable::build_for(game.as_ref());
+    let cfg = SixMaxConfig::new(format, seats, depth).with_max_in(3);
+    let mut solver = SixMaxSolver::new(cfg, game.as_ref());
+    solver.solve(&table, iters, 0x0517_5121u64 ^ depth as u64);
+    let dist = open_size_distribution(&solver, &table);
+    let lbl = |sz: f64| {
+        if (sz - cfg.eff).abs() < 1e-6 {
+            "jam".to_string()
+        } else {
+            format!("{:.1}bb", sz)
+        }
+    };
+    println!(
+        "{slug} {seats}-max {} {depth}bb — GTO open sizing (candidates: 2bb / 3bb / jam)",
+        format.slug()
+    );
+    for d in &dist {
+        let opened: f64 = d.size_freq.iter().sum();
+        let parts: Vec<String> = d
+            .sizes_bb
+            .iter()
+            .zip(&d.size_freq)
+            .map(|(sz, f)| format!("{} {:.0}%", lbl(*sz), f * 100.0))
+            .collect();
+        // dominant size *among the hands that open*
+        let (bi, bf) = d
+            .size_freq
+            .iter()
+            .enumerate()
+            .fold((0usize, 0.0f64), |(bi, bf), (i, &f)| if f > bf { (i, f) } else { (bi, bf) });
+        let dom = if opened < 0.01 {
+            "—".to_string()
+        } else {
+            let share = if opened > 0.0 { bf / opened * 100.0 } else { 0.0 };
+            format!("{} ({:.0}% of opens)", lbl(d.sizes_bb[bi]), share)
+        };
+        println!(
+            "  {:<5} open {:>4.0}%  [{}]  limp {:.0}%  fold {:.0}%   ->  {}",
+            d.position,
+            opened * 100.0,
+            parts.join(" · "),
+            d.limp_freq * 100.0,
+            d.fold_freq * 100.0,
+            dom
+        );
+    }
+}
+
 /// Solve a spot, then certify it with the per-seat best-response ε-Nash gap.
 /// Usage: deuce sixmax-exploit <game> <cash|mtt> <depth> <seats> [iters]
 fn sixmax_exploit(args: &[String]) {
@@ -516,7 +789,7 @@ fn sixmax_one(args: &[String]) {
     let game = mp_game_by_slug(slug);
     std::fs::create_dir_all("ranges").ok();
     let table = BucketTable::build_for(game.as_ref());
-    let f = sixmax_export::export_sixmax(game.as_ref(), format, seats, depth, &table, iters, false);
+    let f = sixmax_export::export_sixmax(game.as_ref(), format, seats, depth, &table, iters, false, [0.0; deuce_sixmax::MAX_SEATS]);
     let key = format!("{slug}_{seats}max_{}_{}bb", format.slug(), depth);
     std::fs::write(
         format!("ranges/sixmax_{key}.json"),
@@ -586,7 +859,7 @@ fn sixmax_postdraw(iters_arg: u64, outdir: &str, game_filter: Option<&str>, post
         let slug = games[gi];
         let game = mp_game_by_slug(slug);
         let table = &tables[gi].1;
-        let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters, post_draw);
+        let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters, post_draw, [0.0; deuce_sixmax::MAX_SEATS]);
         let key = format!("{slug}_{seats}max_{}_{}bb", fmt.slug(), depth);
         std::fs::write(
             format!("{outdir}/sixmax_{key}.json"),
@@ -657,7 +930,7 @@ fn sixmax_multi(iters_arg: u64, seat_counts: &[usize], game_filter: Option<&str>
             let slug = games[gi];
             let game = mp_game_by_slug(slug);
             let table = &tables[gi].1;
-            let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters, false);
+            let f = sixmax_export::export_sixmax(game.as_ref(), fmt, seats, depth, table, iters, false, [0.0; deuce_sixmax::MAX_SEATS]);
             let key = format!("{slug}_{seats}max_{}_{}bb", fmt.slug(), depth);
             std::fs::write(
                 format!("ranges/sixmax_{key}.json"),

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SixMaxFile, TreeNode, ClassExamples } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, loadClassExamples } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, openPhrase, loadClassExamples } from "../lib/ranges";
 import { TableTrainer } from "./TableTrainer";
+import { parseHand, classifyGame, LOOKUP_GAMES } from "../lib/cards";
 
 interface Props {
   file: SixMaxFile;
@@ -116,6 +117,8 @@ export function SixMaxView({ file }: Props) {
   return (
     <div className="gw">
       <ViewTabs view={view} setView={setView} hasTree={!!file.tree} />
+
+      <MpHandLookup file={file} />
 
       {/* position strip — each seat's summary, selected highlighted, all clickable */}
       <div className="gw-seats">
@@ -277,15 +280,73 @@ export function SixMaxView({ file }: Props) {
   );
 }
 
+/** Exact-hand RAISE/FOLD solver: type a 5-card hand, see the GTO open decision at
+ * every seat (and its defense vs the last open). Classifies the hand the same way
+ * the solver buckets it. Ported classifiers: 2-7 and A-5. */
+const DEFAULT_HAND: Record<string, string> = { deuce: "8s 6d 4c 3h 2s", a5: "7s 5d 4c 3h 2s" };
+function MpHandLookup({ file }: { file: SixMaxFile }) {
+  const game = file.game ?? "deuce";
+  const supported = LOOKUP_GAMES.includes(game);
+  const [input, setInput] = useState(DEFAULT_HAND[game] ?? "8s 6d 4c 3h 2s");
+  const hand = parseHand(input);
+  const slug = hand && supported ? classifyGame(hand, game) : null;
+  const ci = slug ? file.classes.find((c) => c.slug === slug) : null;
+  const openers = file.positions.filter((p) => file.rfi[p]);
+
+  return (
+    <div className="mp-lookup">
+      <div className="mp-lookup-head">
+        <span>Raise / fold — your exact hand</span>
+        {ci && <span className="mp-lookup-class">{ci.label}</span>}
+      </div>
+      <div className="mp-lookup-row">
+        <input
+          className="hand-input"
+          value={input}
+          spellCheck={false}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="e.g. 8s 6d 4c 3h 2s"
+        />
+        {!supported && (
+          <span className="muted small">
+            exact-hand lookup is available for 2-7 and A-5 — for other variants use the per-class chart below
+          </span>
+        )}
+        {supported && !hand && (
+          <span className="muted small">enter 5 distinct cards (ranks 2-9,T,J,Q,K,A · suits c,d,h,s)</span>
+        )}
+      </div>
+      {ci && (
+        <div className="mp-verdicts">
+          {openers.map((p) => {
+            const open = file.rfi[p]?.[slug!]?.["open"] ?? 0;
+            const raise = open >= 0.5;
+            const mixed = open > 0.005 && open < 0.995;
+            return (
+              <div key={p} className={`mp-verdict ${raise ? "raise" : "fold"}`} title={`${p} RFI`}>
+                <span className="mp-verdict-pos">{p}</span>
+                <span className="mp-verdict-act">{raise ? "RAISE" : "FOLD"}</span>
+                <span className="mp-verdict-pct">
+                  {(open * 100).toFixed(0)}%{mixed ? " mix" : ""}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Human-readable action line for the selected spot (GTO-Wizard chip-bar analogue). */
 function describeLine(line: "rfi" | string, pos: string, file: SixMaxFile): string {
   if (line === "rfi") return `${pos} first to act (everyone before folds) — opening range`;
   if (line.endsWith("_3bet")) {
     const bb = file.positions[file.positions.length - 1];
-    return `${pos} opens 2.5 · folds to ${bb} · ${bb} 3-bets to 6.25 · ${pos} to act`;
+    return `${pos} ${openPhrase(file, pos)} · folds to ${bb} · ${bb} 3-bets · ${pos} to act`;
   }
   const opener = line.split("_v_")[0];
-  return `${opener} opens 2.5 · folds to ${pos} · ${pos} to act`;
+  return `${opener} ${openPhrase(file, opener)} · folds to ${pos} · ${pos} to act`;
 }
 
 function ViewTabs({

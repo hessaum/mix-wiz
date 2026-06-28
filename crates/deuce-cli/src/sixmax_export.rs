@@ -4,7 +4,7 @@
 use deuce_game::{Format, Game};
 use deuce_sixmax::{
     enumerate_pruned, exploitability_seq, node_history, position_names, rfi_history,
-    vs_open_history, BucketTable, SixMaxConfig, SixMaxSolver, A_FOLD, A_RAISE,
+    vs_open_history, BucketTable, SixMaxConfig, SixMaxSolver, A_FOLD, A_RAISE, MAX_SEATS,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -206,10 +206,12 @@ pub fn export_sixmax(
     table: &BucketTable,
     iters: u64,
     post_draw: bool,
+    open_sizes: [f64; MAX_SEATS],
 ) -> SixMaxFile {
     let cfg = SixMaxConfig::new(format, seats, depth)
         .with_max_in(3)
-        .with_post_draw(post_draw);
+        .with_post_draw(post_draw)
+        .with_open_sizes(open_sizes);
     let mut solver = SixMaxSolver::new(cfg, game);
     solver.solve(table, iters, 0x5152_2752 ^ (depth as u64) ^ ((seats as u64) << 40));
 

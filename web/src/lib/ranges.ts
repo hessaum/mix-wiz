@@ -119,7 +119,7 @@ export const HU_BET_SIZES: BetSize[] = [
   { label: "Post-draw bet", value: "75% pot" },
 ];
 export const MP_BET_SIZES: BetSize[] = [
-  { label: "Open", value: "2.0 or 3.0 bb" },
+  { label: "Open", value: "per position: 2 or 3 bb (or jam short)" },
   { label: "3-bet", value: "2.5× or 3.5× prior" },
   { label: "4-bet", value: "2.5× prior" },
   { label: "5-bet", value: "all-in" },
@@ -283,6 +283,76 @@ export function actionLabel(a: TreeAction): string {
     case "allin": return `All-in ${a.size_bb}`;
     default: return a.kind;
   }
+}
+
+/** The open (RFI) raise size in bb for a position, read from the action tree.
+ * Walks the all-fold line to the node where `pos` first acts and returns its
+ * raise (or jam) size. Returns null if the spot has no tree. */
+export function openSizeBb(file: SixMaxFile, pos: string): number | null {
+  const tree = file.tree;
+  const root = file.tree_root;
+  if (!tree || root == null) return null;
+  const seatIdx = file.positions.indexOf(pos);
+  let id: string | undefined = root;
+  for (let i = 0; i < file.seats + 2 && id != null; i++) {
+    const node: TreeNode | undefined = tree[id];
+    if (!node) break;
+    if (node.seat === seatIdx) {
+      const r: TreeAction | undefined = node.actions.find((a) => a.kind === "raise");
+      if (r) return r.size_bb;
+      const j: TreeAction | undefined = node.actions.find((a) => a.kind === "allin");
+      return j ? j.size_bb : null;
+    }
+    const fold: TreeAction | undefined = node.actions.find((a) => a.kind === "fold");
+    if (!fold) break;
+    id = fold.to;
+  }
+  return null;
+}
+/** The 3-bet "to" amount in bb for a (opener, 3-bettor) pair, read from the tree.
+ * Walks: fold to opener, opener raises, fold to 3-bettor, 3-bettor raises. */
+export function threeBetToBb(file: SixMaxFile, opener: string, threebettor: string): number | null {
+  const tree = file.tree;
+  const root = file.tree_root;
+  if (!tree || root == null) return null;
+  const oIdx = file.positions.indexOf(opener);
+  const tIdx = file.positions.indexOf(threebettor);
+  let id: string | undefined = root;
+  let opened = false;
+  for (let i = 0; i < file.seats * 2 + 2 && id != null; i++) {
+    const node: TreeNode | undefined = tree[id];
+    if (!node) break;
+    if (!opened && node.seat === oIdx) {
+      const r: TreeAction | undefined =
+        node.actions.find((a) => a.kind === "raise") ?? node.actions.find((a) => a.kind === "allin");
+      if (!r) return null;
+      opened = true;
+      id = r.to;
+      continue;
+    }
+    if (opened && node.seat === tIdx) {
+      const r: TreeAction | undefined =
+        node.actions.find((a) => a.kind === "raise") ?? node.actions.find((a) => a.kind === "allin");
+      return r ? r.size_bb : null;
+    }
+    const fold: TreeAction | undefined = node.actions.find((a) => a.kind === "fold");
+    if (!fold) return null;
+    id = fold.to;
+  }
+  return null;
+}
+/** Format a bb amount as a short label; renders an at-depth jam as "all-in". */
+export function bbLabel(size: number, depthBb: number): string {
+  if (Math.abs(size - depthBb) < 1e-6) return "all-in";
+  return size % 1 === 0 ? size.toFixed(0) : size.toFixed(1);
+}
+/** "opens 2bb" / "opens 3bb" / "jams" — the real per-position open from the tree. */
+export function openPhrase(file: SixMaxFile, pos: string): string {
+  const s = openSizeBb(file, pos);
+  if (s == null) return "opens";
+  if (Math.abs(s - file.depth_bb) < 1e-6) return "jams";
+  const n = s % 1 === 0 ? s.toFixed(0) : String(s);
+  return `opens ${n}bb`;
 }
 
 export const FOURBET_ACTIONS = [

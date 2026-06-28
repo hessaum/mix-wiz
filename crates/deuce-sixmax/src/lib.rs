@@ -298,15 +298,13 @@ pub const MAX_SEATS: usize = 8;
 /// Position names for 6-max (kept for back-compat with existing callers).
 pub const POSITIONS: [&str; 6] = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
 
-/// Position names for an `n`-handed table (action order, UTG → BB). The last five
-/// are always HJ, CO, BTN, SB, BB; earlier seats are UTG, UTG1, UTG2.
+/// Position names for an `n`-handed table (action order, UTG → BB). Short-handed
+/// tables take the last `seats` of the full order, so 3-max = BTN/SB/BB, 4-max =
+/// CO/BTN/SB/BB, etc. (Previously underflowed for seats < 6.)
 pub fn position_names(seats: usize) -> Vec<String> {
-    let tail = ["HJ", "CO", "BTN", "SB", "BB"];
-    let early = ["UTG", "UTG1", "UTG2"];
-    let n_early = seats - tail.len();
-    let mut v: Vec<String> = early[..n_early].iter().map(|s| s.to_string()).collect();
-    v.extend(tail.iter().map(|s| s.to_string()));
-    v
+    let all = ["UTG", "UTG1", "UTG2", "HJ", "CO", "BTN", "SB", "BB"];
+    let n = seats.clamp(2, all.len());
+    all[all.len() - n..].iter().map(|s| s.to_string()).collect()
 }
 
 #[derive(Clone, Copy)]
@@ -329,6 +327,17 @@ pub struct SixMaxConfig {
     /// to a jam); the 5-bet is always all-in. Lattice: 2 opens + 2 three-bets +
     /// single 4-bet (balances size-vs-size richness against tree size / convergence).
     pub open_to: [f64; 2],
+    /// Deployed single open size (bb) per seat: when `> 0`, that seat opens to this
+    /// one size (plus a jam) instead of the `open_to` lattice. Used to ship the GTO
+    /// per-position winning sizes. 0 = fall back to `open_to`.
+    pub open_size_by_seat: [f64; MAX_SEATS],
+    /// Open-jam (first-in all-in) is offered as an opening size only when the
+    /// effective stack is at most this many bb. Deeper than this, open-jamming is
+    /// ~always -EV: it contributes nothing to a sane strategy and its high-variance
+    /// branch slows convergence and leaves erratic per-class frequencies. Gating it
+    /// out at depth yields a clean fold/raise open and lower real-game exploitability.
+    /// Re-raise jams (3-bet/4-bet/5-bet up the ladder) are unaffected.
+    pub open_jam_max_bb: f64,
     pub threebet_mult: [f64; 2],
     pub fourbet_mult: [f64; 1],
     /// When true (deep stacks only), the leaf is replaced by a real draw + ≤3-way
@@ -359,6 +368,10 @@ impl SixMaxConfig {
             max_in: seats as u8, // default: no cap (full table can enter)
             format,
             open_to: [2.0, 3.0],
+            open_size_by_seat: [0.0; MAX_SEATS],
+            // Open-jam is a real opening size only in push/fold territory (≤30bb);
+            // beyond that it's noise (see open_jam_max_bb docs). 0 = jam at any depth.
+            open_jam_max_bb: 30.0,
             threebet_mult: [2.5, 3.5],
             fourbet_mult: [2.5],
             post_draw: false,
@@ -369,6 +382,13 @@ impl SixMaxConfig {
     /// Set the maximum number of players that may see the draw (multiway cap).
     pub fn with_max_in(mut self, m: u8) -> Self {
         self.max_in = m;
+        self
+    }
+
+    /// Deploy a single GTO open size (bb) per seat (0 entries fall back to `open_to`).
+    /// Each set seat then opens to {that size, jam} instead of the 2/3 lattice.
+    pub fn with_open_sizes(mut self, sizes: [f64; MAX_SEATS]) -> Self {
+        self.open_size_by_seat = sizes;
         self
     }
 
@@ -481,17 +501,34 @@ impl State {
 /// `open_to` lattice; 3-bets/4-bets multiply the current bet level; 5-bet+ is a jam.
 /// Each size caps to all-in and duplicates collapse, so short stacks reduce to a
 /// single jam. Returns a stack buffer + count (no allocation in the hot loop).
-fn raise_targets(cfg: &SixMaxConfig, raises: u8, bet_to: f64) -> ([f64; MAX_RAISE_SIZES], usize) {
+fn raise_targets(cfg: &SixMaxConfig, raises: u8, bet_to: f64, seat: usize) -> ([f64; MAX_RAISE_SIZES], usize) {
     let mut out = [0.0f64; MAX_RAISE_SIZES];
     let mut n = 0usize;
     // raw candidate "to" amounts for this raise level (before cap/dedup).
     let mut raw = [0.0f64; MAX_RAISE_SIZES];
     let mut rn = 0usize;
     match raises {
-        0 => for &s in cfg.open_to.iter() {
-            raw[rn] = s;
-            rn += 1;
-        },
+        0 => {
+            let deployed = seat < MAX_SEATS && cfg.open_size_by_seat[seat] > 0.0;
+            if deployed {
+                // ship the GTO winning size for this seat (plus a jam).
+                raw[rn] = cfg.open_size_by_seat[seat];
+                rn += 1;
+            } else {
+                for &s in cfg.open_to.iter() {
+                    raw[rn] = s;
+                    rn += 1;
+                }
+            }
+            // open-jam (all-in) is a real opening size only in push/fold territory;
+            // deeper than `open_jam_max_bb` it's ~always -EV and only pollutes
+            // convergence, so gate it out of the open action set. At short stacks the
+            // cap/dedup below collapses it into the small open when they coincide.
+            if cfg.eff <= cfg.open_jam_max_bb + 1e-9 {
+                raw[rn] = cfg.eff;
+                rn += 1;
+            }
+        }
         1 => for &m in cfg.threebet_mult.iter() {
             raw[rn] = bet_to * m;
             rn += 1;
@@ -568,7 +605,7 @@ fn legal_actions(cfg: &SixMaxConfig, s: &State) -> Vec<usize> {
     }
     // Raise: one action per legal bet size, if under the cap and there is room.
     if s.raises < cfg.raise_cap && cfg.eff > s.bet_to + 1e-9 {
-        let (_, nt) = raise_targets(cfg, s.raises, s.bet_to);
+        let (_, nt) = raise_targets(cfg, s.raises, s.bet_to, s.to_act);
         for j in 0..nt {
             acts.push(RAISE0 + j);
         }
@@ -779,7 +816,7 @@ fn apply(cfg: &SixMaxConfig, s: &State, action: usize) -> State {
         a => {
             // RAISE0 + j : the j-th legal bet size at this node.
             let j = a - RAISE0;
-            let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to);
+            let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to, s.to_act);
             let to = tgts[j.min(nt.saturating_sub(1))];
             n.invested[p] = to;
             n.bet_to = to;
@@ -1414,6 +1451,54 @@ pub fn rfi_history(seat: usize) -> u128 {
     h
 }
 
+/// Population-weighted open-size distribution for one opening position.
+pub struct OpenSizing {
+    pub position: String,
+    pub sizes_bb: Vec<f64>,  // candidate open "to" amounts (bb), ascending
+    pub size_freq: Vec<f64>, // fraction of ALL hands opened to each size
+    pub fold_freq: f64,
+    pub limp_freq: f64,
+}
+
+/// For each opener (UTG..SB), the population-weighted frequency of opening to each
+/// candidate size (and folding / limping). Reads the solved RFI node strategies.
+/// The node action layout is `[fold, (limp?), raise sizes...]`, so the raises are the
+/// last `ns` entries; sizes are ascending so `size_freq[j]` matches `sizes_bb[j]`.
+pub fn open_size_distribution(solver: &SixMaxSolver, table: &BucketTable) -> Vec<OpenSizing> {
+    let cfg = *solver.config();
+    let prior = table.pre_prior();
+    let positions = position_names(cfg.seats);
+    let mut out = Vec::new();
+    for seat in 0..cfg.seats.saturating_sub(1) {
+        let (sizes, ns) = raise_targets(&cfg, 0, cfg.bb, seat);
+        let hist = rfi_history(seat);
+        let mut size_freq = vec![0.0f64; ns];
+        let (mut fold_freq, mut limp_freq) = (0.0f64, 0.0f64);
+        for (b, &w) in prior.iter().enumerate() {
+            let Some(s) = solver.avg_strategy(hist, b as u8) else { continue };
+            let na = s.len();
+            if na < ns + 1 {
+                continue;
+            }
+            fold_freq += w * s[0];
+            for k in 1..(na - ns) {
+                limp_freq += w * s[k]; // open-limp (MTT only)
+            }
+            for j in 0..ns {
+                size_freq[j] += w * s[na - ns + j];
+            }
+        }
+        out.push(OpenSizing {
+            position: positions.get(seat).cloned().unwrap_or_default(),
+            sizes_bb: sizes[..ns].to_vec(),
+            size_freq,
+            fold_freq,
+            limp_freq,
+        });
+    }
+    out
+}
+
 /// Build a history code from an in-order sequence of action constants.
 pub fn node_history(actions: &[usize]) -> u128 {
     let mut h: u128 = 1;
@@ -1512,7 +1597,7 @@ fn walk(cfg: &SixMaxConfig, s: &State, out: &mut Vec<PreflopNode>) {
             }
             _ => {
                 let j = a - RAISE0;
-                let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to);
+                let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to, s.to_act);
                 let to = tgts[j.min(nt.saturating_sub(1))];
                 let k = if to >= cfg.eff - 1e-9 { "allin" } else { "raise" };
                 (k.to_string(), to)
@@ -1671,7 +1756,7 @@ fn walk_pruned(
             }
             _ => {
                 let j = a - RAISE0;
-                let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to);
+                let (tgts, nt) = raise_targets(cfg, s.raises, s.bet_to, s.to_act);
                 let to = tgts[j.min(nt.saturating_sub(1))];
                 let k = if to >= cfg.eff - 1e-9 { "allin" } else { "raise" };
                 (k.to_string(), to)

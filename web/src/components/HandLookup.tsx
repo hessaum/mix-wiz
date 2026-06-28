@@ -1,23 +1,28 @@
 import { useState } from "react";
-import { classify, parseHand, recommendedDraw, cardLabel } from "../lib/cards";
+import { classifyGame, parseHand, recommendedDraw, cardLabel, LOOKUP_GAMES } from "../lib/cards";
 import type { RangeFile, SpotKey } from "../lib/ranges";
 import { SPOT_ACTIONS, SPOT_LABELS } from "../lib/ranges";
 
 interface Props {
   range: RangeFile;
   spot: SpotKey;
+  game: string;
 }
 
 const EXAMPLES = ["7s 5d 4c 3h 2s", "9s 8d 6c 4h 2s", "Ah 5c 4d 3s 2h", "Kd Jc 9h 6s 3d"];
 
-export function HandLookup({ range, spot }: Props) {
+export function HandLookup({ range, spot, game }: Props) {
+  const supported = LOOKUP_GAMES.includes(game);
   const [input, setInput] = useState("7s 5d 4c 3h 2s");
   const hand = parseHand(input);
-  const slug = hand ? classify(hand) : null;
+  const slug = hand && supported ? classifyGame(hand, game) : null;
   const classInfo = slug ? range.classes.find((c) => c.slug === slug) : null;
   const freqs = slug ? range.ranges[spot]?.[slug] : undefined;
-  const draw = hand ? recommendedDraw(hand) : null;
+  const draw = hand && game === "deuce" ? recommendedDraw(hand) : null;
   const actions = SPOT_ACTIONS[spot];
+  // raise-or-fold verdict for the opening spot (the aggressive action vs fold)
+  const aggKey = spot === "rfi" ? "open" : spot === "bb_3bet" ? "3bet" : "4bet";
+  const aggF = freqs ? (freqs[aggKey] ?? 0) : null;
 
   return (
     <div className="lookup">
@@ -37,7 +42,12 @@ export function HandLookup({ range, spot }: Props) {
         ))}
       </div>
 
-      {!hand && <div className="warn">Enter 5 distinct cards (ranks 2-9,T,J,Q,K,A; suits c,d,h,s).</div>}
+      {!supported && (
+        <div className="warn">Exact-hand lookup is available for 2-7 and A-5. (Other variants: use the chart.)</div>
+      )}
+      {supported && !hand && (
+        <div className="warn">Enter 5 distinct cards (ranks 2-9,T,J,Q,K,A; suits c,d,h,s).</div>
+      )}
 
       {hand && classInfo && (
         <div className="lookup-result">
@@ -45,6 +55,15 @@ export function HandLookup({ range, spot }: Props) {
             <span>Class</span>
             <strong>{classInfo.label}</strong>
           </div>
+          {aggF !== null && (
+            <div className="kv">
+              <span>{SPOT_LABELS[spot]}</span>
+              <strong style={{ color: aggF >= 0.5 ? "#27c093" : "#8595ad", letterSpacing: "0.03em" }}>
+                {aggF >= 0.5 ? "RAISE" : "FOLD"}
+                {aggF > 0.005 && aggF < 0.995 ? ` · ${Math.round(aggF * 100)}%` : ""}
+              </strong>
+            </div>
+          )}
           {draw && (
             <div className="kv">
               <span>Optimal draw</span>

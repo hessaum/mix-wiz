@@ -424,7 +424,7 @@ export default function App() {
               <RangeChart range={range} spot={spot} game={variant.slug} />
             </div>
             <aside className="panel side">
-              <HandLookup range={range} spot={spot} />
+              <HandLookup range={range} spot={spot} game={variant.slug} />
             </aside>
           </div>
         )}
