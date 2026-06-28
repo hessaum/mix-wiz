@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { SixMaxFile, TreeNode, ClassExamples } from "../lib/ranges";
+import type { SixMaxFile, TreeNode, TreeAction, ClassExamples } from "../lib/ranges";
 import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, openPhrase, loadClassExamples } from "../lib/ranges";
 import { TableTrainer } from "./TableTrainer";
 import { parseHand, classifyGame, LOOKUP_GAMES } from "../lib/cards";
@@ -446,68 +446,38 @@ function TreeWalk({ file }: { file: SixMaxFile }) {
     .filter(Boolean)
     .join("  ·  ");
 
-  // Chips committed per seat along the current line → live pot + pot-odds for the
-  // acting seat, shown on a GTO-Wizard-style table strip. "to" semantics: a
-  // raise/call/all-in of size X means that seat now has X bb in front of it.
-  const n = file.positions.length;
-  const sbIdx = n - 2;
-  const bbIdx = n - 1;
-  const committed: number[] = file.positions.map((_, i) => (i === sbIdx ? 0.5 : i === bbIdx ? 1 : 0));
-  for (let i = 0; i < path.length - 1; i++) {
-    const from = tree[path[i]];
-    const a = from?.actions.find((x) => x.to === path[i + 1]);
-    if (from && a && (a.kind === "raise" || a.kind === "allin" || a.kind === "call")) {
-      committed[from.seat] = Math.max(committed[from.seat], a.size_bb);
+  // Seats reachable from the current spot by folding everyone in between — this is
+  // the set a click can "jump" to (GTO-Wizard: click CO and UTG/HJ are assumed to
+  // fold so the line starts on CO). Built by walking the all-fold line forward.
+  const foldReachable = useMemo(() => {
+    const set = new Set<number>();
+    let node: TreeNode | undefined = curNode;
+    let guard = 0;
+    while (node && guard++ < file.positions.length + 1) {
+      set.add(node.seat); // node.seat is to-act if we stop folding here
+      const fold: TreeAction | undefined = node.actions.find((a) => a.kind === "fold");
+      if (!fold) break;
+      node = tree[fold.to];
     }
+    return set;
+  }, [curNode, tree, file.positions.length]);
+
+  // Jump the line so `targetSeat` is to act, folding everyone currently in between.
+  function jumpTo(targetSeat: number) {
+    const newPath = [...path];
+    let node: TreeNode | undefined = curNode;
+    let guard = 0;
+    while (node && node.seat !== targetSeat && guard++ < file.positions.length + 1) {
+      const fold: TreeAction | undefined = node.actions.find((a) => a.kind === "fold");
+      if (!fold) return;
+      newPath.push(fold.to);
+      node = tree[fold.to];
+    }
+    if (node && node.seat === targetSeat) setPath(newPath);
   }
-  const ante = file.format === "mtt" ? 1.0 : 0;
-  const pot = committed.reduce((s, c) => s + c, 0) + ante;
-  const callAct = curNode?.actions.find((a) => a.kind === "call");
-  const toCall = callAct ? Math.max(0, callAct.size_bb - (committed[curSeat] ?? 0)) : 0;
-  const potOdds = callAct && pot + toCall > 0 ? toCall / (pot + toCall) : null;
-  const blindBase = (i: number) => (i === sbIdx ? 0.5 : i === bbIdx ? 1 : 0);
 
   return (
     <div>
-      {/* GTO-Wizard-style table: player strip + central pot / pot-odds */}
-      <div className="gw-table">
-        <div className="gw-ptable">
-          {file.positions.map((p, i) => {
-            const info = seatInfo[i];
-            const acted = info && info.chosenIdx >= 0;
-            const folded = acted && info!.node.actions[info!.chosenIdx].kind === "fold";
-            const bet = committed[i] > blindBase(i) ? committed[i] : 0;
-            return (
-              <div
-                key={p}
-                className={`gw-pseat ${folded ? "folded" : ""} ${info?.toAct ? "active" : ""}`}
-              >
-                <div className="gw-pseat-name">
-                  {p}
-                  {p === "BTN" && <span className="gw-dealer">D</span>}
-                </div>
-                <div className="gw-pseat-stack">{file.depth_bb}bb</div>
-                {bet > 0 ? (
-                  <div className="gw-pseat-bet">{bet % 1 === 0 ? bet : bet.toFixed(1)}</div>
-                ) : folded ? (
-                  <div className="gw-pseat-tag">fold</div>
-                ) : (
-                  <div className="gw-pseat-tag empty">·</div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <div className="gw-pot">
-          <span className="gw-pot-amt">{pot.toFixed(1)} BB</span>
-          {potOdds != null && (
-            <span className="gw-pot-odds">
-              Pot odds <b>{(potOdds * 100).toFixed(1)}%</b>
-            </span>
-          )}
-        </div>
-      </div>
-
       {/* position strip — each seat's ACTION MENU lives in its container (GTO-Wizard) */}
       <div className="gw-seats walk">
         {file.positions.map((p, i) => {
@@ -540,6 +510,14 @@ function TreeWalk({ file }: { file: SixMaxFile }) {
                     );
                   })}
                 </div>
+              ) : foldReachable.has(i) ? (
+                <button
+                  className="gw-seat-jump"
+                  onClick={() => jumpTo(i)}
+                  title={`Start the line on ${p} (everyone before folds)`}
+                >
+                  Start here ▸
+                </button>
               ) : (
                 <div className="gw-seat-acts muted small">yet to act</div>
               )}
