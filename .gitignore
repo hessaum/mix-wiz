@@ -5,3 +5,4 @@ node_modules
 web/dist
 .DS_Store
 *.log
+ranges/td_*_card_model.json
