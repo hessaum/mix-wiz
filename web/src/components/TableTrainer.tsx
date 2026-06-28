@@ -10,6 +10,13 @@ interface Props {
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
 const SUIT_CLR = ["#9aa7bd", "#5aa0ff", "#ff6b81", "#e8edf5"];
 
+// GTO-Wizard action palette (warm raises, sage call, blue fold, brick all-in).
+const ACT_CLR: Record<string, string> = {
+  open: "#e9967a", "3bet": "#e9967a", "4bet": "#da886e", raise: "#e9967a",
+  call: "#8fbc8b", fold: "#6da2c0", allin: "#a3483b",
+};
+const actClr = (key: string, fallback: string) => ACT_CLR[key] ?? fallback;
+
 // Seat geometry: place each seat around the oval by its rotational OFFSET from the
 // hero, so the hero always sits at the bottom and the action proceeds clockwise
 // (the next-to-act seat is up the hero's left, the last-to-act on the lower right).
@@ -206,9 +213,10 @@ export function TableTrainer({ file }: Props) {
                     {p}
                     {p === "BTN" && <span className="tt-dealer">D</span>}
                   </div>
-                  <div className="tt-seat-stack">
-                    {folded ? "folded" : raised ? (a?.label ?? "raise") : `${file.depth_bb}bb`}
-                  </div>
+                  <div className="tt-seat-stack">{file.depth_bb}</div>
+                  {raised && a?.label && (
+                    <div className="tt-bet">{a.label.replace("Raise ", "").replace("All-in", "AI")}</div>
+                  )}
                   {isHero && (
                     <div className="tt-hole">
                       {hand.map((c) => (
@@ -240,7 +248,7 @@ export function TableTrainer({ file }: Props) {
                 className={`tt-btn ${revealed && picked === a.key ? "picked" : ""} ${
                   revealed && a.key === best.k ? "best" : ""
                 }`}
-                style={{ background: revealed ? undefined : a.color, borderColor: a.color }}
+                style={{ background: actClr(a.key, a.color) }}
                 onClick={() => pick(a.key)}
                 disabled={revealed}
               >
@@ -282,7 +290,7 @@ export function TableTrainer({ file }: Props) {
                 <div className="tt-strat-row" key={a.key}>
                   <span className="tt-strat-label">{a.label}</span>
                   <div className="tt-strat-track">
-                    <div className="tt-strat-fill" style={{ width: `${f}%`, background: a.color }} />
+                    <div className="tt-strat-fill" style={{ width: `${f}%`, background: actClr(a.key, a.color) }} />
                   </div>
                   <span className="tt-strat-pct">{f.toFixed(0)}%</span>
                 </div>

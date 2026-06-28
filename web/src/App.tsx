@@ -127,6 +127,27 @@ export default function App() {
         .map((s) => `${s.format}_${s.depth}bb`),
     [mpSpots, mpGame, mpSeats]
   );
+  // Split the combined "cash_100bb" key into a Format toggle + a stack-depth grid
+  // (GTO-Wizard layout): format on the left, descending bb cells on the right.
+  const mpFormats = useMemo(
+    () => [...new Set(mpFmtDepths.map((fd) => fd.split("_")[0]))],
+    [mpFmtDepths]
+  );
+  const mpFormat = mpFmtDepth.split("_")[0];
+  const mpDepths = useMemo(
+    () =>
+      mpFmtDepths
+        .filter((fd) => fd.startsWith(`${mpFormat}_`))
+        .map((fd) => parseInt(fd.split("_")[1], 10))
+        .sort((a, b) => b - a),
+    [mpFmtDepths, mpFormat]
+  );
+  const mpDepth = parseInt(mpFmtDepth.split("_")[1] ?? "0", 10);
+  function selectMpFormat(f: string) {
+    const inFmt = mpFmtDepths.filter((fd) => fd.startsWith(`${f}_`));
+    if (inFmt.length) setMpFmtDepth(inFmt[0]);
+  }
+
   // keep selectors valid
   useEffect(() => {
     if (mpGames.length && !mpGames.includes(mpGame)) setMpGame(mpGames[0]);
@@ -234,16 +255,26 @@ export default function App() {
                 ))}
               </div>
             </div>
+            <div className="control">
+              <label>Format</label>
+              <div className="seg-toggle small">
+                {mpFormats.map((f) => (
+                  <button key={f} className={mpFormat === f ? "on" : ""} onClick={() => selectMpFormat(f)}>
+                    {f === "mtt" ? "MTT" : "Cash"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="control grow">
-              <label>Stakes / depth</label>
-              <div className="chips">
-                {mpFmtDepths.map((fd) => (
+              <label>Stack depth (bb)</label>
+              <div className="depth-grid">
+                {mpDepths.map((d) => (
                   <button
-                    key={fd}
-                    className={`chip ${mpFmtDepth === fd ? "on" : ""}`}
-                    onClick={() => setMpFmtDepth(fd)}
+                    key={d}
+                    className={`depth-cell ${mpDepth === d ? "on" : ""}`}
+                    onClick={() => setMpFmtDepth(`${mpFormat}_${d}bb`)}
                   >
-                    {fd.replace("_", " ").toUpperCase()}
+                    {d}
                   </button>
                 ))}
               </div>
