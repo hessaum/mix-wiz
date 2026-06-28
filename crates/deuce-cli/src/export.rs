@@ -30,6 +30,13 @@ pub struct SpotRanges {
     pub rfi: ClassTable,
     pub bb_3bet: ClassTable,
     pub opener_vs_3bet: ClassTable,
+    /// Open-limp line (only populated at depths with a post-draw street, >=50bb;
+    /// empty otherwise). `bb_vs_limp` = BB facing the limp (check/raise),
+    /// `opener_vs_iso` = limper facing BB's iso-raise (fold/call/3bet).
+    #[serde(default, skip_serializing_if = "ClassTable::is_empty")]
+    pub bb_vs_limp: ClassTable,
+    #[serde(default, skip_serializing_if = "ClassTable::is_empty")]
+    pub opener_vs_iso: ClassTable,
 }
 
 /// Solved draw strategy (pat/draw1/draw2/draw3 per class) in the single-raised
@@ -111,10 +118,34 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
         _ => None,
     };
 
-    let rfi = aggregate(&sol, model, root, &["fold", "open"]);
+    // Limp line: root child[2] is the open-limp (present only at >=50bb). It leads
+    // to the BB facing the limp (check / iso-raise); its iso child is the limper
+    // facing the iso (fold / call / 3bet). These are the "react to a limp" spots.
+    let limp_node = match &tree.nodes[root].body {
+        NodeBody::Decision { children, .. } if children.len() >= 3 => Some(children[2]),
+        _ => None,
+    };
+    let opener_iso_node = match limp_node {
+        Some(n) => match &tree.nodes[n].body {
+            NodeBody::Decision { children, .. } if children.len() >= 2 => Some(children[1]),
+            _ => None,
+        },
+        None => None,
+    };
+
+    // RFI now carries the limp action when offered (0 elsewhere).
+    let rfi = aggregate(&sol, model, root, &["fold", "open", "limp"]);
     let bb_3bet = aggregate(&sol, model, bb, &["fold", "call", "3bet"]);
     let opener_vs_3bet = match o3 {
         Some(n) => aggregate(&sol, model, n, &["fold", "call", "4bet"]),
+        None => ClassTable::new(),
+    };
+    let bb_vs_limp = match limp_node {
+        Some(n) => aggregate(&sol, model, n, &["check", "raise"]),
+        None => ClassTable::new(),
+    };
+    let opener_vs_iso = match opener_iso_node {
+        Some(n) => aggregate(&sol, model, n, &["fold", "call", "3bet"]),
         None => ClassTable::new(),
     };
 
@@ -158,6 +189,8 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
             rfi,
             bb_3bet,
             opener_vs_3bet,
+            bb_vs_limp,
+            opener_vs_iso,
         },
         draws,
     }

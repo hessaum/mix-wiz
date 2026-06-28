@@ -76,10 +76,32 @@ pub fn export_variant_spot(
         _ => unreachable!(),
     };
 
-    let rfi = aggregate(game, &sol, model, root, &["fold", "open"]);
+    // Limp line (>=50bb): root child[2] = open-limp -> BB vs limp (check/raise);
+    // its iso child = limper vs iso (fold/call/3bet).
+    let limp_node = match &tree.nodes[root].body {
+        NodeBody::Decision { children, .. } if children.len() >= 3 => Some(children[2]),
+        _ => None,
+    };
+    let opener_iso_node = match limp_node {
+        Some(n) => match &tree.nodes[n].body {
+            NodeBody::Decision { children, .. } if children.len() >= 2 => Some(children[1]),
+            _ => None,
+        },
+        None => None,
+    };
+
+    let rfi = aggregate(game, &sol, model, root, &["fold", "open", "limp"]);
     let bb_3bet = aggregate(game, &sol, model, bb, &["fold", "call", "3bet"]);
     let opener_vs_3bet = match o3 {
         Some(n) => aggregate(game, &sol, model, n, &["fold", "call", "4bet"]),
+        None => ClassTable::new(),
+    };
+    let bb_vs_limp = match limp_node {
+        Some(n) => aggregate(game, &sol, model, n, &["check", "raise"]),
+        None => ClassTable::new(),
+    };
+    let opener_vs_iso = match opener_iso_node {
+        Some(n) => aggregate(game, &sol, model, n, &["fold", "call", "3bet"]),
         None => ClassTable::new(),
     };
 
@@ -157,6 +179,8 @@ pub fn export_variant_spot(
             rfi,
             bb_3bet,
             opener_vs_3bet,
+            bb_vs_limp,
+            opener_vs_iso,
         },
         draws: DrawSolution { oop, ip },
     }
