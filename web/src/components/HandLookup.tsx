@@ -20,8 +20,8 @@ export function HandLookup({ range, spot, game }: Props) {
   const freqs = slug ? range.ranges[spot]?.[slug] : undefined;
   const draw = hand && game === "deuce" ? recommendedDraw(hand) : null;
   const actions = SPOT_ACTIONS[spot];
-  // raise-or-fold verdict for the opening spot (the aggressive action vs fold)
-  const aggKey = spot === "rfi" ? "open" : spot === "bb_3bet" ? "3bet" : "4bet";
+  // headline verdict = the spot's primary (most aggressive) action.
+  const aggKey = actions[0].key;
   const aggF = freqs ? (freqs[aggKey] ?? 0) : null;
 
   return (

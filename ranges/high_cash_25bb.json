@@ -1,9 +1,9 @@
 {
   "format": "cash",
   "depth_bb": 25,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.375,
-  "exploitability_mbb": 0.0,
+  "exploitability_mbb": 0.0001,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -68,47 +68,58 @@
   "ranges": {
     "rfi": {
       "flush_draw": {
-        "fold": 0.6536,
-        "open": 0.3464
+        "fold": 0.6535,
+        "limp": 0.0,
+        "open": 0.3465
       },
       "gutshot": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "high_pair": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "low_pair": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "oesd": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pat_flush_straight": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "quads_fh": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "trash": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "trips": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "two_broadway": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "two_pair": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },

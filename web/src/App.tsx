@@ -28,6 +28,7 @@ import {
   type BetSize,
   SPOT_ACTIONS,
   SPOT_LABELS,
+  spotsFor,
   type EquityResearch,
   type Format,
   type HumcFile,
@@ -41,7 +42,6 @@ import {
 } from "./lib/ranges";
 import "./App.css";
 
-const SPOTS: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
 type Tab = "strategy" | "draws" | "equity" | "trainer";
 type TableMode = "hu" | "sixmax" | "snow";
 
@@ -201,6 +201,11 @@ export default function App() {
     setRange(null);
     loadSpot(variant.prefix, format, depth).then(setRange).catch((e) => setError(String(e)));
   }, [variant, format, depth, depths]);
+
+  // Limp spots only exist at >=50bb; fall back to RFI when the current spot vanishes.
+  useEffect(() => {
+    if (!spotsFor(range).includes(spot)) setSpot("rfi");
+  }, [range, spot]);
 
   // Full-hand data exists for 2-7 / A-5 at deep depths (>=50bb, post-draw betting).
   const fullHandGame = variant.slug === "deuce" ? "deuce" : variant.slug === "a5" ? "a5" : null;
@@ -433,7 +438,7 @@ export default function App() {
         <div className="control grow">
           <label>Spot</label>
           <div className="chips">
-            {SPOTS.map((s) => (
+            {spotsFor(range).map((s) => (
               <button key={s} className={`chip ${spot === s ? "on" : ""}`} onClick={() => setSpot(s)}>
                 {SPOT_LABELS[s]}
               </button>
@@ -486,7 +491,7 @@ export default function App() {
         {range && tab === "draws" && (
           <div className="panel">
             <h2>Draw solution — {format.toUpperCase()} {depth}bb</h2>
-            <DrawStrategy range={range} />
+            <DrawStrategy range={range} game={variant.slug} />
           </div>
         )}
 

@@ -27,6 +27,9 @@ export interface RangeFile {
     rfi: ClassTable;
     bb_3bet: ClassTable;
     opener_vs_3bet: ClassTable;
+    // Open-limp line (present only at depths with a post-draw street, >=50bb).
+    bb_vs_limp?: ClassTable;
+    opener_vs_iso?: ClassTable;
   };
   draws: DrawSolution;
 }
@@ -74,18 +77,21 @@ export interface Manifest {
 }
 
 export type Format = "cash" | "mtt";
-export type SpotKey = "rfi" | "bb_3bet" | "opener_vs_3bet";
+export type SpotKey = "rfi" | "bb_3bet" | "opener_vs_3bet" | "bb_vs_limp" | "opener_vs_iso";
 
 export const SPOT_LABELS: Record<SpotKey, string> = {
   rfi: "Opening (RFI)",
   bb_3bet: "BB 3-bet vs open",
   opener_vs_3bet: "Opener vs 3-bet",
+  bb_vs_limp: "BB vs limp",
+  opener_vs_iso: "Limper vs iso-raise",
 };
 
 // Action render order (aggressive -> passive -> fold) and colors per spot.
 export const SPOT_ACTIONS: Record<SpotKey, { key: string; label: string; color: string }[]> = {
   rfi: [
     { key: "open", label: "Open", color: "#27c093" },
+    { key: "limp", label: "Limp", color: "#3d8bfd" },
     { key: "fold", label: "Fold", color: "#3a4255" },
   ],
   bb_3bet: [
@@ -98,7 +104,26 @@ export const SPOT_ACTIONS: Record<SpotKey, { key: string; label: string; color: 
     { key: "call", label: "Call", color: "#3d8bfd" },
     { key: "fold", label: "Fold", color: "#3a4255" },
   ],
+  // Reacting to an open-limp: BB iso-raises or checks behind.
+  bb_vs_limp: [
+    { key: "raise", label: "Iso-raise", color: "#27c093" },
+    { key: "check", label: "Check", color: "#3d8bfd" },
+  ],
+  // The limper facing BB's iso-raise.
+  opener_vs_iso: [
+    { key: "3bet", label: "3-bet", color: "#27c093" },
+    { key: "call", label: "Call", color: "#3d8bfd" },
+    { key: "fold", label: "Fold", color: "#3a4255" },
+  ],
 };
+
+/** Spots available for a loaded HU range file: the limp spots appear only when the
+ * file carries limp data (depths >=50bb). */
+export function spotsFor(range: RangeFile | null): SpotKey[] {
+  const base: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
+  const hasLimp = !!range && !!range.ranges.bb_vs_limp && Object.keys(range.ranges.bb_vs_limp).length > 0;
+  return hasLimp ? [...base, "bb_vs_limp", "opener_vs_iso"] : base;
+}
 
 const base = import.meta.env.BASE_URL || "/";
 

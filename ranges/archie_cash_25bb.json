@@ -74,50 +74,62 @@
     "rfi": {
       "pre0": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pre1": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pre10": {
         "fold": 0.234,
+        "limp": 0.0,
         "open": 0.766
       },
       "pre11": {
         "fold": 0.9676,
+        "limp": 0.0,
         "open": 0.0324
       },
       "pre2": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pre3": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pre4": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pre5": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pre6": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pre7": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pre8": {
         "fold": 0.7798,
+        "limp": 0.0,
         "open": 0.2202
       },
       "pre9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },

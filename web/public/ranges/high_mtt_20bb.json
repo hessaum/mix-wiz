@@ -1,9 +1,9 @@
 {
   "format": "mtt",
   "depth_bb": 20,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.9938,
-  "exploitability_mbb": 0.0,
+  "exploitability_mbb": 0.0007,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -69,46 +69,57 @@
     "rfi": {
       "flush_draw": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "gutshot": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "high_pair": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "low_pair": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "oesd": {
-        "fold": 0.0,
-        "open": 1.0
+        "fold": 0.0001,
+        "limp": 0.0,
+        "open": 0.9999
       },
       "pat_flush_straight": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "quads_fh": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "trash": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "trips": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "two_broadway": {
-        "fold": 0.9927,
-        "open": 0.0073
+        "fold": 0.9926,
+        "limp": 0.0,
+        "open": 0.0074
       },
       "two_pair": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },

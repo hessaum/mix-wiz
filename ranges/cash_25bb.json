@@ -1,9 +1,9 @@
 {
   "format": "cash",
   "depth_bb": 25,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.2285,
-  "exploitability_mbb": 0.0,
+  "exploitability_mbb": 0.0005,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -69,46 +69,57 @@
     "rfi": {
       "draw1_10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_strong": {
         "fold": 0.4786,
+        "limp": 0.0,
         "open": 0.5214
       },
       "draw2_weak": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "draw3_plus": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pat10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },
@@ -181,8 +192,8 @@
         "fold": 0.0
       },
       "draw1_8": {
-        "4bet": 0.0,
-        "call": 1.0,
+        "4bet": 0.0019,
+        "call": 0.9981,
         "fold": 0.0
       },
       "draw1_9": {
@@ -192,8 +203,8 @@
       },
       "draw2_strong": {
         "4bet": 0.0,
-        "call": 0.6657,
-        "fold": 0.3343
+        "call": 0.6631,
+        "fold": 0.3369
       },
       "draw2_weak": {
         "4bet": 0.0153,
@@ -231,9 +242,9 @@
     "oop": {
       "draw1_10": {
         "draw1": 0.0,
-        "draw2": 0.4664,
+        "draw2": 0.4666,
         "draw3": 0.0,
-        "pat": 0.5336
+        "pat": 0.5334
       },
       "draw1_7": {
         "draw1": 0.9994,

@@ -1,9 +1,9 @@
 {
   "format": "mtt",
   "depth_bb": 30,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.7177,
-  "exploitability_mbb": 0.0001,
+  "exploitability_mbb": 0.0006,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -69,53 +69,64 @@
     "rfi": {
       "draw1_10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_strong": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_weak": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw3_plus": {
-        "fold": 1.0,
-        "open": 0.0
+        "fold": 0.9999,
+        "limp": 0.0,
+        "open": 0.0001
       },
       "pat10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },
     "bb_3bet": {
       "draw1_10": {
-        "3bet": 0.5294,
-        "call": 0.4706,
+        "3bet": 0.5286,
+        "call": 0.4714,
         "fold": 0.0
       },
       "draw1_7": {
@@ -129,8 +140,8 @@
         "fold": 0.0
       },
       "draw1_9": {
-        "3bet": 0.4422,
-        "call": 0.5578,
+        "3bet": 0.4435,
+        "call": 0.5565,
         "fold": 0.0
       },
       "draw2_strong": {
@@ -206,8 +217,8 @@
         "fold": 0.9889
       },
       "pat10": {
-        "4bet": 0.9688,
-        "call": 0.0312,
+        "4bet": 0.9689,
+        "call": 0.0311,
         "fold": 0.0
       },
       "pat7": {

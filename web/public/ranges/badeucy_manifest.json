@@ -6,7 +6,7 @@
     50,
     25
   ],
-  "iterations": 1000000,
+  "iterations": 60000,
   "mtt_depths": [
     100,
     75,

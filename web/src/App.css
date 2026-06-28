@@ -224,6 +224,50 @@
 .range-row.clickable { cursor: pointer; border-radius: 6px; }
 .range-row.clickable:hover { background: rgba(255, 255, 255, 0.03); }
 .range-row.open { background: rgba(255, 255, 255, 0.05); }
+
+/* ---- expandable draw-solution classes ---- */
+.range-row-wrap { display: flex; flex-direction: column; }
+.ds-row {
+  width: 100%;
+  background: transparent;
+  border: none;
+  text-align: left;
+  padding: 2px 0;
+  color: inherit;
+  font: inherit;
+}
+.ds-row.ds-clickable { cursor: pointer; border-radius: var(--md-shape-xs); }
+.ds-row.ds-clickable:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+}
+.ds-row .row-label { display: flex; align-items: center; gap: 6px; }
+.ds-caret {
+  color: var(--md-on-surface-variant);
+  font-size: 10px;
+  transition: transform 0.12s;
+  display: inline-block;
+}
+.ds-caret.open { transform: rotate(90deg); }
+.ds-split .row-label { color: var(--md-on-surface); font-weight: 600; }
+.ds-examples {
+  margin: 4px 0 8px 12px;
+  padding: 8px 10px;
+  background: var(--md-surface-container-high);
+  border-radius: var(--md-shape-sm);
+}
+.ds-examples-note { margin-bottom: 6px; }
+.ds-examples-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.ds-hand {
+  display: inline-flex;
+  gap: 1px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--md-surface-container-lowest);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-xs);
+  padding: 2px 6px;
+}
 .rc-caret { color: var(--muted); font-size: 10px; }
 .rc-expand {
   margin: 4px 0 10px 12px;
