@@ -83,6 +83,10 @@ pub struct BetSizes {
     pub three_bet_to: f64,
     pub four_bet_to: f64,
     // 5-bet is always all-in (jam).
+    /// Limp line (open-limp): BB's iso-raise "to" over a limp, and the opener's
+    /// re-raise "to" facing that iso. Beyond that the ladder is all-in jams.
+    pub iso_to: f64,
+    pub iso_3bet_to: f64,
     /// Post-draw bet sizes as fractions of the current pot ("full-hand" lattice).
     /// Each caps to all-in when it exceeds the stack; dupes collapse.
     pub post_draw_bet_fracs: [f64; 5],
@@ -104,6 +108,8 @@ impl BetSizes {
             open_to: 2.5,
             three_bet_to: 8.5,
             four_bet_to: 19.0,
+            iso_to: 4.5,        // BB raises a limp to ~pot
+            iso_3bet_to: 13.0,  // opener re-raises the iso
             post_draw_bet_fracs: POST_DRAW_BET_FRACS,
             post_draw_raise_mults: POST_DRAW_RAISE_MULTS,
         }
