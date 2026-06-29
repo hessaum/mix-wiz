@@ -1422,20 +1422,30 @@ kbd {
   padding: 12px 10px;
   color: #f3f6fb;
   min-width: 0;
+  overflow: hidden;        /* keep label / % / combos inside the card */
 }
 .gw-act-label {
   font-size: 15px;
   font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gw-act-pct {
-  font-size: 22px;
+  font-size: clamp(15px, 1.5vw, 20px);
   font-weight: 800;
   font-family: var(--mono);
-  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  margin-top: 12px;
 }
 .gw-act-combos {
   font-size: 10px;
   opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gw-act-bar {
   display: flex;

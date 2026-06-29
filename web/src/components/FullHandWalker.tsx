@@ -27,6 +27,18 @@ const KIND_CLR: Record<string, string> = {
   jam: "#A3483B",
   draw: "#9b8cff",
 };
+// draw options share kind "draw"; color each by its count so the frequencies are
+// distinct (matches the 6/7/8-max + draw-solution palette).
+const DRAW_BY_LABEL: Record<string, string> = {
+  Pat: "#27c093",
+  "Draw 1": "#3d8bfd",
+  "Draw 2": "#c79a3d",
+  "Draw 3": "#b5546a",
+};
+function actColor(kind: string, label: string): string {
+  if (kind === "draw") return DRAW_BY_LABEL[label] ?? KIND_CLR.draw;
+  return KIND_CLR[kind] ?? "#888";
+}
 
 export function FullHandWalker({ file }: Props) {
   const [path, setPath] = useState<number[]>([file.root]);
@@ -111,7 +123,7 @@ export function FullHandWalker({ file }: Props) {
                 <th key={ai}>
                   <button
                     className="fh-act"
-                    style={{ borderColor: KIND_CLR[a.kind] ?? "#888" }}
+                    style={{ borderColor: actColor(a.kind, a.label) }}
                     onClick={() => take(a)}
                     title="Take this action / advance the line"
                   >
@@ -133,12 +145,18 @@ export function FullHandWalker({ file }: Props) {
                   <td className="fh-cls" title={c.label}>
                     {c.label}
                   </td>
-                  {cur.actions.map((_, ai) => {
+                  {cur.actions.map((a, ai) => {
                     const f = (strat[ai] ?? 0) * 100;
                     const e = ev[ai] ?? 0;
                     return (
                       <td key={ai} className="fh-cell">
-                        <div className="fh-freq" style={{ opacity: f > 0.5 ? 1 : 0.25 }}>
+                        <div
+                          className="fh-freq"
+                          style={{
+                            opacity: f > 0.5 ? 1 : 0.25,
+                            color: f >= 0.5 ? actColor(a.kind, a.label) : undefined,
+                          }}
+                        >
                           {f >= 0.5 ? `${f.toFixed(0)}%` : "·"}
                         </div>
                         <div className={`fh-ev ${e >= 0 ? "pos" : "neg"}`}>

@@ -379,6 +379,12 @@ export const KIND_COLOR: Record<string, string> = {
   call: "#8FBC8B",
   check: "#8FBC8B",
   fold: "#6DA2C0",
+  // draw-count actions — distinct solver-style palette (made -> most speculative),
+  // matching DRAW_ACTIONS so draws are colored the same everywhere.
+  pat: "#27c093",
+  draw1: "#3d8bfd",
+  draw2: "#c79a3d",
+  draw3: "#b5546a",
 };
 export function actionLabel(a: TreeAction): string {
   switch (a.kind) {

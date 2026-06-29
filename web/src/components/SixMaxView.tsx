@@ -23,6 +23,8 @@ const SHORT: Record<string, string> = {
 const COLOR: Record<string, string> = {
   open: "#E9967A", "3bet": "#E9967A", "4bet": "#DA886E", allin: "#A3483B",
   call: "#8FBC8B", fold: "#6DA2C0",
+  // draw-count actions (pat -> draw3), matching KIND_COLOR / DRAW_ACTIONS
+  pat: "#27c093", draw1: "#3d8bfd", draw2: "#c79a3d", draw3: "#b5546a",
 };
 
 type ActSpec = { key: string; label: string };
