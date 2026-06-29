@@ -2,7 +2,7 @@
  * - navigations: network-first, fall back to cached shell (offline SPA)
  * - other same-origin GETs (hashed assets, range JSON): stale-while-revalidate
  * Bump CACHE to invalidate old caches on deploy. */
-const CACHE = "mixwiz-v1";
+const CACHE = "mixwiz-v2"; // v2: network-first for solution data (no stale ranges)
 const SHELL = [
   "/",
   "/index.html",
@@ -38,19 +38,28 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === "navigate") {
+  // Navigations AND solved-data JSON (ranges/*.json) are NETWORK-FIRST: always
+  // serve fresh data online (so re-solves/reclassifications show immediately),
+  // falling back to cache only when offline. Stale-while-revalidate is wrong for
+  // solution data — it served an old class_examples.json after a re-solve.
+  const isData = url.pathname.includes("/ranges/");
+  if (req.mode === "navigate" || isData) {
+    const cacheKey = req.mode === "navigate" ? "/index.html" : req;
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("/index.html", copy));
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(cacheKey, copy));
+          }
           return res;
         })
-        .catch(() => caches.match("/index.html").then((r) => r || caches.match("/")))
+        .catch(() => caches.match(cacheKey).then((r) => r || caches.match("/")))
     );
     return;
   }
 
+  // Hashed static assets (immutable per build): stale-while-revalidate is safe.
   e.respondWith(
     caches.match(req).then((cached) => {
       const net = fetch(req)
