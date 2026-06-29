@@ -1,0 +1,17 @@
+{
+  "cap": 3,
+  "spots": [
+    "td_deuce_cash_100bb",
+    "td_deuce_cash_150bb",
+    "td_deuce_cash_200bb",
+    "td_deuce_cash_25bb",
+    "td_deuce_cash_50bb",
+    "td_deuce_mtt_100bb",
+    "td_deuce_mtt_10bb",
+    "td_deuce_mtt_20bb",
+    "td_deuce_mtt_30bb",
+    "td_deuce_mtt_40bb",
+    "td_deuce_mtt_50bb",
+    "td_deuce_mtt_75bb"
+  ]
+}

@@ -341,34 +341,45 @@ fn solve_td(args: &[String]) {
         }
     };
 
-    // build the spot list (cash + MTT); a single-depth arg restricts to one cash spot.
-    let mut spots: Vec<Spot> = Vec::new();
-    if let Some(d) = only_depth {
-        spots.push(Spot::new(Format::Cash, d));
+    // Fixed-limit deep stacks are depth-invariant: the capped raise ladder
+    // (max ~24bb of betting) never reaches the stack past ~30bb, so every depth
+    // >= DEEP_BB shares ONE tree. Solve each unique tree once and replicate the
+    // result (relabeled) to its depths — full coverage, ~5 solves not 12.
+    const DEEP_BB: u32 = 30;
+    const DEEP_REP: u32 = 100; // canonical depth at which the deep tree is solved
+    let depth_list: Vec<(Format, u32)> = if let Some(d) = only_depth {
+        vec![(Format::Cash, d)]
     } else {
-        for &d in CASH_DEPTHS.iter() {
-            spots.push(Spot::new(Format::Cash, d));
-        }
-        for &d in MTT_DEPTHS.iter() {
-            spots.push(Spot::new(Format::Mtt, d));
-        }
-    }
-
+        CASH_DEPTHS.iter().map(|&d| (Format::Cash, d))
+            .chain(MTT_DEPTHS.iter().map(|&d| (Format::Mtt, d)))
+            .collect()
+    };
+    let mut cache: std::collections::HashMap<(String, u32), serde_json::Value> = std::collections::HashMap::new();
     let mut manifest: Vec<String> = Vec::new();
-    for spot in spots {
+    for (fmt, d) in depth_list {
+        let deep = d >= DEEP_BB;
+        let rep = if deep { DEEP_REP } else { d };
+        let ck = (fmt.slug().to_string(), rep);
         let t = std::time::Instant::now();
-        let f = td_limit_export::export_triple_draw_summary(
-            game.as_ref(), spot, &model, iters, cap, draw_late,
-        );
-        let key = format!("td_{slug}_{}_{}bb", spot.format.slug(), spot.depth_bb as u32);
-        let json = serde_json::to_string(&f).unwrap();
+        let (val, solved) = if let Some(v) = cache.get(&ck) {
+            (v.clone(), false)
+        } else {
+            let v = td_limit_export::export_triple_draw_summary(
+                game.as_ref(), Spot::new(fmt, rep), &model, iters, cap, draw_late,
+            );
+            cache.insert(ck, v.clone());
+            (v, true)
+        };
+        let mut out = val;
+        out["depth_bb"] = serde_json::json!(d);
+        let key = format!("td_{slug}_{}_{}bb", fmt.slug(), d);
+        let json = serde_json::to_string(&out).unwrap();
         std::fs::write(format!("{outdir}/{key}.json"), &json).unwrap();
         eprintln!(
-            "  {key}: {:.1} KB, ε {} mbb, EV {} bb  ({:.0}s)",
+            "  {key}: {:.1} KB, ε {} mbb  ({})",
             json.len() as f64 / 1024.0,
-            f.get("exploitability_mbb").cloned().unwrap_or_default(),
-            f.get("opener_ev_bb").cloned().unwrap_or_default(),
-            t.elapsed().as_secs_f64()
+            out.get("exploitability_mbb").cloned().unwrap_or_default(),
+            if solved { format!("solved {:.0}s", t.elapsed().as_secs_f64()) } else { "replicated (deep)".into() },
         );
         manifest.push(key);
     }
