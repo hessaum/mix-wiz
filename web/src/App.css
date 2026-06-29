@@ -71,10 +71,9 @@
 /* ---- controls (MD3 surface-container card) ---- */
 .controls {
   display: flex;
-  gap: 24px;
-  flex-wrap: nowrap;
+  gap: 22px 28px;
+  flex-wrap: wrap;
   align-items: flex-start;
-  overflow-x: auto;
   background: var(--md-surface-container-low);
   border: none;
   border-radius: var(--md-shape-lg);
@@ -86,10 +85,9 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  flex: 0 0 auto;
 }
 .control.grow {
-  flex: 0 0 auto;
+  flex: 1 1 240px;
 }
 .control label {
   font-size: 11px;
@@ -100,11 +98,8 @@
 }
 .chips {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
-}
-.chips .chip {
-  flex: 0 0 auto;
 }
 /* MD3 filter chip */
 .chip {
@@ -615,7 +610,7 @@
 .tt-history {
   display: flex;
   gap: 6px;
-  overflow-x: auto;
+  flex-wrap: wrap;
   padding-bottom: 2px;
   margin-bottom: 16px;
 }
@@ -1227,7 +1222,7 @@ kbd {
 .gw-seats {
   display: flex;
   gap: 4px;
-  overflow-x: auto;
+  flex-wrap: wrap;
   margin-bottom: 12px;
 }
 .gw-seat {
@@ -1766,10 +1761,9 @@ kbd {
   .brand h1 { font-size: 20px; line-height: 26px; }
   .tagline { font-size: 12px; line-height: 17px; }
 
-  /* tabs scroll horizontally instead of wrapping */
-  .tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab { flex: 0 0 auto; padding: 11px 13px; font-size: 13px; white-space: nowrap; min-height: 44px; }
+  /* tabs wrap instead of scrolling */
+  .tabs { flex-wrap: wrap; }
+  .tab { padding: 11px 13px; font-size: 13px; white-space: nowrap; min-height: 44px; }
 
   /* selector bar: tighter (already a single horizontal scroller) */
   .controls { padding: 14px; gap: 16px; }
