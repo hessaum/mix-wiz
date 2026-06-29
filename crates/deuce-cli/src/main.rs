@@ -9,6 +9,7 @@
 mod export;
 mod fullhand_export;
 mod sixmax_export;
+mod td_limit_export;
 mod variant_export;
 
 use deuce_game::abstraction::PreBucket;
@@ -67,6 +68,7 @@ fn main() {
             args.get(1).map(|s| s.as_str()).unwrap_or("all"),
             parse_iters(args.get(2)),
         ),
+        "solve-td" => solve_td(&args),
         _ => {
             eprintln!("{}", USAGE);
             std::process::exit(1);
@@ -300,6 +302,89 @@ fn fullhand(games: &str, iters: u64) {
     )
     .unwrap();
     println!("wrote {} full-hand spots + fullhand_manifest.json", manifest.len());
+}
+
+/// Solve the **fixed-limit triple-draw** HU matrix for one game, SEQUENTIALLY
+/// (one spot at a time — bounds RAM; these trees are large). Writes the same
+/// FullHandFile shape the web walker renders.
+/// Usage: deuce solve-td <deuce|a5> [cap=3] [iters=25000] [single-cash-depth]
+fn solve_td(args: &[String]) {
+    let slug = args.get(1).map(|s| s.as_str()).unwrap_or("deuce");
+    let cap: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(3);
+    let iters: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(25_000);
+    let only_depth: Option<u32> = args.get(4).and_then(|s| s.parse().ok());
+    let draw_late = 1usize; // (4,1) abstraction: round-1 all draws, late = pat/draw1
+    let game: Box<dyn deuce_game::Game> = match slug {
+        "deuce" => Box::new(deuce_game::SevenLow),
+        "a5" => Box::new(deuce_game::FiveLow),
+        _ => {
+            eprintln!("solve-td: unknown game '{slug}' (deuce|a5)");
+            std::process::exit(1);
+        }
+    };
+    std::fs::create_dir_all("ranges").ok();
+    let outdir = "web/public/ranges";
+    std::fs::create_dir_all(outdir).ok();
+
+    // load or build the multi-round TD card model (cached).
+    let model_path = format!("ranges/td_{slug}_card_model.json");
+    let model = match CardModel::load(&model_path) {
+        Some(m) if m.transition_post.is_some() => {
+            eprintln!("loaded {model_path}");
+            m
+        }
+        _ => {
+            eprintln!("building {slug} TD card model (one-time, several minutes)...");
+            let m = deuce_game::build_card_model(game.as_ref());
+            m.save(&model_path).ok();
+            m
+        }
+    };
+
+    // build the spot list (cash + MTT); a single-depth arg restricts to one cash spot.
+    let mut spots: Vec<Spot> = Vec::new();
+    if let Some(d) = only_depth {
+        spots.push(Spot::new(Format::Cash, d));
+    } else {
+        for &d in CASH_DEPTHS.iter() {
+            spots.push(Spot::new(Format::Cash, d));
+        }
+        for &d in MTT_DEPTHS.iter() {
+            spots.push(Spot::new(Format::Mtt, d));
+        }
+    }
+
+    let mut manifest: Vec<String> = Vec::new();
+    for spot in spots {
+        let t = std::time::Instant::now();
+        let f = td_limit_export::export_triple_draw_summary(
+            game.as_ref(), spot, &model, iters, cap, draw_late,
+        );
+        let key = format!("td_{slug}_{}_{}bb", spot.format.slug(), spot.depth_bb as u32);
+        let json = serde_json::to_string(&f).unwrap();
+        std::fs::write(format!("{outdir}/{key}.json"), &json).unwrap();
+        eprintln!(
+            "  {key}: {:.1} KB, ε {} mbb, EV {} bb  ({:.0}s)",
+            json.len() as f64 / 1024.0,
+            f.get("exploitability_mbb").cloned().unwrap_or_default(),
+            f.get("opener_ev_bb").cloned().unwrap_or_default(),
+            t.elapsed().as_secs_f64()
+        );
+        manifest.push(key);
+    }
+    // append to a TD manifest (merge with any existing other-game entries).
+    let mpath = format!("{outdir}/td_manifest.json");
+    let mut all: Vec<String> = std::fs::read_to_string(&mpath)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("spots").cloned())
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    all.retain(|k| !manifest.contains(k));
+    all.extend(manifest.iter().cloned());
+    all.sort();
+    std::fs::write(&mpath, serde_json::to_string_pretty(&serde_json::json!({ "spots": all, "cap": cap })).unwrap()).ok();
+    eprintln!("wrote {} TD spots (cap {cap}) + td_manifest.json", manifest.len());
 }
 
 /// Precompute, per game and per display class, example "worst playable" holdings:

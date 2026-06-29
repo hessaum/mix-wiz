@@ -8,6 +8,7 @@ import { DrawStrategy } from "./components/DrawStrategy";
 import { EquityPanel } from "./components/EquityPanel";
 import { SixMaxView } from "./components/SixMaxView";
 import { HumcView } from "./components/HumcView";
+import { TripleDrawView } from "./components/TripleDrawView";
 import {
   availableVariants,
   loadEquityResearch,
@@ -17,6 +18,10 @@ import {
   loadHumc,
   loadHumcManifest,
   parseHumcSpot,
+  loadTd,
+  loadTdManifest,
+  type TdSummary,
+  type TdManifest,
   loadSpot,
   loadFullHand,
   type FullHandFile,
@@ -43,7 +48,7 @@ import {
 import "./App.css";
 
 type Tab = "strategy" | "draws" | "equity" | "trainer";
-type TableMode = "hu" | "sixmax" | "snow";
+type TableMode = "hu" | "sixmax" | "snow" | "triple";
 
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -86,13 +91,51 @@ export default function App() {
   const [snowGame, setSnowGame] = useState<string>("deuce");
   const [snowFmt, setSnowFmt] = useState<Format>("cash");
   const [snowDepth, setSnowDepth] = useState<number>(100);
+  // fixed-limit triple-draw selectors
+  const [tdManifest, setTdManifest] = useState<TdManifest | null>(null);
+  const [tdGame, setTdGame] = useState<string>("deuce");
+  const [tdFmt, setTdFmt] = useState<Format>("cash");
+  const [tdDepth, setTdDepth] = useState<number>(100);
+  const [tdSummary, setTdSummary] = useState<TdSummary | null>(null);
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
     availableVariants().then(setVariants).catch(() => {});
     loadSixMaxManifest().then(setSixManifest).catch(() => {});
     loadHumcManifest().then(setHumcManifest).catch(() => {});
+    loadTdManifest().then(setTdManifest).catch(() => {});
   }, []);
+
+  // triple-draw spots from its manifest (e.g. "td_deuce_cash_100bb").
+  const tdSpots = useMemo(
+    () =>
+      (tdManifest?.spots ?? [])
+        .map((k) => {
+          const m = /^td_([a-z0-9]+)_(cash|mtt)_(\d+)bb$/.exec(k);
+          return m ? { game: m[1], format: m[2] as Format, depth: Number(m[3]) } : null;
+        })
+        .filter((s): s is { game: string; format: Format; depth: number } => !!s),
+    [tdManifest]
+  );
+  const tdGames = useMemo(() => [...new Set(tdSpots.map((s) => s.game))], [tdSpots]);
+  const tdDepths = useMemo(
+    () =>
+      [...new Set(tdSpots.filter((s) => s.game === tdGame && s.format === tdFmt).map((s) => s.depth))].sort(
+        (a, b) => b - a
+      ),
+    [tdSpots, tdGame, tdFmt]
+  );
+  useEffect(() => {
+    if (tdGames.length && !tdGames.includes(tdGame)) setTdGame(tdGames[0]);
+  }, [tdGames, tdGame]);
+  useEffect(() => {
+    if (tdDepths.length && !tdDepths.includes(tdDepth)) setTdDepth(tdDepths[0]);
+  }, [tdDepths, tdDepth]);
+  useEffect(() => {
+    if (!tdDepths.includes(tdDepth)) return;
+    setTdSummary(null);
+    loadTd(tdGame, tdFmt, tdDepth).then(setTdSummary).catch(() => {});
+  }, [tdGame, tdFmt, tdDepth, tdDepths]);
 
   // Equity-vs-draws research is per-variant: reload when the game changes.
   useEffect(() => {
@@ -247,6 +290,14 @@ export default function App() {
           >
             Snow ❄
           </button>
+          <button
+            className={tableMode === "triple" ? "on" : ""}
+            onClick={() => setTableMode("triple")}
+            disabled={!tdGames.length}
+            title="Fixed-limit Triple Draw (heads-up)"
+          >
+            Triple Draw
+          </button>
         </div>
         <div className="seg-toggle small deck-toggle" title="Card deck coloring">
           <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
@@ -379,6 +430,49 @@ export default function App() {
               Snowing — {MP_GAME_LABEL[snowGame] ?? snowGame} {snowFmt.toUpperCase()} {snowDepth}bb · real-card MCCFR
             </h2>
             {humcFile ? <HumcView file={humcFile} /> : <div className="loading">Loading…</div>}
+          </div>
+        </section>
+      )}
+
+      {tableMode === "triple" && (
+        <section className="snow-wrap">
+          <section className="controls">
+            <div className="control">
+              <label>Game</label>
+              <div className="seg-toggle small">
+                {tdGames.map((g) => (
+                  <button key={g} className={tdGame === g ? "on" : ""} onClick={() => setTdGame(g)}>
+                    {MP_GAME_LABEL[g] ?? g}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control">
+              <label>Format</label>
+              <div className="seg-toggle small">
+                {(["cash", "mtt"] as Format[]).map((f) => (
+                  <button key={f} className={tdFmt === f ? "on" : ""} onClick={() => setTdFmt(f)}>
+                    {f === "cash" ? "Cash" : "MTT"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control grow">
+              <label>Effective stack</label>
+              <div className="chips">
+                {tdDepths.map((d) => (
+                  <button key={d} className={`chip ${tdDepth === d ? "on" : ""}`} onClick={() => setTdDepth(d)}>
+                    {d}bb
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+          <div className="panel" style={{ marginTop: 14 }}>
+            <h2>
+              Fixed-limit Triple Draw — {MP_GAME_LABEL[tdGame] ?? tdGame} {tdFmt.toUpperCase()} {tdDepth}bb · HU
+            </h2>
+            {tdSummary ? <TripleDrawView summary={tdSummary} /> : <div className="loading">Loading…</div>}
           </div>
         </section>
       )}

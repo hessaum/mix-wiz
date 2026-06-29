@@ -310,6 +310,44 @@ export async function loadFullHand(game: string, format: Format, depth: number):
   return f;
 }
 
+// ---- fixed-limit triple draw (compact street summaries) ----
+export interface TdStreet {
+  key: string; // preflop | draw1_oop | bet1_oop | bet1_vs | ...
+  space: "pre" | "post";
+  actions: string[];
+  rows: Record<string, Record<string, number>>; // classSlug -> action -> freq
+}
+export interface TdSummary {
+  game: string;
+  format: string;
+  depth_bb: number;
+  iterations: number;
+  cap: number;
+  late_draws: number;
+  exploitability_mbb: number;
+  opener_ev_bb: number;
+  pre_classes: { slug: string; label: string }[];
+  streets: TdStreet[];
+}
+export interface TdManifest {
+  spots: string[];
+  cap: number;
+}
+export async function loadTdManifest(): Promise<TdManifest | null> {
+  const res = await fetch(`${base}ranges/td_manifest.json`);
+  return res.ok ? res.json() : null;
+}
+export async function loadTd(game: string, format: Format, depth: number): Promise<TdSummary | null> {
+  const res = await fetch(`${base}ranges/td_${game}_${format}_${depth}bb.json`);
+  if (!res.ok) return null;
+  const f: TdSummary = await res.json();
+  // purify the noise floor on each street's action mixes
+  for (const s of f.streets) {
+    for (const slug of Object.keys(s.rows)) s.rows[slug] = purifyRow(s.rows[slug]);
+  }
+  return f;
+}
+
 /// Probe which variants have data present.
 export async function availableVariants(): Promise<Variant[]> {
   const checks = await Promise.all(

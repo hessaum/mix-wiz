@@ -1815,3 +1815,18 @@ kbd {
 .ds-sub-label { font-weight: 700; font-size: 13px; color: var(--md-on-surface); }
 .ds-sub .bar { margin-bottom: 6px; }
 .ds-sub .ds-examples-grid { margin-top: 6px; }
+
+/* ---- fixed-limit triple-draw street summaries ---- */
+.td-view { display: flex; flex-direction: column; gap: 22px; }
+.td-street {
+  background: var(--md-surface-container-low);
+  border-radius: var(--md-shape-md);
+  padding: 14px 16px;
+}
+.td-street-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--md-on-surface);
+}
+.td-legend { margin-bottom: 10px; }
