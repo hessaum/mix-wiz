@@ -72,8 +72,9 @@
 .controls {
   display: flex;
   gap: 24px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
+  overflow-x: auto;
   background: var(--md-surface-container-low);
   border: none;
   border-radius: var(--md-shape-lg);
@@ -85,9 +86,10 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+  flex: 0 0 auto;
 }
 .control.grow {
-  flex: 1 1 260px;
+  flex: 0 0 auto;
 }
 .control label {
   font-size: 11px;
@@ -98,8 +100,11 @@
 }
 .chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
+}
+.chips .chip {
+  flex: 0 0 auto;
 }
 /* MD3 filter chip */
 .chip {
@@ -1743,4 +1748,48 @@ kbd {
   border-color: transparent;
   color: var(--md-on-secondary-container);
   font-weight: 600;
+}
+
+/* ============================================================================
+ * Mobile / phone layout + touch tweaks (PWA-friendly)
+ * ========================================================================== */
+/* honor iOS safe areas (notch / home indicator) in standalone mode */
+.app {
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  padding-bottom: max(60px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 600px) {
+  .app { padding-top: 12px; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+  .topbar { gap: 8px; margin-bottom: 14px; }
+  .brand h1 { font-size: 20px; line-height: 26px; }
+  .tagline { font-size: 12px; line-height: 17px; }
+
+  /* tabs scroll horizontally instead of wrapping */
+  .tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 0 0 auto; padding: 11px 13px; font-size: 13px; white-space: nowrap; min-height: 44px; }
+
+  /* selector bar: tighter (already a single horizontal scroller) */
+  .controls { padding: 14px; gap: 16px; }
+  .control label { font-size: 10px; }
+
+  /* range rows: shrink the label gutter so the strip keeps room */
+  .range-row { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
+  .range-strip { height: 92px; }
+
+  /* trainer: compact table + full-width actions */
+  .tt-table { max-height: 260px; margin-bottom: 18px; }
+  .tt-seat { width: 46px; height: 46px; }
+  .tt-bet { font-size: 10px; }
+  .tt-actions { gap: 8px; }
+  .tt-btn { min-width: 0; flex: 1 1 0; max-width: none; padding: 13px 8px; font-size: 14px; }
+  .tt-spot-btn { width: 100%; justify-content: center; }
+  .tt-settings { width: min(360px, 94vw); }
+}
+
+/* touch devices: physical-key hints are meaningless, hide them */
+@media (pointer: coarse) {
+  .tt-hotkeys, .tt-key { display: none; }
 }
