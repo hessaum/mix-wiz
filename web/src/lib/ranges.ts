@@ -195,10 +195,38 @@ export async function loadManifest(): Promise<Manifest> {
   return res.json();
 }
 
+// Display purification: snap dominated sub-threshold actions to 0 and renormalize,
+// removing the few-percent MCCFR/abstraction noise floor on near-pure spots (e.g.
+// a pat-10 "folding" 2% from the SB unopened). Genuine mixes (>=3%) are preserved.
+export const PURIFY_THRESHOLD = 0.03;
+export function purifyRow(
+  row: Record<string, number>,
+  thresh = PURIFY_THRESHOLD
+): Record<string, number> {
+  const sum = Object.values(row).reduce((a, v) => a + (v >= thresh ? v : 0), 0);
+  if (sum <= 0) return { ...row };
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(row)) out[k] = row[k] >= thresh ? row[k] / sum : 0;
+  return out;
+}
+function purifyTable(t?: ClassTable) {
+  if (!t) return;
+  for (const slug of Object.keys(t)) t[slug] = purifyRow(t[slug]);
+}
+
 export async function loadSpot(prefix: string, format: Format, depth: number): Promise<RangeFile> {
   const res = await fetch(`${base}ranges/${prefix}${format}_${depth}bb.json`);
   if (!res.ok) throw new Error(`failed to load ${prefix}${format} ${depth}bb`);
-  return res.json();
+  const rf: RangeFile = await res.json();
+  // purify all action mixes shown/scored in the HU views
+  purifyTable(rf.ranges?.rfi);
+  purifyTable(rf.ranges?.bb_3bet);
+  purifyTable(rf.ranges?.opener_vs_3bet);
+  purifyTable(rf.ranges?.bb_vs_limp);
+  purifyTable(rf.ranges?.opener_vs_iso);
+  purifyTable(rf.draws?.oop);
+  purifyTable(rf.draws?.ip);
+  return rf;
 }
 
 // class_examples.json: per game -> per display-class -> up to 5 example "worst
@@ -265,9 +293,21 @@ export async function loadFullHandManifest(): Promise<FullHandManifest | null> {
   const res = await fetch(`${base}ranges/fullhand_manifest.json`);
   return res.ok ? res.json() : null;
 }
+/** Purify a raw strategy array (snap sub-threshold actions to 0, renormalize). */
+function purifyArr(a: number[], thresh = PURIFY_THRESHOLD): number[] {
+  const sum = a.reduce((s, v) => s + (v >= thresh ? v : 0), 0);
+  if (sum <= 0) return a.slice();
+  return a.map((v) => (v >= thresh ? v / sum : 0));
+}
 export async function loadFullHand(game: string, format: Format, depth: number): Promise<FullHandFile | null> {
   const res = await fetch(`${base}ranges/fullhand_${game}_${format}_${depth}bb.json`);
-  return res.ok ? res.json() : null;
+  if (!res.ok) return null;
+  const f: FullHandFile = await res.json();
+  for (const id of Object.keys(f.nodes)) {
+    const n = f.nodes[id];
+    if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+  }
+  return f;
 }
 
 /// Probe which variants have data present.
@@ -447,7 +487,13 @@ export async function loadSixMaxManifest(): Promise<SixMaxManifest | null> {
 export async function loadSixMax(spot: string): Promise<SixMaxFile> {
   const res = await fetch(`${base}ranges/sixmax_${spot}.json`);
   if (!res.ok) throw new Error(`failed to load multiplayer ${spot}`);
-  return res.json();
+  const f: SixMaxFile = await res.json();
+  // purify every position/matchup action mix (drives the multiway view + trainer)
+  for (const group of [f.rfi, f.vs_open, f.vs_3bet]) {
+    if (!group) continue;
+    for (const key of Object.keys(group)) purifyTable(group[key]);
+  }
+  return f;
 }
 
 // A parsed multiplayer spot key, e.g. "deuce_7max_cash_100bb".
