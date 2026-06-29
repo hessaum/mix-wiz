@@ -173,6 +173,7 @@ export function TableTrainer({ file }: Props) {
   const [examples, setExamples] = useState<ClassExamples | null>(null);
   const [d, setD] = useState<Deal | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [peeked, setPeeked] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [rounds, setRounds] = useState(0);
@@ -185,26 +186,60 @@ export function TableTrainer({ file }: Props) {
     if (!examples) return;
     setD(dealForScenario(file, examples));
     setRevealed(false);
+    setPeeked(false);
     setPicked(null);
   }, [file, examples]);
+
+  // Answer the current hand by action key (A/S/D or click). No-op once locked.
+  const pick = useCallback(
+    (a: string) => {
+      if (!d || revealed || peeked) return;
+      const freqs = d.sc.table[d.slug] ?? {};
+      setPicked(a);
+      setRevealed(true);
+      setRounds((r) => r + 1);
+      setScore((s) => s + (freqs[a] ?? 0));
+    },
+    [d, revealed, peeked]
+  );
 
   useEffect(() => {
     next();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examples, file.format, file.depth_bb, file.game]);
 
+  // GTO-Wizard-style hotkeys: A = raise, S = call, D = fold, Space = next/skip.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+      if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        next();
+        return;
+      }
+      if (!d || revealed || peeked) return;
+      const acts = d.sc.acts;
+      const k = e.key.toLowerCase();
+      if (k === "a") {
+        const raise = acts.find((x) => x.key !== "call" && x.key !== "fold");
+        if (raise) pick(raise.key);
+      } else if (k === "s") {
+        if (acts.some((x) => x.key === "call")) pick("call");
+      } else if (k === "d") {
+        if (acts.some((x) => x.key === "fold")) pick("fold");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [d, revealed, peeked, pick, next]);
+
   if (!d) return <div className="loading">Loading…</div>;
   const { hand, slug, sc } = d;
   const freqs = sc.table[slug] ?? {};
   const classLabel = file.classes.find((c) => c.slug === slug)?.label ?? slug;
-
-  function pick(a: string) {
-    if (revealed) return;
-    setPicked(a);
-    setRevealed(true);
-    setRounds((r) => r + 1);
-    setScore((s) => s + (freqs[a] ?? 0));
-  }
+  const locked = revealed || peeked;
+  const hotkey = (key: string) => (key === "fold" ? "D" : key === "call" ? "S" : "A");
 
   const best = sc.acts.reduce(
     (acc, a) => ((freqs[a.key] ?? 0) > acc.f ? { k: a.key, f: freqs[a.key] ?? 0 } : acc),
@@ -291,21 +326,34 @@ export function TableTrainer({ file }: Props) {
             {sc.acts.map((a) => (
               <button
                 key={a.key}
-                className={`tt-btn ${revealed && picked === a.key ? "picked" : ""} ${
-                  revealed && a.key === best.k ? "best" : ""
+                className={`tt-btn ${locked && picked === a.key ? "picked" : ""} ${
+                  locked && a.key === best.k ? "best" : ""
                 }`}
                 style={{ background: actClr(a.key, a.color) }}
                 onClick={() => pick(a.key)}
-                disabled={revealed}
+                disabled={locked}
               >
+                <kbd className="tt-key">{hotkey(a.key)}</kbd>
                 <span>{a.label}</span>
-                {revealed && <span className="tt-btn-freq">{((freqs[a.key] ?? 0) * 100).toFixed(0)}%</span>}
+                {locked && <span className="tt-btn-freq">{((freqs[a.key] ?? 0) * 100).toFixed(0)}%</span>}
               </button>
             ))}
           </div>
-          {revealed && (
+          <div className="tt-hotkeys muted small">
+            {sc.acts.map((a) => (
+              <span key={a.key}>
+                <kbd>{hotkey(a.key)}</kbd> {a.label}
+              </span>
+            ))}
+            <span>
+              <kbd>Space</kbd> next hand
+            </span>
+          </div>
+          {locked && (
             <div className="tt-feedback">
-              {picked === best.k ? (
+              {!revealed ? (
+                <span className="muted">Revealed — not scored.</span>
+              ) : picked === best.k ? (
                 <span className="good">Optimal — GTO plays {best.k} {(best.f * 100).toFixed(0)}%.</span>
               ) : (
                 <span className="meh">
@@ -313,7 +361,7 @@ export function TableTrainer({ file }: Props) {
                 </span>
               )}
               <button className="chip" onClick={next}>
-                Next hand →
+                Next hand <kbd>Space</kbd>
               </button>
             </div>
           )}
@@ -328,26 +376,36 @@ export function TableTrainer({ file }: Props) {
               <span className="muted small"> /{rounds}</span>
             </span>
           </div>
-          <div className="muted small">GTO action mix for your <strong>{classLabel}</strong></div>
-          <div className="tt-strat-bars">
-            {sc.acts.map((a) => {
-              const f = (freqs[a.key] ?? 0) * 100;
-              return (
-                <div className="tt-strat-row" key={a.key}>
-                  <span className="tt-strat-label">{a.label}</span>
-                  <div className="tt-strat-track">
-                    <div className="tt-strat-fill" style={{ width: `${f}%`, background: actClr(a.key, a.color) }} />
-                  </div>
-                  <span className="tt-strat-pct">{f.toFixed(0)}%</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="tt-strat-note muted small">
-            {revealed
-              ? "Revealed — your choice is scored by its GTO frequency."
-              : "Pick an action to reveal the solved frequencies."}
-          </div>
+          {locked ? (
+            <>
+              <div className="muted small">GTO action mix for your <strong>{classLabel}</strong></div>
+              <div className="tt-strat-bars">
+                {sc.acts.map((a) => {
+                  const f = (freqs[a.key] ?? 0) * 100;
+                  return (
+                    <div className="tt-strat-row" key={a.key}>
+                      <span className="tt-strat-label">{a.label}</span>
+                      <div className="tt-strat-track">
+                        <div className="tt-strat-fill" style={{ width: `${f}%`, background: actClr(a.key, a.color) }} />
+                      </div>
+                      <span className="tt-strat-pct">{f.toFixed(0)}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="tt-strat-note muted small">
+                {revealed
+                  ? "Revealed — your choice is scored by its GTO frequency."
+                  : "Revealed by request — this hand is not scored."}
+              </div>
+            </>
+          ) : (
+            <button className="tt-strat-reveal" onClick={() => setPeeked(true)}>
+              <span className="tt-strat-eye" aria-hidden>👁</span>
+              <span>Reveal solved strategy</span>
+              <span className="muted small">Answer with A / S / D — or click to peek (unscored)</span>
+            </button>
+          )}
         </aside>
       </div>
     </div>
