@@ -12,17 +12,19 @@ const PHASE_LABEL: Record<string, string> = {
   postdraw: "Post-draw betting",
   terminal: "Hand complete",
 };
-// color per action kind
+// color per action kind — GTO-Wizard palette, matching the 6/7/8-max view
+// (salmon raises, deeper salmon 4-bet, brick all-in, sage call/check, blue-grey
+// fold); draw is a discard-count action with no preflop equivalent.
 const KIND_CLR: Record<string, string> = {
-  fold: "#3a4255",
-  check: "#5aa0ff",
-  call: "#3d8bfd",
-  open: "#27c093",
-  "3bet": "#27c093",
-  "4bet": "#27c093",
-  bet: "#27c093",
-  raise: "#e0a13c",
-  jam: "#d9534f",
+  fold: "#6DA2C0",
+  check: "#8FBC8B",
+  call: "#8FBC8B",
+  open: "#E9967A",
+  "3bet": "#E9967A",
+  "4bet": "#DA886E",
+  bet: "#E9967A",
+  raise: "#E9967A",
+  jam: "#A3483B",
   draw: "#9b8cff",
 };
 

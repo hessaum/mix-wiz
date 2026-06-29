@@ -58,7 +58,7 @@ export function HandLookup({ range, spot, game }: Props) {
           {aggF !== null && (
             <div className="kv">
               <span>{SPOT_LABELS[spot]}</span>
-              <strong style={{ color: aggF >= 0.5 ? "#27c093" : "#8595ad", letterSpacing: "0.03em" }}>
+              <strong style={{ color: aggF >= 0.5 ? "#E9967A" : "#6DA2C0", letterSpacing: "0.03em" }}>
                 {aggF >= 0.5 ? "RAISE" : "FOLD"}
                 {aggF > 0.005 && aggF < 0.995 ? ` · ${Math.round(aggF * 100)}%` : ""}
               </strong>

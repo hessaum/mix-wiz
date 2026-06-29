@@ -87,33 +87,44 @@ export const SPOT_LABELS: Record<SpotKey, string> = {
   opener_vs_iso: "Limper vs iso-raise",
 };
 
+// Shared GTO-Wizard action palette — matches the 6/7/8-max view (SixMaxView):
+// warm salmon raises, deeper salmon 4-bet, brick all-in, sage call/passive,
+// cool blue-grey fold.
+export const ACTION_PALETTE = {
+  raise: "#E9967A",
+  fourbet: "#DA886E",
+  allin: "#A3483B",
+  call: "#8FBC8B",
+  fold: "#6DA2C0",
+} as const;
+
 // Action render order (aggressive -> passive -> fold) and colors per spot.
 export const SPOT_ACTIONS: Record<SpotKey, { key: string; label: string; color: string }[]> = {
   rfi: [
-    { key: "open", label: "Open", color: "#27c093" },
-    { key: "limp", label: "Limp", color: "#3d8bfd" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "open", label: "Open", color: ACTION_PALETTE.raise },
+    { key: "limp", label: "Limp", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
   bb_3bet: [
-    { key: "3bet", label: "3-bet", color: "#27c093" },
-    { key: "call", label: "Call", color: "#3d8bfd" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "3bet", label: "3-bet", color: ACTION_PALETTE.raise },
+    { key: "call", label: "Call", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
   opener_vs_3bet: [
-    { key: "4bet", label: "4-bet", color: "#27c093" },
-    { key: "call", label: "Call", color: "#3d8bfd" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "4bet", label: "4-bet", color: ACTION_PALETTE.fourbet },
+    { key: "call", label: "Call", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
   // Reacting to an open-limp: BB iso-raises or checks behind.
   bb_vs_limp: [
-    { key: "raise", label: "Iso-raise", color: "#27c093" },
-    { key: "check", label: "Check", color: "#3d8bfd" },
+    { key: "raise", label: "Iso-raise", color: ACTION_PALETTE.raise },
+    { key: "check", label: "Check", color: ACTION_PALETTE.call },
   ],
   // The limper facing BB's iso-raise.
   opener_vs_iso: [
-    { key: "3bet", label: "3-bet", color: "#27c093" },
-    { key: "call", label: "Call", color: "#3d8bfd" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "3bet", label: "3-bet", color: ACTION_PALETTE.raise },
+    { key: "call", label: "Call", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
 };
 
@@ -383,21 +394,21 @@ export function openPhrase(file: SixMaxFile, pos: string): string {
 }
 
 export const FOURBET_ACTIONS = [
-  { key: "4bet", label: "4-bet", color: "#27c093" },
-  { key: "call", label: "Call", color: "#3d8bfd" },
-  { key: "fold", label: "Fold", color: "#3a4255" },
+  { key: "4bet", label: "4-bet", color: ACTION_PALETTE.fourbet },
+  { key: "call", label: "Call", color: ACTION_PALETTE.call },
+  { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
 ];
 export interface SixMaxManifest {
   spots: string[]; // e.g. ["cash_100bb", "mtt_40bb", ...]
 }
 export const RFI_ACTIONS = [
-  { key: "open", label: "Open", color: "#27c093" },
-  { key: "fold", label: "Fold", color: "#3a4255" },
+  { key: "open", label: "Open", color: ACTION_PALETTE.raise },
+  { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
 ];
 export const RESPONSE_ACTIONS = [
-  { key: "3bet", label: "3-bet", color: "#27c093" },
-  { key: "call", label: "Call", color: "#3d8bfd" },
-  { key: "fold", label: "Fold", color: "#3a4255" },
+  { key: "3bet", label: "3-bet", color: ACTION_PALETTE.raise },
+  { key: "call", label: "Call", color: ACTION_PALETTE.call },
+  { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
 ];
 
 export async function loadSixMaxManifest(): Promise<SixMaxManifest | null> {
