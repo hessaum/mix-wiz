@@ -566,6 +566,9 @@ export async function loadSixMax(spot: string): Promise<SixMaxFile> {
   const res = await fetch(`${base}ranges/sixmax_${spot}.json`);
   if (!res.ok) throw new Error(`failed to load multiplayer ${spot}`);
   const f: SixMaxFile = await res.json();
+  // The range files don't carry their own game slug — derive it from the spot key (e.g.
+  // "a5_7max_mtt_30bb" → "a5") so the view can look up per-game class examples (gameEx[ci.slug]).
+  if (!f.game) f.game = parseMpSpot(spot)?.game ?? spot.split("_")[0];
   // purify every position/matchup action mix (drives the multiway view + trainer)
   for (const group of [f.rfi, f.vs_open, f.vs_3bet]) {
     if (!group) continue;
