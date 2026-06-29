@@ -444,6 +444,7 @@ export const POST_LABELS: Record<string, string[]> = {
   archie: ARCHIE_POST,
   badeucy: splitPost(["7-low", "8-low", "9-low", "10-low", "J+ / pair"]),
   badacey: splitPost(["6-low", "7-low", "8-low", "9-low", "10+ / pair"]),
+  badugi: ["badugi ≤5", "badugi 6", "badugi 7", "badugi 8", "badugi 9", "badugi 10+", "3-card", "2-card", "1-card"],
 };
 /** Map a post-draw tier index to its real made-hand label for `game` (falls back
  * to the data's stored label, e.g. "tier 3", when no mapping exists). */
@@ -594,6 +595,7 @@ export const MP_GAME_LABEL: Record<string, string> = {
   badeucy: "Badeucy",
   badacey: "Badacey",
   archie: "Archie 66",
+  badugi: "Badugi",
 };
 
 // ---- card-removal-aware snow solves (deuce-humc, real-card MCCFR) ----

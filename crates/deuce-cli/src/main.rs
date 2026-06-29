@@ -317,8 +317,9 @@ fn solve_td(args: &[String]) {
     let game: Box<dyn deuce_game::Game> = match slug {
         "deuce" => Box::new(deuce_game::SevenLow),
         "a5" => Box::new(deuce_game::FiveLow),
+        "badugi" => Box::new(deuce_game::Badugi),
         _ => {
-            eprintln!("solve-td: unknown game '{slug}' (deuce|a5)");
+            eprintln!("solve-td: unknown game '{slug}' (deuce|a5|badugi)");
             std::process::exit(1);
         }
     };
@@ -326,7 +327,8 @@ fn solve_td(args: &[String]) {
     let outdir = "web/public/ranges";
     std::fs::create_dir_all(outdir).ok();
 
-    // load or build the multi-round TD card model (cached).
+    // load or build the multi-round TD card model (cached). Badugi uses the
+    // dedicated 4-card builder; the 5-card games use the generic builder.
     let model_path = format!("ranges/td_{slug}_card_model.json");
     let model = match CardModel::load(&model_path) {
         Some(m) if m.transition_post.is_some() => {
@@ -335,7 +337,11 @@ fn solve_td(args: &[String]) {
         }
         _ => {
             eprintln!("building {slug} TD card model (one-time, several minutes)...");
-            let m = deuce_game::build_card_model(game.as_ref());
+            let m = if slug == "badugi" {
+                deuce_game::build_badugi_model()
+            } else {
+                deuce_game::build_card_model(game.as_ref())
+            };
             m.save(&model_path).ok();
             m
         }

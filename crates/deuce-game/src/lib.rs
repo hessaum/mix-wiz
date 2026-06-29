@@ -29,7 +29,8 @@ pub use analysis::{equity_research, equity_research_for, EquityResearch};
 pub use game::{
     build_card_model, favored_draw, lowest_distinct_base, single_winner_equity, Game,
 };
-pub use games::{Archie, FiveHigh, FiveLow, SevenLow, SplitDraw};
+pub use games::{Archie, Badugi, FiveHigh, FiveLow, SevenLow, SplitDraw};
+pub use games::badugi::build_badugi_model;
 pub use tree::{Matrix, Node, NodeBody, NodeId, Tree, TreeArena};
 pub use tree_build::build_tree;
 pub use triple_draw_limit::build_triple_draw_limit;
