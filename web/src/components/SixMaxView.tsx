@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SixMaxFile, TreeNode, TreeAction, ClassExamples } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, openPhrase, loadClassExamples } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, openPhrase, loadClassExamples, relabelPostClasses } from "../lib/ranges";
 import { TableTrainer } from "./TableTrainer";
 import { parseHand, classifyGame, LOOKUP_GAMES, sortCardStrDesc } from "../lib/cards";
 
@@ -394,9 +394,10 @@ function nodeMix(file: SixMaxFile, node: TreeNode): number[] {
     return acc / wsum;
   });
 }
-/** The class list (rows) for a node: made-hand tiers for post-draw, else pre classes. */
-function nodeClasses(file: SixMaxFile, node: TreeNode) {
-  return node.post ? file.post_classes ?? [] : file.classes;
+/** The class list (rows) for a node: made-hand tiers for post-draw, else pre classes.
+ * Post tiers get real made-hand labels ("7-low", "smooth 8", ...) per game. */
+function nodeClasses(file: SixMaxFile, node: TreeNode): { slug: string; label: string }[] {
+  return node.post ? relabelPostClasses(file.game, file.post_classes ?? []) : file.classes;
 }
 
 /**

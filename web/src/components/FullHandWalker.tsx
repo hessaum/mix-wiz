@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { FullHandFile, FhAction } from "../lib/ranges";
+import { relabelPostClasses } from "../lib/ranges";
 
 interface Props {
   file: FullHandFile;
@@ -59,7 +60,8 @@ export function FullHandWalker({ file }: Props) {
 
   if (!cur) return <div className="muted">Node not found.</div>;
 
-  const classes = cur.space === "post" ? file.post_classes : file.pre_classes;
+  const classes =
+    cur.space === "post" ? relabelPostClasses(file.game, file.post_classes) : file.pre_classes;
   const isTerminal = cur.phase === "terminal" || cur.actions.length === 0;
 
   const take = (a: FhAction) => {

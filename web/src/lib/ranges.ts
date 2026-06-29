@@ -386,6 +386,39 @@ export const KIND_COLOR: Record<string, string> = {
   draw2: "#c79a3d",
   draw3: "#b5546a",
 };
+
+// Human-readable made-hand tier labels for each game's post-draw buckets (index
+// order matches the solver's post_bucket), so the post-draw view shows real hands
+// ("7-low", "smooth 8", ...) instead of "tier 1/2/3". Mirrors the Rust labels.
+const ARCHIE_POST = (() => {
+  const LOW = ["wheel", "6-low", "no low"];
+  const HIGH = ["straight+", "trips", "two pair", "pair 66+", "no high"];
+  return LOW.flatMap((l) => HIGH.map((h) => `${l} / ${h}`));
+})();
+const splitPost = (low: string[]) => {
+  const BAD = ["badugi (≤7)", "badugi (8+)", "3-card", "no badugi"];
+  return low.flatMap((l) => BAD.map((b) => `${l} / ${b}`));
+};
+export const POST_LABELS: Record<string, string[]> = {
+  deuce: ["wheel (7-5-4-3-2)", "7-low", "smooth 8", "rough 8 (8-7)", "9-low", "10-low", "jack-high", "queen+ high", "one pair", "two pair or worse"],
+  a5: ["wheel (5-low)", "6-low", "7-low", "8-low", "9-low", "10-low", "jack-high", "queen+ high", "one pair", "two pair+"],
+  high: ["straight flush / royal", "quads", "full house", "flush", "straight", "trips", "two pair", "high pair (JJ+)", "low pair", "high card"],
+  archie: ARCHIE_POST,
+  badeucy: splitPost(["7-low", "8-low", "9-low", "10-low", "J+ / pair"]),
+  badacey: splitPost(["6-low", "7-low", "8-low", "9-low", "10+ / pair"]),
+};
+/** Map a post-draw tier index to its real made-hand label for `game` (falls back
+ * to the data's stored label, e.g. "tier 3", when no mapping exists). */
+export function postTierLabel(game: string | undefined, i: number, fallback: string): string {
+  return (game ? POST_LABELS[game]?.[i] : undefined) ?? fallback;
+}
+/** Re-label a post_classes array with real made-hand labels for `game`. */
+export function relabelPostClasses<T extends { slug: string; label: string }>(
+  game: string | undefined,
+  classes: T[]
+): T[] {
+  return classes.map((c, i) => ({ ...c, label: postTierLabel(game, i, c.label) }));
+}
 export function actionLabel(a: TreeAction): string {
   switch (a.kind) {
     case "fold": return "Fold";
