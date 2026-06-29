@@ -142,6 +142,19 @@ fn pre_bucket_of(hand: [Card; 5]) -> usize {
         2 => return TWO_PAIR,
         1 => {
             let pr = (high_strength(hand) >> 16) & 0xF;
+            // A LOW pair that also holds a strong draw is a draw, not a pair: you
+            // break the pair to draw to the flush / open-ended straight (e.g.
+            // 8c7c6c5c-5d is a straight-flush draw, not a "fold to an open" pair).
+            // High pairs (JJ+) keep standalone value, so leave them as a pair.
+            if pr < 11 {
+                if is_flush_draw(hand) {
+                    return FLUSH_DRAW;
+                }
+                let (oesd, _gut) = straight_draw(hand);
+                if oesd {
+                    return OESD;
+                }
+            }
             return if pr >= 11 { HIGH_PAIR } else { LOW_PAIR };
         }
         _ => {}
@@ -239,8 +252,12 @@ impl Game for FiveHigh {
     fn keep_given_draw(&self, hand: [Card; 5], num_draw: usize) -> Vec<Card> {
         let keep = 5 - num_draw;
         let counts = rank_counts(hand);
-        // No-pair one-card draws: keep the actual draw (flush > straight base).
-        if keep == 4 && counts.iter().all(|&c| c <= 1) {
+        // One-card draws: keep the 4-card flush/straight base when present (flush
+        // first). This also covers a LOW pair reclassified as a draw (e.g.
+        // 8c7c6c5c-5d): break the pair and keep the four clubs, don't keep the pair.
+        // A genuine made hand drawing one (two pair) has no 4-flush/4-straight, so
+        // it falls through to the multiplicity sort and keeps its made cards.
+        if keep == 4 {
             if let Some(four) = flush_draw_keep(hand) {
                 return four;
             }
@@ -352,6 +369,23 @@ mod tests {
         let kept = g.keep_given_draw(h("Js Jd 5c 7h 9s"), 3);
         assert_eq!(kept.len(), 2);
         assert!(kept.iter().all(|c| c.rank() == 11), "kept the pair of jacks: {kept:?}");
+    }
+
+    #[test]
+    fn low_pair_with_strong_draw_is_a_draw_not_a_pair() {
+        // 8c7c6c5c-5d: pair of 5s but an open-ended STRAIGHT-FLUSH draw -> flush draw,
+        // not "low pair" (must not fold to a single open).
+        assert_eq!(pre_bucket_of(h("8c 7c 6c 5c 5d")), FLUSH_DRAW);
+        // low pair + open-ended straight (no flush) -> OESD.
+        assert_eq!(pre_bucket_of(h("8c 7d 6s 5h 5c")), OESD);
+        // plain low pair (no strong draw) stays a low pair.
+        assert_eq!(pre_bucket_of(h("3s 3d 5c 7h 9s")), LOW_PAIR);
+        // high pair (JJ+) keeps standalone value even with a flush draw.
+        assert_eq!(pre_bucket_of(h("Jc 9c 6c 5c Jd")), HIGH_PAIR);
+        // keep: the reclassified SF-draw draws 1 and KEEPS the four clubs (breaks pair).
+        let g = FiveHigh;
+        let kept = g.keep_given_draw(h("8c 7c 6c 5c 5d"), 1);
+        assert!(kept.iter().all(|c| c.suit() == kept[0].suit()) && kept.len() == 4);
     }
 
     #[test]
