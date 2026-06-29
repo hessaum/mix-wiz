@@ -1793,3 +1793,21 @@ kbd {
 @media (pointer: coarse) {
   .tt-hotkeys, .tt-key { display: none; }
 }
+
+/* ---- draw-solution sub-buckets (split by favored draw) ---- */
+.ds-sub {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  background: var(--md-surface-container-high);
+  border-radius: var(--md-shape-sm);
+}
+.ds-sub + .ds-sub { margin-top: 6px; }
+.ds-sub-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 5px;
+}
+.ds-sub-label { font-weight: 700; font-size: 13px; color: var(--md-on-surface); }
+.ds-sub .bar { margin-bottom: 6px; }
+.ds-sub .ds-examples-grid { margin-top: 6px; }

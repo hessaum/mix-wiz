@@ -316,6 +316,10 @@ fn class_examples(outdir: &str) {
     const KEEP: usize = 90; // weakest kept per class per chunk (>= 50 final, room for rank-dedup)
     const TAKE: usize = 50; // worst-N example hands per class
     let mut out: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+    // Parallel structure grouping each class's examples by the draw they favor,
+    // so the draw-solution UI can show "these holdings draw N". Same hands as
+    // `out`, keyed game -> class -> draw-count -> [hands].
+    let mut out_draws: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
     for slug in games {
         let t = std::time::Instant::now();
         let game = mp_game_by_slug(slug);
@@ -343,6 +347,7 @@ fn class_examples(outdir: &str) {
             .collect();
         // merge per class, keep 5 weakest deduped by rank pattern
         let mut by_class = serde_json::Map::new();
+        let mut by_class_draws = serde_json::Map::new();
         for (d, (cslug, _)) in disp.iter().enumerate() {
             let mut merged: Vec<(u32, [u8; 5], [Card; 5])> = Vec::new();
             for part in &partials {
@@ -351,22 +356,38 @@ fn class_examples(outdir: &str) {
             merged.sort_by_key(|x| x.0);
             let mut seen: std::collections::HashSet<[u8; 5]> = std::collections::HashSet::new();
             let mut examples: Vec<String> = Vec::new();
+            // group the selected examples by the draw they myopically favor
+            let mut draws: std::collections::BTreeMap<usize, Vec<String>> =
+                std::collections::BTreeMap::new();
             for (_, rk, h) in &merged {
                 if examples.len() >= TAKE {
                     break;
                 }
                 if seen.insert(*rk) {
-                    examples.push(h.iter().map(|c| format!("{c}")).collect::<Vec<_>>().join(" "));
+                    let s = h.iter().map(|c| format!("{c}")).collect::<Vec<_>>().join(" ");
+                    let fd = deuce_game::favored_draw(g, *h);
+                    draws.entry(fd).or_default().push(s.clone());
+                    examples.push(s);
                 }
             }
             by_class.insert(cslug.clone(), serde_json::json!(examples));
+            let dmap: serde_json::Map<String, serde_json::Value> = draws
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), serde_json::json!(v)))
+                .collect();
+            by_class_draws.insert(cslug.clone(), serde_json::Value::Object(dmap));
         }
         out.insert(slug.to_string(), serde_json::Value::Object(by_class));
+        out_draws.insert(slug.to_string(), serde_json::Value::Object(by_class_draws));
         eprintln!("{slug}: {nd} classes [{:.1}s]", t.elapsed().as_secs_f64());
     }
     let path = format!("{outdir}/class_examples.json");
     std::fs::write(&path, serde_json::to_string(&out).unwrap()).expect("write class examples");
     println!("wrote {path}");
+    let dpath = format!("{outdir}/class_examples_draws.json");
+    std::fs::write(&dpath, serde_json::to_string(&out_draws).unwrap())
+        .expect("write class example draws");
+    println!("wrote {dpath}");
 }
 
 /// Deterministic per-variant seed offset (so each variant's MC stream differs).

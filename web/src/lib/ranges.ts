@@ -8,9 +8,21 @@ export interface ClassInfo {
   label: string;
 }
 
+/** One refined sub-bucket of a display class: holdings that favor a given draw
+ * count, with their own solved draw-action mix and within-class population. */
+export interface DrawSubBucket {
+  draw: number; // favored draw count (0..=3)
+  weight: number; // population fraction within the display class
+  strat: Record<string, number>; // pat/draw1/draw2/draw3 mix
+}
+export type SubTable = Record<string, DrawSubBucket[]>;
+
 export interface DrawSolution {
   oop: ClassTable;
   ip: ClassTable;
+  // Refined per-favored-draw sub-buckets (absent for the legacy 2-7 path).
+  oop_sub?: SubTable;
+  ip_sub?: SubTable;
 }
 
 export interface RangeFile {
@@ -199,6 +211,22 @@ export async function loadClassExamples(): Promise<ClassExamples> {
   if (!res.ok) throw new Error("failed to load class examples");
   _classExamples = await res.json();
   return _classExamples!;
+}
+
+// class_examples_draws.json: per game -> class -> favored-draw count (as string)
+// -> example holdings that favor that draw. Used to split a class's holdings in
+// the draw-solution view. Absent => fall back to the flat class_examples list.
+export type ClassExampleDraws = Record<string, Record<string, Record<string, string[]>>>;
+let _classExampleDraws: ClassExampleDraws | null = null;
+export async function loadClassExampleDraws(): Promise<ClassExampleDraws> {
+  if (_classExampleDraws) return _classExampleDraws;
+  const res = await fetch(`${base}ranges/class_examples_draws.json`);
+  if (!res.ok) {
+    _classExampleDraws = {};
+    return _classExampleDraws;
+  }
+  _classExampleDraws = await res.json();
+  return _classExampleDraws!;
 }
 
 // ---- full-hand trainer (2-7 / A-5): preflop -> draw -> post-draw tree + EVs ----

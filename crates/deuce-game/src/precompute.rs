@@ -285,6 +285,15 @@ pub struct CardModel {
     /// in single-draw models (only the generic builder populates it).
     #[serde(default)]
     pub transition_post: Option<TransitionMatrix>,
+    /// HU draw-model refinement: each solve bucket is a (coarse pre-bucket, the
+    /// draw count its holdings myopically favor) pair, so holdings that want
+    /// different draws are solved separately. `fine_pre[s]` maps a solve bucket
+    /// back to its display pre-bucket; `fine_draw[s]` is the favored draw (0..=3).
+    /// Absent (None) => solve buckets are 1:1 with pre-buckets (legacy).
+    #[serde(default)]
+    pub fine_pre: Option<Vec<usize>>,
+    #[serde(default)]
+    pub fine_draw: Option<Vec<usize>>,
 }
 
 pub const ABSTRACTION_VERSION: u32 = 2; // v2 adds the Draw3 action
@@ -328,6 +337,8 @@ impl CardModel {
             equity: EquityTable::build(),
             abstraction_version: ABSTRACTION_VERSION,
             transition_post: None, // single-draw dedicated path doesn't need it
+            fine_pre: None,
+            fine_draw: None,
         }
     }
 

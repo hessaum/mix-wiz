@@ -357,7 +357,97 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
         },
         abstraction_version: ABSTRACTION_VERSION,
         transition_post: Some(TransitionMatrix { t: tp }),
+        fine_pre: None,
+        fine_draw: None,
     }
+}
+
+/// The draw count (0..=3) a specific hand myopically favors: the discard size
+/// whose best discard maximizes expected post-score after one draw. This matches
+/// the refined solve-bucket assignment in [`build_card_model`], so it can be used
+/// to group example holdings by sub-bucket. Direct enumeration (no precomputed
+/// tables) — intended for a small number of selected hands, not the full deal.
+pub fn favored_draw(game: &dyn Game, hand: [Card; 5]) -> usize {
+    let num_post = game.num_post();
+    let score: Vec<u32> = (0..num_post).map(|p| game.post_score(p)).collect();
+    let mut used = [false; 52];
+    for c in &hand {
+        used[c.index() as usize] = true;
+    }
+    let live: Vec<Card> = (0..52u8)
+        .filter(|i| !used[*i as usize])
+        .map(Card::from_index)
+        .collect();
+    let nl = live.len();
+    let es_of = |arr: [Card; 5]| score[game.post_bucket(arr)] as f64;
+    let max_k = game.max_draw().min(3);
+
+    let mut best_k = 0usize;
+    let mut best_es = es_of(hand); // k = 0 (pat)
+
+    if max_k >= 1 {
+        for di in 0..5 {
+            let kept: Vec<Card> = (0..5).filter(|&i| i != di).map(|i| hand[i]).collect();
+            let mut s = 0.0;
+            for &c in &live {
+                s += es_of([kept[0], kept[1], kept[2], kept[3], c]);
+            }
+            let es = s / nl as f64;
+            if es > best_es {
+                best_es = es;
+                best_k = 1;
+            }
+        }
+    }
+    if max_k >= 2 {
+        for di in 0..5 {
+            for dj in (di + 1)..5 {
+                let kept: Vec<Card> =
+                    (0..5).filter(|&i| i != di && i != dj).map(|i| hand[i]).collect();
+                let mut s = 0.0;
+                let mut tot = 0u64;
+                for li in 0..nl {
+                    for lj in (li + 1)..nl {
+                        s += es_of([kept[0], kept[1], kept[2], live[li], live[lj]]);
+                        tot += 1;
+                    }
+                }
+                let es = s / tot as f64;
+                if es > best_es {
+                    best_es = es;
+                    best_k = 2;
+                }
+            }
+        }
+    }
+    if max_k >= 3 {
+        for di in 0..5 {
+            for dj in (di + 1)..5 {
+                for dk in (dj + 1)..5 {
+                    let kept: Vec<Card> = (0..5)
+                        .filter(|&i| i != di && i != dj && i != dk)
+                        .map(|i| hand[i])
+                        .collect();
+                    let mut s = 0.0;
+                    let mut tot = 0u64;
+                    for li in 0..nl {
+                        for lj in (li + 1)..nl {
+                            for lk in (lj + 1)..nl {
+                                s += es_of([kept[0], kept[1], live[li], live[lj], live[lk]]);
+                                tot += 1;
+                            }
+                        }
+                    }
+                    let es = s / tot as f64;
+                    if es > best_es {
+                        best_es = es;
+                        best_k = 3;
+                    }
+                }
+            }
+        }
+    }
+    best_k
 }
 
 /// Post-bucket distribution of the best size-`k` discard, using the precomputed

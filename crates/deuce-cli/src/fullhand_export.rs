@@ -350,7 +350,10 @@ pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u
     let ndisp = game.display_classes().len();
     let mut pre_group = vec![0usize; num_pre];
     for p in 0..num_pre {
-        pre_group[p] = game.pre_to_display(p);
+        pre_group[p] = match &model.fine_pre {
+            Some(fp) => game.pre_to_display(fp[p]),
+            None => game.pre_to_display(p),
+        };
     }
     let fx = Fx {
         eff: spot.depth_bb,

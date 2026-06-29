@@ -39,12 +39,29 @@ pub struct SpotRanges {
     pub opener_vs_iso: ClassTable,
 }
 
+/// One refined sub-bucket of a display class: the holdings that favor a given
+/// draw count, with their own solved draw-action mix and population share. Lets
+/// the UI split a mixed class into "these hands draw N" groups.
+#[derive(Serialize)]
+pub struct DrawSubBucket {
+    pub draw: usize, // favored draw count (0..=3)
+    pub weight: f64, // population fraction WITHIN the display class
+    pub strat: BTreeMap<String, f64>,
+}
+/// display-class slug -> its refined sub-buckets (best-first by population).
+pub type SubTable = BTreeMap<String, Vec<DrawSubBucket>>;
+
 /// Solved draw strategy (pat/draw1/draw2/draw3 per class) in the single-raised
-/// pot, for the out-of-position (BB) and in-position (opener) player.
+/// pot, for the out-of-position (BB) and in-position (opener) player. `*_sub`
+/// carry the refined per-favored-draw sub-buckets (empty for the legacy 2-7 path).
 #[derive(Serialize)]
 pub struct DrawSolution {
     pub oop: ClassTable,
     pub ip: ClassTable,
+    #[serde(default, skip_serializing_if = "SubTable::is_empty")]
+    pub oop_sub: SubTable,
+    #[serde(default, skip_serializing_if = "SubTable::is_empty")]
+    pub ip_sub: SubTable,
 }
 
 #[derive(Serialize)]
@@ -256,7 +273,7 @@ fn extract_draws(
         ip.insert(slug, row);
     }
 
-    DrawSolution { oop, ip }
+    DrawSolution { oop, ip, oop_sub: SubTable::new(), ip_sub: SubTable::new() }
 }
 
 /// Manifest listing all available spots for the web app.

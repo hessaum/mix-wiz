@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import type { RangeFile, ClassExamples } from "../lib/ranges";
-import { DRAW_ACTIONS, loadClassExamples } from "../lib/ranges";
+import type { RangeFile, ClassExamples, ClassExampleDraws } from "../lib/ranges";
+import { DRAW_ACTIONS, loadClassExamples, loadClassExampleDraws } from "../lib/ranges";
 import { sortCardStrDesc } from "../lib/cards";
 
 interface Props {
   range: RangeFile;
   game: string;
 }
+
+const drawName = (d: number) => DRAW_ACTIONS[d]?.label ?? `Draw ${d}`;
 
 const SUIT_GLYPH: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
 const SUIT_COLOR: Record<string, string> = {
@@ -37,11 +39,13 @@ function DrawTable({
   table,
   classes,
   examples,
+  exDraws,
 }: {
   title: string;
   table: RangeFile["draws"]["oop"];
   classes: RangeFile["classes"];
   examples: Record<string, string[]>;
+  exDraws: Record<string, Record<string, string[]>>;
 }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   return (
@@ -51,8 +55,14 @@ function DrawTable({
         {classes.map((ci) => {
           const freqs = table[ci.slug] ?? {};
           const ex = examples[ci.slug] ?? [];
+          // holdings of this class grouped by the draw each favors (by hand shape)
+          const byDraw = exDraws[ci.slug] ?? {};
+          const groups = Object.entries(byDraw)
+            .map(([k, v]) => [Number(k), v] as [number, string[]])
+            .filter(([, v]) => v.length > 0)
+            .sort((a, b) => a[0] - b[0]);
           const split = isSplit(freqs);
-          const expandable = ex.length > 0;
+          const expandable = ex.length > 0 || groups.length > 0;
           const isOpen = !!open[ci.slug];
           return (
             <div className="range-row-wrap" key={ci.slug}>
@@ -86,16 +96,41 @@ function DrawTable({
               </button>
               {isOpen && (
                 <div className="ds-examples">
-                  <div className="ds-examples-note muted small">
-                    {split
-                      ? "This bucket mixes the draws above — example holdings of this class:"
-                      : "Example holdings of this class:"}
-                  </div>
-                  <div className="ds-examples-grid">
-                    {ex.slice(0, 24).map((h) => (
-                      <HandCards key={h} cards={h} />
-                    ))}
-                  </div>
+                  {groups.length >= 2 ? (
+                    <>
+                      <div className="ds-examples-note muted small">
+                        Holdings grouped by the draw each favors (by hand shape):
+                      </div>
+                      {groups.map(([draw, hands]) => (
+                        <div className="ds-sub" key={draw}>
+                          <div className="ds-sub-head">
+                            <span className="ds-sub-label" style={{ color: DRAW_ACTIONS[draw]?.color }}>
+                              {drawName(draw)}
+                            </span>
+                            <span className="ds-sub-weight muted small">{hands.length} shown</span>
+                          </div>
+                          <div className="ds-examples-grid">
+                            {hands.slice(0, 18).map((h) => (
+                              <HandCards key={h} cards={h} />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <div className="ds-examples-note muted small">
+                        {split
+                          ? "This bucket plays a single balanced mix — example holdings of this class:"
+                          : "Example holdings of this class:"}
+                      </div>
+                      <div className="ds-examples-grid">
+                        {ex.slice(0, 24).map((h) => (
+                          <HandCards key={h} cards={h} />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -108,14 +143,17 @@ function DrawTable({
 
 export function DrawStrategy({ range, game }: Props) {
   const [examples, setExamples] = useState<ClassExamples | null>(null);
+  const [exDraws, setExDraws] = useState<ClassExampleDraws>({});
   useEffect(() => {
     loadClassExamples().then(setExamples).catch(() => setExamples({}));
+    loadClassExampleDraws().then(setExDraws).catch(() => setExDraws({}));
   }, []);
 
   if (!range.draws) {
     return <div className="muted">Draw solution not available — re-run `deuce solve-all` to generate it.</div>;
   }
   const gameEx = examples?.[game] ?? {};
+  const gameExDraws = exDraws[game] ?? {};
   return (
     <div className="draw-strategy">
       <div className="legend">
@@ -129,11 +167,23 @@ export function DrawStrategy({ range, game }: Props) {
       <p className="muted small">
         Solved draw strategy in the single-raised pot at {range.format.toUpperCase()} {range.depth_bb}
         bb. Out-of-position (BB) draws first; in-position (opener) is weighted over BB's observed
-        draw count. <strong>Click a class</strong> to see example holdings.
+        draw count. <strong>Click a class</strong> to split its holdings by the draw they favor.
       </p>
       <div className="draw-grid">
-        <DrawTable title="Out of position (BB)" table={range.draws.oop} classes={range.classes} examples={gameEx} />
-        <DrawTable title="In position (opener)" table={range.draws.ip} classes={range.classes} examples={gameEx} />
+        <DrawTable
+          title="Out of position (BB)"
+          table={range.draws.oop}
+          classes={range.classes}
+          examples={gameEx}
+          exDraws={gameExDraws}
+        />
+        <DrawTable
+          title="In position (opener)"
+          table={range.draws.ip}
+          classes={range.classes}
+          examples={gameEx}
+          exDraws={gameExDraws}
+        />
       </div>
     </div>
   );
