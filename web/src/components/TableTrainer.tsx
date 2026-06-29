@@ -315,6 +315,7 @@ export function TableTrainer({ file }: Props) {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+      if (showSettings) return; // don't answer/advance the hidden hand while the spot picker is open
       if (e.key === " " || e.code === "Space") {
         e.preventDefault();
         next();
@@ -334,7 +335,7 @@ export function TableTrainer({ file }: Props) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [d, revealed, peeked, pick, next]);
+  }, [d, revealed, peeked, pick, next, showSettings]);
 
   if (!d) return <div className="loading">Loading…</div>;
   const { hand, slug, sc } = d;

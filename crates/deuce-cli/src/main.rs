@@ -347,12 +347,17 @@ fn solve_td(args: &[String]) {
         }
     };
 
-    // Fixed-limit deep stacks are depth-invariant: the capped raise ladder
-    // (max ~24bb of betting) never reaches the stack past ~30bb, so every depth
-    // >= DEEP_BB shares ONE tree. Solve each unique tree once and replicate the
-    // result (relabeled) to its depths — full coverage, ~5 solves not 12.
-    const DEEP_BB: u32 = 30;
+    // Fixed-limit deep stacks are depth-invariant: the capped raise ladder never
+    // reaches the stack once the stack exceeds the MAX total betting a player can
+    // put in. Per street that's (cap+1) wagers x bet-size; with 2 small-bet (1bb)
+    // and 2 big-bet (2bb) streets that's (cap+1)*(1+1+2+2) = 6*(cap+1) bb. Any
+    // depth >= that bound shares ONE tree (replicate); shorter depths are solved.
+    // Derive the threshold from `cap` so it's correct at ANY raise cap (a fixed
+    // 30 was only safe at cap 3).
+    let deep_bb: u32 = 6 * (cap as u32 + 1) + 2; // +2 margin for the blinds
     const DEEP_REP: u32 = 100; // canonical depth at which the deep tree is solved
+    // ensure the canonical deep depth is itself deep (it is for any sane cap).
+    let deep_rep = DEEP_REP.max(deep_bb);
     let depth_list: Vec<(Format, u32)> = if let Some(d) = only_depth {
         vec![(Format::Cash, d)]
     } else {
@@ -363,8 +368,8 @@ fn solve_td(args: &[String]) {
     let mut cache: std::collections::HashMap<(String, u32), serde_json::Value> = std::collections::HashMap::new();
     let mut manifest: Vec<String> = Vec::new();
     for (fmt, d) in depth_list {
-        let deep = d >= DEEP_BB;
-        let rep = if deep { DEEP_REP } else { d };
+        let deep = d >= deep_bb;
+        let rep = if deep { deep_rep } else { d };
         let ck = (fmt.slug().to_string(), rep);
         let t = std::time::Instant::now();
         let (val, solved) = if let Some(v) = cache.get(&ck) {
