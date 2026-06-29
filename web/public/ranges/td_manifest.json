@@ -1,6 +1,18 @@
 {
   "cap": 3,
   "spots": [
+    "td_a5_cash_100bb",
+    "td_a5_cash_150bb",
+    "td_a5_cash_200bb",
+    "td_a5_cash_25bb",
+    "td_a5_cash_50bb",
+    "td_a5_mtt_100bb",
+    "td_a5_mtt_10bb",
+    "td_a5_mtt_20bb",
+    "td_a5_mtt_30bb",
+    "td_a5_mtt_40bb",
+    "td_a5_mtt_50bb",
+    "td_a5_mtt_75bb",
     "td_deuce_cash_100bb",
     "td_deuce_cash_150bb",
     "td_deuce_cash_200bb",
