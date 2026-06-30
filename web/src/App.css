@@ -1858,3 +1858,60 @@ kbd {
   color: var(--md-on-surface);
 }
 .td-legend { margin-bottom: 10px; }
+
+/* triple-draw panel header: title + Summary/Walk/Trainer toggle */
+.td-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.td-head h2 { margin: 0; }
+
+/* triple-draw trainer (quiz) */
+.td-trainer { max-width: 620px; margin: 0 auto; }
+.td-spot {
+  display: block;
+  text-align: center;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border-radius: var(--md-shape-sm);
+  padding: 9px 14px;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 4px 0 16px;
+}
+.td-quiz-hand { text-align: center; margin: 8px 0 16px; }
+.td-quiz-class {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--md-on-surface);
+  margin: 4px 0;
+}
+.td-quiz-examples { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+.td-mini-hand {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--md-surface-container-lowest);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-xs);
+  padding: 3px 8px;
+  display: inline-flex;
+  gap: 2px;
+}
+.action-btn .td-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 6px;
+}

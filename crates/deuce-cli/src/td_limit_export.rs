@@ -50,6 +50,10 @@ struct Walker<'a> {
     nodes: BTreeMap<String, FhNode>,
     pre_group: Vec<usize>,
     ndisp: usize,
+    /// Minimum cumulative node reach to materialize a (non-terminal) subtree. The
+    /// full TD tree is ~72MB/spot; pruning deep, rarely-reached betting/draw lines
+    /// keeps the walker file shippable while leaving the GTO main lines walkable.
+    prune: f64,
 }
 
 impl<'a> Walker<'a> {
@@ -91,6 +95,13 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// Total reach probability of a node (summed over the acting player's buckets):
+    /// the cumulative likelihood this node is reached. ~1.0 at the root, shrinking
+    /// down each branch — so a single threshold prunes deep, rare lines.
+    fn node_reach(&self, id: usize) -> f64 {
+        self.reach.get(&id).map(|r| r.iter().sum()).unwrap_or(0.0)
+    }
+
     fn walk(&mut self, id: usize, inv: [f64; 2], phase: &str) {
         let key = id.to_string();
         if self.nodes.contains_key(&key) {
@@ -113,14 +124,32 @@ impl<'a> Walker<'a> {
                 let children = children.clone();
                 let label = node.label.clone();
                 let pre = node.space[player] == self.fx.num_pre;
-                let (acts, child_invs, child_phases) = self.actions_for(&label, inv, &children, player);
+                let (mut acts, child_invs, child_phases) = self.actions_for(&label, inv, &children, player);
                 let (strategy, ev) = self.aggregate(id, children.len(), pre);
+                // Prune deep, rarely-reached subtrees so the file is shippable. Keep
+                // a child if it leads to a terminal (1 node — keeps folds walkable)
+                // or its node is reached with cumulative prob >= the threshold.
+                // Pruned actions still display their frequency but are dead-ends.
+                let mut keep = vec![true; children.len()];
+                for i in 0..children.len() {
+                    let tgt = self.target(children[i]);
+                    let terminal = matches!(self.tree.nodes[tgt].body, NodeBody::Terminal { .. });
+                    if !terminal && self.node_reach(tgt) < self.prune {
+                        keep[i] = false;
+                        if let Some(a) = acts.get_mut(i) {
+                            a.to = -1;
+                        }
+                    }
+                }
                 self.nodes.insert(key, FhNode {
                     phase: phase.into(), player: player as i64,
                     space: if pre { "pre".into() } else { "post".into() },
                     pot_bb: r4(self.fx.pot(inv)), actions: acts, strategy, ev,
                 });
                 for i in 0..children.len() {
+                    if !keep[i] {
+                        continue;
+                    }
                     let to = self.target(children[i]);
                     self.walk(to, child_invs[i], &child_phases[i]);
                 }
@@ -243,6 +272,7 @@ pub fn export_triple_draw_limit(
     iters: u64,
     raise_cap: usize,
     draw_late: usize,
+    prune: f64,
 ) -> FullHandFile {
     let tree = build_triple_draw_limit(spot, model, raise_cap, NUM_DRAW_R1, draw_late);
     let sol = solve(&tree, iters);
@@ -268,7 +298,7 @@ pub fn export_triple_draw_limit(
     };
     let mut w = Walker {
         tree: &tree, sol: &sol, evs, reach, fx,
-        nodes: BTreeMap::new(), pre_group, ndisp,
+        nodes: BTreeMap::new(), pre_group, ndisp, prune,
     };
     let inv = [SMALL_BLIND, BIG_BLIND];
     w.walk(tree.root, inv, "preflop");

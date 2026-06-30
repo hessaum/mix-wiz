@@ -9,6 +9,7 @@ import { EquityPanel } from "./components/EquityPanel";
 import { SixMaxView } from "./components/SixMaxView";
 import { HumcView } from "./components/HumcView";
 import { TripleDrawView } from "./components/TripleDrawView";
+import { TripleDrawTrainer } from "./components/TripleDrawTrainer";
 import {
   availableVariants,
   loadEquityResearch,
@@ -19,6 +20,7 @@ import {
   loadHumcManifest,
   parseHumcSpot,
   loadTd,
+  loadTdWalk,
   loadTdManifest,
   type TdSummary,
   type TdManifest,
@@ -106,6 +108,8 @@ export default function App() {
   const [tdFmt, setTdFmt] = useState<Format>("cash");
   const [tdDepth, setTdDepth] = useState<number>(100);
   const [tdSummary, setTdSummary] = useState<TdSummary | null>(null);
+  const [tdWalk, setTdWalk] = useState<FullHandFile | null>(null);
+  const [tdView, setTdView] = useState<"summary" | "walk" | "trainer">("summary");
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
@@ -144,6 +148,12 @@ export default function App() {
     if (!tdDepths.includes(tdDepth)) return;
     setTdSummary(null);
     loadTd(tdGame, tdFmt, tdDepth).then(setTdSummary).catch(() => {});
+  }, [tdGame, tdFmt, tdDepth, tdDepths]);
+  // pruned step-through walker for the same TD spot (loaded lazily alongside)
+  useEffect(() => {
+    if (!tdDepths.includes(tdDepth)) return;
+    setTdWalk(null);
+    loadTdWalk(tdGame, tdFmt, tdDepth).then(setTdWalk).catch(() => {});
   }, [tdGame, tdFmt, tdDepth, tdDepths]);
 
   // Equity-vs-draws research is per-variant: reload when the game changes.
@@ -477,10 +487,38 @@ export default function App() {
             </div>
           </section>
           <div className="panel" style={{ marginTop: 14 }}>
-            <h2>
-              Fixed-limit Triple Draw — {MP_GAME_LABEL[tdGame] ?? tdGame} {tdFmt.toUpperCase()} {tdDepth}bb · HU
-            </h2>
-            {tdSummary ? <TripleDrawView summary={tdSummary} /> : <div className="loading">Loading…</div>}
+            <div className="td-head">
+              <h2>
+                Fixed-limit Triple Draw — {MP_GAME_LABEL[tdGame] ?? tdGame} {tdFmt.toUpperCase()} {tdDepth}bb · HU
+              </h2>
+              <div className="seg-toggle small">
+                <button className={tdView === "summary" ? "on" : ""} onClick={() => setTdView("summary")}>
+                  Summary
+                </button>
+                <button
+                  className={tdView === "walk" ? "on" : ""}
+                  onClick={() => setTdView("walk")}
+                  disabled={!tdWalk}
+                  title="Step through the hand street by street"
+                >
+                  Walk hand
+                </button>
+                <button
+                  className={tdView === "trainer" ? "on" : ""}
+                  onClick={() => setTdView("trainer")}
+                  disabled={!tdSummary}
+                  title="Quiz yourself on the GTO action"
+                >
+                  Trainer
+                </button>
+              </div>
+            </div>
+            {tdView === "summary" &&
+              (tdSummary ? <TripleDrawView summary={tdSummary} /> : <div className="loading">Loading…</div>)}
+            {tdView === "walk" &&
+              (tdWalk ? <FullHandWalker file={tdWalk} /> : <div className="loading">Loading walker…</div>)}
+            {tdView === "trainer" &&
+              (tdSummary ? <TripleDrawTrainer summary={tdSummary} /> : <div className="loading">Loading…</div>)}
           </div>
         </section>
       )}

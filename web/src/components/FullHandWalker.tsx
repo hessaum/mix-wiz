@@ -12,6 +12,13 @@ const PHASE_LABEL: Record<string, string> = {
   draw: "Draw",
   postdraw: "Post-draw betting",
   terminal: "Hand complete",
+  // fixed-limit triple draw streets
+  draw1: "First draw",
+  draw2: "Second draw",
+  draw3: "Third draw",
+  bet1: "Betting · after draw 1 (small bet)",
+  bet2: "Betting · after draw 2 (big bet)",
+  bet3: "Betting · after draw 3 (big bet)",
 };
 // color per action kind — GTO-Wizard palette, matching the 6/7/8-max view
 // (salmon raises, deeper salmon 4-bet, brick all-in, sage call/check, blue-grey

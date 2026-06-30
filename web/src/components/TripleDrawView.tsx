@@ -5,16 +5,16 @@ interface Props {
   summary: TdSummary;
 }
 
-const actColor = (a: string): string =>
+export const actColor = (a: string): string =>
   KIND_COLOR[a] ?? (a === "bet" || a === "open" ? "#E9967A" : "#8595ad");
 
-const ACT_LABEL: Record<string, string> = {
+export const ACT_LABEL: Record<string, string> = {
   fold: "Fold", call: "Call", raise: "Raise", check: "Check", bet: "Bet",
   pat: "Pat", draw1: "Draw 1", draw2: "Draw 2", draw3: "Draw 3",
 };
 
 // Friendly title per street key. Big bets kick in after draws 2 & 3.
-const STREET_LABEL: Record<string, string> = {
+export const STREET_LABEL: Record<string, string> = {
   preflop: "Preflop — SB opens (complete / raise)",
   preflop_bb: "Preflop — BB, after SB completes",
   bet0_vs: "Preflop — facing a raise",

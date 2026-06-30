@@ -378,6 +378,11 @@ fn solve_td(args: &[String]) {
             .collect()
     };
     let mut cache: std::collections::HashMap<(String, u32), serde_json::Value> = std::collections::HashMap::new();
+    // Parallel cache for the pruned step-through walker file (same deep-stack dedup).
+    let mut wcache: std::collections::HashMap<(String, u32), serde_json::Value> = std::collections::HashMap::new();
+    // Min cumulative node reach to keep a betting/draw subtree in the walker export.
+    // Tuned to keep walker files small (~MB) while leaving the GTO main lines walkable.
+    const TD_WALK_PRUNE: f64 = 0.004;
     let mut manifest: Vec<String> = Vec::new();
     for (fmt, d) in depth_list {
         let deep = d >= deep_bb;
@@ -390,7 +395,7 @@ fn solve_td(args: &[String]) {
             let v = td_limit_export::export_triple_draw_summary(
                 game.as_ref(), Spot::new(fmt, rep), &model, iters, cap, draw_late,
             );
-            cache.insert(ck, v.clone());
+            cache.insert(ck.clone(), v.clone());
             (v, true)
         };
         let mut out = val;
@@ -405,6 +410,24 @@ fn solve_td(args: &[String]) {
             if solved { format!("solved {:.0}s", t.elapsed().as_secs_f64()) } else { "replicated (deep)".into() },
         );
         manifest.push(key);
+
+        // Pruned step-through walker (same FullHandFile shape the HU walker renders).
+        let wval = if let Some(v) = wcache.get(&ck) {
+            v.clone()
+        } else {
+            let f = td_limit_export::export_triple_draw_limit(
+                game.as_ref(), Spot::new(fmt, rep), &model, iters, cap, draw_late, TD_WALK_PRUNE,
+            );
+            let v = serde_json::to_value(&f).unwrap();
+            wcache.insert(ck.clone(), v.clone());
+            v
+        };
+        let mut wout = wval;
+        wout["depth_bb"] = serde_json::json!(d);
+        let wkey = format!("tdwalk_{slug}_{}_{}bb", fmt.slug(), d);
+        let wjson = serde_json::to_string(&wout).unwrap();
+        std::fs::write(format!("{outdir}/{wkey}.json"), &wjson).unwrap();
+        eprintln!("    {wkey}: {:.1} KB walker", wjson.len() as f64 / 1024.0);
     }
     // append to a TD manifest (merge with any existing other-game entries).
     let mpath = format!("{outdir}/td_manifest.json");

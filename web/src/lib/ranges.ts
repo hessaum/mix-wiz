@@ -347,6 +347,19 @@ export async function loadTd(game: string, format: Format, depth: number): Promi
   }
   return f;
 }
+// The pruned step-through walker for fixed-limit triple draw — same FullHandFile
+// shape the heads-up full-hand walker renders (preflop -> draw1 -> bet -> draw2 ->
+// bet -> draw3 -> bet -> showdown). Rare deep lines are pruned server-side.
+export async function loadTdWalk(game: string, format: Format, depth: number): Promise<FullHandFile | null> {
+  const res = await fetch(`${base}ranges/tdwalk_${game}_${format}_${depth}bb.json`);
+  if (!res.ok) return null;
+  const f: FullHandFile = await res.json();
+  for (const id of Object.keys(f.nodes)) {
+    const n = f.nodes[id];
+    if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+  }
+  return f;
+}
 
 /// Probe which variants have data present.
 export async function availableVariants(): Promise<Variant[]> {
