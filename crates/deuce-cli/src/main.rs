@@ -255,10 +255,11 @@ fn fullhand(games: &str, iters: u64) {
     use rayon::prelude::*;
     let outdir = "web/public/ranges";
     std::fs::create_dir_all(outdir).ok();
+    const ALL_FH: [&str; 6] = ["deuce", "a5", "high", "badeucy", "badacey", "archie"];
     let slugs: Vec<&str> = if games == "all" {
-        vec!["deuce", "a5"]
+        ALL_FH.to_vec()
     } else {
-        games.split(',').filter(|s| matches!(*s, "deuce" | "a5")).collect()
+        games.split(',').filter(|s| ALL_FH.contains(s)).collect()
     };
     // deep spots only (post-draw betting needs chips behind: >=50bb)
     let mut spots: Vec<Spot> = all_spots();
@@ -295,13 +296,24 @@ fn fullhand(games: &str, iters: u64) {
             .collect();
         manifest.extend(keys);
     }
-    manifest.sort();
+    // Merge with any existing manifest entries (so solving a subset of games does
+    // not clobber the others' spots).
+    let mpath = format!("{outdir}/fullhand_manifest.json");
+    let mut all: Vec<String> = std::fs::read_to_string(&mpath)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("spots").cloned())
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    all.retain(|k| !manifest.contains(k));
+    all.extend(manifest.iter().cloned());
+    all.sort();
     std::fs::write(
-        format!("{outdir}/fullhand_manifest.json"),
-        serde_json::to_string_pretty(&serde_json::json!({ "iterations": iters, "spots": manifest })).unwrap(),
+        &mpath,
+        serde_json::to_string_pretty(&serde_json::json!({ "iterations": iters, "spots": all })).unwrap(),
     )
     .unwrap();
-    println!("wrote {} full-hand spots + fullhand_manifest.json", manifest.len());
+    println!("wrote {} full-hand spots (+{} merged) -> fullhand_manifest.json", manifest.len(), all.len());
 }
 
 /// Solve the **fixed-limit triple-draw** HU matrix for one game, SEQUENTIALLY

@@ -50,6 +50,15 @@ import "./App.css";
 type Tab = "strategy" | "draws" | "equity" | "trainer";
 type TableMode = "hu" | "sixmax" | "snow" | "triple";
 
+// Primary navigation: the four solution families. Each is a distinct solver,
+// but they share one consistent control ribbon + context bar below the nav.
+const MODES: { key: TableMode; label: string; sub: string; title: string }[] = [
+  { key: "hu", label: "Heads-up", sub: "Single draw", title: "Heads-up single-draw — CFR+ with a post-draw betting round" },
+  { key: "sixmax", label: "6/7/8-max", sub: "Preflop GTO", title: "Multiway preflop GTO — MCCFR betting solve with an equity leaf" },
+  { key: "snow", label: "Snow", sub: "Real-card", title: "Card-removal-aware snowing — real-card MCCFR" },
+  { key: "triple", label: "Triple Draw", sub: "Fixed-limit", title: "Fixed-limit Triple Draw (heads-up)" },
+];
+
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [research, setResearch] = useState<EquityResearch | null>(null);
@@ -251,7 +260,10 @@ export default function App() {
   }, [range, spot]);
 
   // Full-hand data exists for 2-7 / A-5 at deep depths (>=50bb, post-draw betting).
-  const fullHandGame = variant.slug === "deuce" ? "deuce" : variant.slug === "a5" ? "a5" : null;
+  // Full-hand (post-draw) walker is available for every single-draw variant.
+  const fullHandGame = ["deuce", "a5", "high", "badeucy", "badacey", "archie"].includes(variant.slug)
+    ? variant.slug
+    : null;
   useEffect(() => {
     setFullHand(null);
     if (!fullHandGame || depth < 50) return;
@@ -266,38 +278,13 @@ export default function App() {
     <div className={deck4 ? "app" : "app deck-2color"}>
       <header className="topbar">
         <div className="brand">
-          <h1>
-            Deuce-to-Seven <span>GTO</span>
-          </h1>
-          <p className="tagline">2-7 Single Draw solver · CFR+ · heads-up + 6-max + multiway equity</p>
-        </div>
-        <div className="seg-toggle">
-          <button className={tableMode === "hu" ? "on" : ""} onClick={() => setTableMode("hu")}>
-            Heads-up
-          </button>
-          <button
-            className={tableMode === "sixmax" ? "on" : ""}
-            onClick={() => setTableMode("sixmax")}
-            disabled={!sixManifest}
-          >
-            6/7/8-max
-          </button>
-          <button
-            className={tableMode === "snow" ? "on" : ""}
-            onClick={() => setTableMode("snow")}
-            disabled={!humcManifest}
-            title="Card-removal-aware snowing (real-card MCCFR)"
-          >
-            Snow ❄
-          </button>
-          <button
-            className={tableMode === "triple" ? "on" : ""}
-            onClick={() => setTableMode("triple")}
-            disabled={!tdGames.length}
-            title="Fixed-limit Triple Draw (heads-up)"
-          >
-            Triple Draw
-          </button>
+          <span className="brand-mark" aria-hidden="true">♠</span>
+          <div className="brand-text">
+            <h1>
+              Mix<span>Wiz</span>
+            </h1>
+            <p className="tagline">Mixed-game GTO trainer · CFR+ / MCCFR solved</p>
+          </div>
         </div>
         <div className="seg-toggle small deck-toggle" title="Card deck coloring">
           <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
@@ -308,6 +295,27 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      <nav className="mode-nav" aria-label="Solution type">
+        {MODES.map((m) => {
+          const off =
+            (m.key === "sixmax" && !sixManifest) ||
+            (m.key === "snow" && !humcManifest) ||
+            (m.key === "triple" && !tdGames.length);
+          return (
+            <button
+              key={m.key}
+              className={tableMode === m.key ? "on" : ""}
+              onClick={() => setTableMode(m.key)}
+              disabled={off}
+              title={m.title}
+            >
+              <span className="mn-label">{m.label}</span>
+              <span className="mn-sub">{m.sub}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {error && <div className="error">Could not load ranges: {error}</div>}
 
@@ -345,15 +353,15 @@ export default function App() {
               </div>
             </div>
             <div className="control grow">
-              <label>Stack depth (bb)</label>
-              <div className="depth-grid">
+              <label>Effective stack</label>
+              <div className="chips">
                 {mpDepths.map((d) => (
                   <button
                     key={d}
-                    className={`depth-cell ${mpDepth === d ? "on" : ""}`}
+                    className={`chip ${mpDepth === d ? "on" : ""}`}
                     onClick={() => setMpFmtDepth(`${mpFormat}_${d}bb`)}
                   >
-                    {d}
+                    {d}bb
                   </button>
                 ))}
               </div>
@@ -543,7 +551,7 @@ export default function App() {
 
       <BetSizing sizes={HU_BET_SIZES} />
 
-      {range && <Breadcrumb spot={spot} depth={depth} format={format} />}
+      {range && <Breadcrumb spot={spot} />}
 
       {range && (
         <section className="badges">
@@ -650,7 +658,7 @@ export default function App() {
   );
 }
 
-function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; format: Format }) {
+function Breadcrumb({ spot }: { spot: SpotKey }) {
   const steps: { who: string; act: string; tone: string }[] = [];
   if (spot === "rfi") {
     steps.push({ who: "LP", act: "to act", tone: "live" });
@@ -666,7 +674,7 @@ function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; for
   return (
     <div className="breadcrumb">
       <div className="line">
-        <span className="bc-meta">{format.toUpperCase()} · {depth}bb · HU subgame</span>
+        <span className="bc-meta">Betting line</span>
         {steps.map((s, i) => (
           <span key={i} className={`bc-step ${s.tone}`}>
             <b>{s.who}</b> {s.act}

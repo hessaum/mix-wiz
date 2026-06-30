@@ -21,6 +21,7 @@ const KIND_CLR: Record<string, string> = {
   check: "#8FBC8B",
   call: "#8FBC8B",
   open: "#E9967A",
+  limp: "#8FBC8B",
   "3bet": "#E9967A",
   "4bet": "#DA886E",
   bet: "#E9967A",

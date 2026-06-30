@@ -112,7 +112,7 @@ export function SixMaxView({ file }: Props) {
     return (
       <div className="gw">
         <ViewTabs view={view} setView={setView} hasTree={!!file.tree} />
-        {file.tree ? <TreeWalk file={file} /> : <div className="muted">No action-tree data for this spot.</div>}
+        {file.tree ? <TreeWalk file={file} gameEx={gameEx} /> : <div className="muted">No action-tree data for this spot.</div>}
       </div>
     );
   }
@@ -407,7 +407,7 @@ function nodeClasses(file: SixMaxFile, node: TreeNode): { slug: string; label: s
  * shows that seat's GTO solution, conditioned on the exact line so far. Clicking a
  * different action on an already-acted seat re-roots the line from there.
  */
-function TreeWalk({ file }: { file: SixMaxFile }) {
+function TreeWalk({ file, gameEx }: { file: SixMaxFile; gameEx: Record<string, string[]> }) {
   const tree = file.tree!;
   const root = file.tree_root!;
   const [path, setPath] = useState<string[]>([root]);
@@ -557,26 +557,36 @@ function TreeWalk({ file }: { file: SixMaxFile }) {
             <div className="gw-rows">
               {nodeClasses(file, curNode).map((ci, idx) => {
                 const row = curNode.strategy[idx] ?? [];
+                const ex = gameEx[ci.slug] ?? []; // example holdings for this hand category
                 return (
                   <div className="gw-row" key={ci.slug}>
                     <div className="gw-row-label" title={ci.label}>
                       {ci.label}
                     </div>
-                    <div className="gw-bar">
-                      {curNode.actions.map((a, ai) => {
-                        const v = (row[ai] ?? 0) * 100;
-                        if (v <= 0.05) return null;
-                        return (
-                          <div
-                            key={ai}
-                            className="gw-seg"
-                            style={{ width: `${v}%`, background: kindColor(a.kind) }}
-                            title={`${actionLabel(a)} ${v.toFixed(1)}%`}
-                          >
-                            {v >= 14 ? `${Math.round(v)}` : ""}
-                          </div>
-                        );
-                      })}
+                    <div className="gw-row-main">
+                      <div className="gw-bar">
+                        {curNode.actions.map((a, ai) => {
+                          const v = (row[ai] ?? 0) * 100;
+                          if (v <= 0.05) return null;
+                          return (
+                            <div
+                              key={ai}
+                              className="gw-seg"
+                              style={{ width: `${v}%`, background: kindColor(a.kind) }}
+                              title={`${actionLabel(a)} ${v.toFixed(1)}%`}
+                            >
+                              {v >= 14 ? `${Math.round(v)}` : ""}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {ex.length > 0 && (
+                        <div className="gw-examples" title="Example hands in this category">
+                          {ex.map((h) => (
+                            <Hand key={h} cards={h} />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

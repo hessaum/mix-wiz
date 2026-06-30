@@ -68,6 +68,67 @@
 .seg-toggle.small button { padding: 7px 14px; min-height: 34px; font-size: 13px; }
 .deck-toggle { margin-left: auto; }
 
+/* ---- brand mark ---- */
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: var(--md-shape-md);
+  font-size: 22px;
+  line-height: 1;
+  flex: none;
+}
+.brand-text { display: flex; flex-direction: column; }
+
+/* ---- primary mode nav (GTO-Wizard style segmented tab bar) ---- */
+.mode-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--md-surface-container-low);
+  border-radius: var(--md-shape-lg);
+  padding: 6px;
+  margin-bottom: 18px;
+  box-shadow: var(--md-elev-1);
+}
+.mode-nav button {
+  flex: 1 1 116px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  padding: 10px 16px;
+  border-radius: var(--md-shape-md);
+  min-width: 0;
+  transition: background-color 0.12s, color 0.12s;
+}
+.mode-nav button:hover:not(:disabled):not(.on) {
+  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+  color: var(--md-on-surface);
+}
+.mode-nav button.on {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+.mode-nav button:disabled { opacity: 0.38; cursor: default; }
+.mode-nav .mn-label { font-size: 15px; font-weight: 600; letter-spacing: 0.1px; }
+.mode-nav .mn-sub {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  opacity: 0.75;
+}
+
+
 /* ---- controls (MD3 surface-container card) ---- */
 .controls {
   display: flex;
@@ -1721,39 +1782,6 @@ kbd {
   border-radius: 6px;
 }
 .gw .gw-walk-btn:not(:disabled):hover { border-color: var(--gw-active); }
-
-/* ============================================================= */
-/* 6/7/8-handed stack-depth grid (settings use the global MD3 chrome) */
-/* ============================================================= */
-.depth-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 52px);
-  gap: 8px;
-}
-/* MD3 outlined "chip" cells; selected = secondary-container */
-.depth-cell {
-  background: transparent;
-  border: 1px solid var(--md-outline);
-  color: var(--md-on-surface-variant);
-  border-radius: var(--md-shape-sm);
-  padding: 8px 0;
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  min-height: 36px;
-  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
-}
-.depth-cell:hover:not(.on) {
-  background: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
-  color: var(--md-on-surface);
-}
-.depth-cell.on {
-  background: var(--md-secondary-container);
-  border-color: transparent;
-  color: var(--md-on-secondary-container);
-  font-weight: 600;
-}
 
 /* ============================================================================
  * Mobile / phone layout + touch tweaks (PWA-friendly)
