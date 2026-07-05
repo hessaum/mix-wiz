@@ -2,7 +2,9 @@
 //! the trait rather than the 2-7-specific abstraction. Produces the same JSON
 //! shape as the 2-7 exporter so the web app renders every variant identically.
 
-use crate::export::{ClassInfo, ClassTable, DrawSolution, RangeFile, SpotRanges};
+use crate::export::{
+    ClassInfo, ClassTable, DrawSolution, DrawSubBucket, RangeFile, SpotRanges, SubTable,
+};
 use deuce_game::precompute::NUM_DRAW_ACTIONS;
 use deuce_game::tree::NodeBody;
 use deuce_game::{build_tree, CardModel, Game, Spot};
@@ -13,6 +15,19 @@ const DRAW_LABELS: [&str; NUM_DRAW_ACTIONS] = ["pat", "draw1", "draw2", "draw3"]
 
 fn round4(x: f64) -> f64 {
     (x * 10_000.0).round() / 10_000.0
+}
+
+/// Number of solve buckets in the model (refined or legacy).
+fn n_solve(model: &CardModel) -> usize {
+    model.pre_prior.len()
+}
+/// Display-class index of solve bucket `s` (maps through the fine-bucket table
+/// when the model is refined, else 1:1 with pre-buckets).
+fn solve_disp(game: &dyn Game, model: &CardModel, s: usize) -> usize {
+    match &model.fine_pre {
+        Some(fp) => game.pre_to_display(fp[s]),
+        None => game.pre_to_display(s),
+    }
 }
 
 /// Prior-weighted aggregation of a node's strategy from solve-buckets to the
@@ -26,10 +41,10 @@ fn aggregate(
 ) -> ClassTable {
     let ndisp = game.display_classes().len();
     let na_present = sol.nactions(node);
-    // group pre-buckets by display class
+    // group solve buckets by display class
     let mut groups: Vec<Vec<usize>> = vec![Vec::new(); ndisp];
-    for p in 0..game.num_pre() {
-        groups[game.pre_to_display(p)].push(p);
+    for s in 0..n_solve(model) {
+        groups[solve_disp(game, model, s)].push(s);
     }
     let classes = game.display_classes();
     let mut out: ClassTable = BTreeMap::new();
@@ -50,6 +65,71 @@ fn aggregate(
         out.insert(slug.clone(), row);
     }
     out
+}
+
+/// Refined sub-buckets for a draw node: per display class, the holdings grouped
+/// by their favored draw, each with its population share (within the class) and
+/// its solved draw-action mix. `strat_of(s)` returns solve bucket `s`'s mix.
+/// Empty unless the model is refined (`fine_draw` present).
+fn sub_table(
+    game: &dyn Game,
+    model: &CardModel,
+    strat_of: impl Fn(usize) -> [f64; NUM_DRAW_ACTIONS],
+) -> SubTable {
+    let Some(fine_draw) = model.fine_draw.as_ref() else {
+        return SubTable::new();
+    };
+    let classes = game.display_classes();
+    let ndisp = classes.len();
+    let mut acc: BTreeMap<(usize, usize), (f64, [f64; NUM_DRAW_ACTIONS])> = BTreeMap::new();
+    for s in 0..n_solve(model) {
+        let w = model.pre_prior[s];
+        if w <= 0.0 {
+            continue;
+        }
+        let d = solve_disp(game, model, s);
+        let draw = fine_draw[s];
+        let st = strat_of(s);
+        let e = acc.entry((d, draw)).or_insert((0.0, [0.0; NUM_DRAW_ACTIONS]));
+        e.0 += w;
+        for a in 0..NUM_DRAW_ACTIONS {
+            e.1[a] += w * st[a];
+        }
+    }
+    let mut disp_w = vec![0.0f64; ndisp];
+    for (&(d, _), &(w, _)) in &acc {
+        disp_w[d] += w;
+    }
+    let mut out: SubTable = BTreeMap::new();
+    for (&(d, draw), &(w, st)) in &acc {
+        if w <= 0.0 {
+            continue;
+        }
+        let within = if disp_w[d] > 0.0 { w / disp_w[d] } else { 0.0 };
+        let mut sm = BTreeMap::new();
+        for a in 0..NUM_DRAW_ACTIONS {
+            sm.insert(DRAW_LABELS[a].to_string(), round4(st[a] / w));
+        }
+        out.entry(classes[d].0.clone()).or_default().push(DrawSubBucket {
+            draw,
+            weight: round4(within),
+            strat: sm,
+        });
+    }
+    for v in out.values_mut() {
+        v.sort_by(|a, b| b.weight.partial_cmp(&a.weight).unwrap_or(std::cmp::Ordering::Equal));
+    }
+    out
+}
+
+/// Fetch a solve bucket's draw-action mix at `node` as a fixed array.
+fn strat_arr(sol: &Solution, node: usize, s: usize) -> [f64; NUM_DRAW_ACTIONS] {
+    let st = sol.strategy(node, s);
+    let mut a = [0.0f64; NUM_DRAW_ACTIONS];
+    for i in 0..st.len().min(NUM_DRAW_ACTIONS) {
+        a[i] = st[i];
+    }
+    a
 }
 
 /// Solve `spot` for `game` and produce its range file.
@@ -76,10 +156,32 @@ pub fn export_variant_spot(
         _ => unreachable!(),
     };
 
-    let rfi = aggregate(game, &sol, model, root, &["fold", "open"]);
+    // Limp line (>=50bb): root child[2] = open-limp -> BB vs limp (check/raise);
+    // its iso child = limper vs iso (fold/call/3bet).
+    let limp_node = match &tree.nodes[root].body {
+        NodeBody::Decision { children, .. } if children.len() >= 3 => Some(children[2]),
+        _ => None,
+    };
+    let opener_iso_node = match limp_node {
+        Some(n) => match &tree.nodes[n].body {
+            NodeBody::Decision { children, .. } if children.len() >= 2 => Some(children[1]),
+            _ => None,
+        },
+        None => None,
+    };
+
+    let rfi = aggregate(game, &sol, model, root, &["fold", "open", "limp"]);
     let bb_3bet = aggregate(game, &sol, model, bb, &["fold", "call", "3bet"]);
     let opener_vs_3bet = match o3 {
         Some(n) => aggregate(game, &sol, model, n, &["fold", "call", "4bet"]),
+        None => ClassTable::new(),
+    };
+    let bb_vs_limp = match limp_node {
+        Some(n) => aggregate(game, &sol, model, n, &["check", "raise"]),
+        None => ClassTable::new(),
+    };
+    let opener_vs_iso = match opener_iso_node {
+        Some(n) => aggregate(game, &sol, model, n, &["fold", "call", "3bet"]),
         None => ClassTable::new(),
     };
 
@@ -88,7 +190,7 @@ pub fn export_variant_spot(
     let na = sol.nactions(bb_draw);
     let mut pa = [0.0f64; NUM_DRAW_ACTIONS];
     let mut wsum = 0.0;
-    for p in 0..game.num_pre() {
+    for p in 0..n_solve(model) {
         let w = model.pre_prior[p];
         wsum += w;
         let s = sol.strategy(bb_draw, p);
@@ -128,6 +230,28 @@ pub fn export_variant_spot(
         ip.insert(slug, row);
     }
 
+    // Refined sub-buckets (only populated when the model is fine-grained). OOP is
+    // the BB draw node; IP is the opener's draw weighted over BB's draw mix.
+    let ip_nodes: Vec<(usize, f64)> = bb_children
+        .iter()
+        .enumerate()
+        .filter_map(|(a, &trans)| match &tree.nodes[trans].body {
+            NodeBody::Transition { child, .. } => Some((*child, pa[a])),
+            _ => None,
+        })
+        .collect();
+    let oop_sub = sub_table(game, model, |s| strat_arr(&sol, bb_draw, s));
+    let ip_sub = sub_table(game, model, |s| {
+        let mut acc = [0.0f64; NUM_DRAW_ACTIONS];
+        for &(node, w) in &ip_nodes {
+            let st = strat_arr(&sol, node, s);
+            for a in 0..NUM_DRAW_ACTIONS {
+                acc[a] += w * st[a];
+            }
+        }
+        acc
+    });
+
     let classes = game
         .display_classes()
         .into_iter()
@@ -136,8 +260,8 @@ pub fn export_variant_spot(
     let mut class_weights = BTreeMap::new();
     let ndisp = game.display_classes().len();
     let mut wts = vec![0.0f64; ndisp];
-    for p in 0..game.num_pre() {
-        wts[game.pre_to_display(p)] += model.pre_prior[p];
+    for s in 0..n_solve(model) {
+        wts[solve_disp(game, model, s)] += model.pre_prior[s];
     }
     for (d, (slug, _)) in game.display_classes().iter().enumerate() {
         class_weights.insert(slug.clone(), round4(wts[d]));
@@ -157,7 +281,9 @@ pub fn export_variant_spot(
             rfi,
             bb_3bet,
             opener_vs_3bet,
+            bb_vs_limp,
+            opener_vs_iso,
         },
-        draws: DrawSolution { oop, ip },
+        draws: DrawSolution { oop, ip, oop_sub, ip_sub },
     }
 }

@@ -8,6 +8,8 @@ import { DrawStrategy } from "./components/DrawStrategy";
 import { EquityPanel } from "./components/EquityPanel";
 import { SixMaxView } from "./components/SixMaxView";
 import { HumcView } from "./components/HumcView";
+import { TripleDrawView } from "./components/TripleDrawView";
+import { TripleDrawTrainer } from "./components/TripleDrawTrainer";
 import {
   availableVariants,
   loadEquityResearch,
@@ -17,6 +19,11 @@ import {
   loadHumc,
   loadHumcManifest,
   parseHumcSpot,
+  loadTd,
+  loadTdWalk,
+  loadTdManifest,
+  type TdSummary,
+  type TdManifest,
   loadSpot,
   loadFullHand,
   type FullHandFile,
@@ -28,6 +35,7 @@ import {
   type BetSize,
   SPOT_ACTIONS,
   SPOT_LABELS,
+  spotsFor,
   type EquityResearch,
   type Format,
   type HumcFile,
@@ -40,10 +48,41 @@ import {
   type Variant,
 } from "./lib/ranges";
 import "./App.css";
+// Surface styles (owned by their surface components — see docs/ui-redesign-spec.md).
+// Imported here once so load order is deterministic: shell first, surfaces after.
+import "./components/solutions.css";
+import "./components/multiway.css";
+import "./components/walker.css";
+import "./components/trainer.css";
 
-const SPOTS: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
 type Tab = "strategy" | "draws" | "equity" | "trainer";
-type TableMode = "hu" | "sixmax" | "snow";
+type TableMode = "hu" | "sixmax" | "snow" | "triple";
+
+// Primary navigation: the four solution families. Each is a distinct solver,
+// but they share one consistent control ribbon + context bar below the nav.
+const MODES: { key: TableMode; label: string; sub: string; title: string }[] = [
+  { key: "hu", label: "Heads-Up", sub: "Single draw", title: "Heads-up single-draw — CFR+ with a post-draw betting round" },
+  { key: "sixmax", label: "Multiway", sub: "6–8 max preflop", title: "Multiway preflop GTO — MCCFR betting solve with an equity leaf" },
+  { key: "snow", label: "Snow", sub: "Real-card", title: "Card-removal-aware snowing — real-card MCCFR" },
+  { key: "triple", label: "Triple Draw", sub: "Fixed-limit", title: "Fixed-limit Triple Draw (heads-up)" },
+];
+
+// Shareable deep-links: #/hu/<tab>, #/multiway, #/snow, #/triple.
+const MODE_HASH: Record<TableMode, string> = { hu: "hu", sixmax: "multiway", snow: "snow", triple: "triple" };
+const HASH_MODE: Record<string, TableMode> = { hu: "hu", multiway: "sixmax", sixmax: "sixmax", snow: "snow", triple: "triple" };
+const TAB_KEYS: Tab[] = ["strategy", "draws", "equity", "trainer"];
+function parseHash(): { mode?: TableMode; tab?: Tab; sub?: string } {
+  const m = /^#\/([a-z]+)(?:\/([a-z]+))?(?:\/([a-z]+))?/.exec(window.location.hash);
+  if (!m) return {};
+  const mode = HASH_MODE[m[1]];
+  return {
+    mode,
+    tab: TAB_KEYS.includes(m[2] as Tab) ? (m[2] as Tab) : undefined,
+    // triple-draw sub-view rides the 2nd segment (#/triple/walk); the hu
+    // trainer sub-mode rides the 3rd (#/hu/trainer/full).
+    sub: mode === "triple" ? m[2] : m[3],
+  };
+}
 
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -53,12 +92,39 @@ export default function App() {
   const [format, setFormat] = useState<Format>("cash");
   const [depth, setDepth] = useState<number>(100);
   const [spot, setSpot] = useState<SpotKey>("rfi");
-  const [tab, setTab] = useState<Tab>("strategy");
+  const [tab, setTab] = useState<Tab>(() => parseHash().tab ?? "strategy");
   const [range, setRange] = useState<RangeFile | null>(null);
-  const [trainerMode, setTrainerMode] = useState<"preflop" | "fullhand">("preflop");
+  const [trainerMode, setTrainerMode] = useState<"preflop" | "fullhand">(() =>
+    parseHash().sub === "full" ? "fullhand" : "preflop"
+  );
+  const [tdView, setTdView] = useState<"summary" | "walk" | "trainer">(() => {
+    const s = parseHash();
+    return s.mode === "triple" && (s.sub === "walk" || s.sub === "trainer") ? s.sub : "summary";
+  });
   const [fullHand, setFullHand] = useState<FullHandFile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tableMode, setTableMode] = useState<TableMode>("hu");
+  const [tableMode, setTableMode] = useState<TableMode>(() => parseHash().mode ?? "hu");
+  // Keep the URL hash in sync (shareable spot links; also used by UI verification).
+  useEffect(() => {
+    const h =
+      tableMode === "hu"
+        ? `#/hu/${tab}${tab === "trainer" && trainerMode === "fullhand" ? "/full" : ""}`
+        : tableMode === "triple"
+          ? `#/triple${tdView === "summary" ? "" : `/${tdView}`}`
+          : `#/${MODE_HASH[tableMode]}`;
+    if (window.location.hash !== h) window.history.replaceState(null, "", h);
+  }, [tableMode, tab, trainerMode, tdView]);
+  useEffect(() => {
+    const onHash = () => {
+      const { mode, tab: t, sub } = parseHash();
+      if (mode) setTableMode(mode);
+      if (t) setTab(t);
+      if (mode === "triple" && (sub === "summary" || sub === "walk" || sub === "trainer")) setTdView(sub);
+      if (mode === "hu" && t === "trainer") setTrainerMode(sub === "full" ? "fullhand" : "preflop");
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   // Card deck coloring: 4-color (default) or 2-color, persisted across sessions.
   const [deck4, setDeck4] = useState<boolean>(() => {
     try {
@@ -86,13 +152,58 @@ export default function App() {
   const [snowGame, setSnowGame] = useState<string>("deuce");
   const [snowFmt, setSnowFmt] = useState<Format>("cash");
   const [snowDepth, setSnowDepth] = useState<number>(100);
+  // fixed-limit triple-draw selectors
+  const [tdManifest, setTdManifest] = useState<TdManifest | null>(null);
+  const [tdGame, setTdGame] = useState<string>("deuce");
+  const [tdFmt, setTdFmt] = useState<Format>("cash");
+  const [tdDepth, setTdDepth] = useState<number>(100);
+  const [tdSummary, setTdSummary] = useState<TdSummary | null>(null);
+  const [tdWalk, setTdWalk] = useState<FullHandFile | null>(null);
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
     availableVariants().then(setVariants).catch(() => {});
     loadSixMaxManifest().then(setSixManifest).catch(() => {});
     loadHumcManifest().then(setHumcManifest).catch(() => {});
+    loadTdManifest().then(setTdManifest).catch(() => {});
   }, []);
+
+  // triple-draw spots from its manifest (e.g. "td_deuce_cash_100bb").
+  const tdSpots = useMemo(
+    () =>
+      (tdManifest?.spots ?? [])
+        .map((k) => {
+          const m = /^td_([a-z0-9]+)_(cash|mtt)_(\d+)bb$/.exec(k);
+          return m ? { game: m[1], format: m[2] as Format, depth: Number(m[3]) } : null;
+        })
+        .filter((s): s is { game: string; format: Format; depth: number } => !!s),
+    [tdManifest]
+  );
+  const tdGames = useMemo(() => [...new Set(tdSpots.map((s) => s.game))], [tdSpots]);
+  const tdDepths = useMemo(
+    () =>
+      [...new Set(tdSpots.filter((s) => s.game === tdGame && s.format === tdFmt).map((s) => s.depth))].sort(
+        (a, b) => b - a
+      ),
+    [tdSpots, tdGame, tdFmt]
+  );
+  useEffect(() => {
+    if (tdGames.length && !tdGames.includes(tdGame)) setTdGame(tdGames[0]);
+  }, [tdGames, tdGame]);
+  useEffect(() => {
+    if (tdDepths.length && !tdDepths.includes(tdDepth)) setTdDepth(tdDepths[0]);
+  }, [tdDepths, tdDepth]);
+  useEffect(() => {
+    if (!tdDepths.includes(tdDepth)) return;
+    setTdSummary(null);
+    loadTd(tdGame, tdFmt, tdDepth).then(setTdSummary).catch(() => {});
+  }, [tdGame, tdFmt, tdDepth, tdDepths]);
+  // pruned step-through walker for the same TD spot (loaded lazily alongside)
+  useEffect(() => {
+    if (!tdDepths.includes(tdDepth)) return;
+    setTdWalk(null);
+    loadTdWalk(tdGame, tdFmt, tdDepth).then(setTdWalk).catch(() => {});
+  }, [tdGame, tdFmt, tdDepth, tdDepths]);
 
   // Equity-vs-draws research is per-variant: reload when the game changes.
   useEffect(() => {
@@ -202,8 +313,16 @@ export default function App() {
     loadSpot(variant.prefix, format, depth).then(setRange).catch((e) => setError(String(e)));
   }, [variant, format, depth, depths]);
 
+  // Limp spots only exist at >=50bb; fall back to RFI when the current spot vanishes.
+  useEffect(() => {
+    if (!spotsFor(range).includes(spot)) setSpot("rfi");
+  }, [range, spot]);
+
   // Full-hand data exists for 2-7 / A-5 at deep depths (>=50bb, post-draw betting).
-  const fullHandGame = variant.slug === "deuce" ? "deuce" : variant.slug === "a5" ? "a5" : null;
+  // Full-hand (post-draw) walker is available for every single-draw variant.
+  const fullHandGame = ["deuce", "a5", "high", "badeucy", "badacey", "archie"].includes(variant.slug)
+    ? variant.slug
+    : null;
   useEffect(() => {
     setFullHand(null);
     if (!fullHandGame || depth < 50) return;
@@ -217,41 +336,48 @@ export default function App() {
   return (
     <div className={deck4 ? "app" : "app deck-2color"}>
       <header className="topbar">
-        <div className="brand">
-          <h1>
-            Deuce-to-Seven <span>GTO</span>
-          </h1>
-          <p className="tagline">2-7 Single Draw solver · CFR+ · heads-up + 6-max + multiway equity</p>
-        </div>
-        <div className="seg-toggle">
-          <button className={tableMode === "hu" ? "on" : ""} onClick={() => setTableMode("hu")}>
-            Heads-up
-          </button>
-          <button
-            className={tableMode === "sixmax" ? "on" : ""}
-            onClick={() => setTableMode("sixmax")}
-            disabled={!sixManifest}
-          >
-            6/7/8-max
-          </button>
-          <button
-            className={tableMode === "snow" ? "on" : ""}
-            onClick={() => setTableMode("snow")}
-            disabled={!humcManifest}
-            title="Card-removal-aware snowing (real-card MCCFR)"
-          >
-            Snow ❄
-          </button>
-        </div>
-        <div className="seg-toggle small deck-toggle" title="Card deck coloring">
-          <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
-            4-color
-          </button>
-          <button className={!deck4 ? "on" : ""} onClick={() => setDeck4(false)}>
-            2-color
-          </button>
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">♠</span>
+            <div className="brand-text">
+              <h1>
+                Mix<span>Wiz</span>
+              </h1>
+              <p className="tagline">Draw-poker GTO</p>
+            </div>
+          </div>
+          <nav className="mode-nav" aria-label="Solution type">
+            {MODES.map((m) => {
+              const off =
+                (m.key === "sixmax" && !sixManifest) ||
+                (m.key === "snow" && !humcManifest) ||
+                (m.key === "triple" && !tdGames.length);
+              return (
+                <button
+                  key={m.key}
+                  className={tableMode === m.key ? "on" : ""}
+                  onClick={() => setTableMode(m.key)}
+                  disabled={off}
+                  title={m.title}
+                >
+                  <span className="mn-label">{m.label}</span>
+                  <span className="mn-sub">{m.sub}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className="seg-toggle small deck-toggle" title="Card deck coloring">
+            <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
+              4-color
+            </button>
+            <button className={!deck4 ? "on" : ""} onClick={() => setDeck4(false)}>
+              2-color
+            </button>
+          </div>
         </div>
       </header>
+
+      <div className="page">
 
       {error && <div className="error">Could not load ranges: {error}</div>}
 
@@ -289,15 +415,15 @@ export default function App() {
               </div>
             </div>
             <div className="control grow">
-              <label>Stack depth (bb)</label>
-              <div className="depth-grid">
+              <label>Effective stack</label>
+              <div className="chips">
                 {mpDepths.map((d) => (
                   <button
                     key={d}
-                    className={`depth-cell ${mpDepth === d ? "on" : ""}`}
+                    className={`chip ${mpDepth === d ? "on" : ""}`}
                     onClick={() => setMpFmtDepth(`${mpFormat}_${d}bb`)}
                   >
-                    {d}
+                    {d}bb
                   </button>
                 ))}
               </div>
@@ -378,6 +504,77 @@ export default function App() {
         </section>
       )}
 
+      {tableMode === "triple" && (
+        <section className="snow-wrap">
+          <section className="controls">
+            <div className="control">
+              <label>Game</label>
+              <div className="seg-toggle small">
+                {tdGames.map((g) => (
+                  <button key={g} className={tdGame === g ? "on" : ""} onClick={() => setTdGame(g)}>
+                    {MP_GAME_LABEL[g] ?? g}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control">
+              <label>Format</label>
+              <div className="seg-toggle small">
+                {(["cash", "mtt"] as Format[]).map((f) => (
+                  <button key={f} className={tdFmt === f ? "on" : ""} onClick={() => setTdFmt(f)}>
+                    {f === "cash" ? "Cash" : "MTT"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control grow">
+              <label>Effective stack</label>
+              <div className="chips">
+                {tdDepths.map((d) => (
+                  <button key={d} className={`chip ${tdDepth === d ? "on" : ""}`} onClick={() => setTdDepth(d)}>
+                    {d}bb
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+          <div className="panel" style={{ marginTop: 14 }}>
+            <div className="td-head">
+              <h2>
+                Fixed-limit Triple Draw — {MP_GAME_LABEL[tdGame] ?? tdGame} {tdFmt.toUpperCase()} {tdDepth}bb · HU
+              </h2>
+              <div className="seg-toggle small">
+                <button className={tdView === "summary" ? "on" : ""} onClick={() => setTdView("summary")}>
+                  Summary
+                </button>
+                <button
+                  className={tdView === "walk" ? "on" : ""}
+                  onClick={() => setTdView("walk")}
+                  disabled={!tdWalk}
+                  title="Step through the hand street by street"
+                >
+                  Walk hand
+                </button>
+                <button
+                  className={tdView === "trainer" ? "on" : ""}
+                  onClick={() => setTdView("trainer")}
+                  disabled={!tdSummary}
+                  title="Quiz yourself on the GTO action"
+                >
+                  Trainer
+                </button>
+              </div>
+            </div>
+            {tdView === "summary" &&
+              (tdSummary ? <TripleDrawView summary={tdSummary} /> : <div className="loading">Loading…</div>)}
+            {tdView === "walk" &&
+              (tdWalk ? <FullHandWalker file={tdWalk} /> : <div className="loading">Loading walker…</div>)}
+            {tdView === "trainer" &&
+              (tdSummary ? <TripleDrawTrainer summary={tdSummary} /> : <div className="loading">Loading…</div>)}
+          </div>
+        </section>
+      )}
+
       {tableMode === "hu" && (
       <>
       <section className="controls">
@@ -433,7 +630,7 @@ export default function App() {
         <div className="control grow">
           <label>Spot</label>
           <div className="chips">
-            {SPOTS.map((s) => (
+            {spotsFor(range).map((s) => (
               <button key={s} className={`chip ${spot === s ? "on" : ""}`} onClick={() => setSpot(s)}>
                 {SPOT_LABELS[s]}
               </button>
@@ -444,7 +641,7 @@ export default function App() {
 
       <BetSizing sizes={HU_BET_SIZES} />
 
-      {range && <Breadcrumb spot={spot} depth={depth} format={format} />}
+      {range && <Breadcrumb spot={spot} />}
 
       {range && (
         <section className="badges">
@@ -486,7 +683,7 @@ export default function App() {
         {range && tab === "draws" && (
           <div className="panel">
             <h2>Draw solution — {format.toUpperCase()} {depth}bb</h2>
-            <DrawStrategy range={range} />
+            <DrawStrategy range={range} game={variant.slug} />
           </div>
         )}
 
@@ -547,11 +744,12 @@ export default function App() {
           equity leaf for now.
         </p>
       </footer>
+      </div>
     </div>
   );
 }
 
-function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; format: Format }) {
+function Breadcrumb({ spot }: { spot: SpotKey }) {
   const steps: { who: string; act: string; tone: string }[] = [];
   if (spot === "rfi") {
     steps.push({ who: "LP", act: "to act", tone: "live" });
@@ -567,7 +765,7 @@ function Breadcrumb({ spot, depth, format }: { spot: SpotKey; depth: number; for
   return (
     <div className="breadcrumb">
       <div className="line">
-        <span className="bc-meta">{format.toUpperCase()} · {depth}bb · HU subgame</span>
+        <span className="bc-meta">Betting line</span>
         {steps.map((s, i) => (
           <span key={i} className={`bc-step ${s.tone}`}>
             <b>{s.who}</b> {s.act}

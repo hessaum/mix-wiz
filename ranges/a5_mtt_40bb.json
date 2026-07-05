@@ -1,9 +1,9 @@
 {
   "format": "mtt",
   "depth_bb": 40,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.729,
-  "exploitability_mbb": 0.0,
+  "exploitability_mbb": 0.0006,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -74,50 +74,62 @@
     "rfi": {
       "draw1_6": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_rough": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_strong": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_weak": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "draw3_plus": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pat10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat6": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },

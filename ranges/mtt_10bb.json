@@ -1,9 +1,9 @@
 {
   "format": "mtt",
   "depth_bb": 10,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.6781,
-  "exploitability_mbb": 0.0,
+  "exploitability_mbb": 0.0002,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -69,53 +69,64 @@
     "rfi": {
       "draw1_10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_strong": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_weak": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw3_plus": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pat10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },
     "bb_3bet": {
       "draw1_10": {
-        "3bet": 0.2129,
-        "call": 0.7871,
+        "3bet": 0.213,
+        "call": 0.787,
         "fold": 0.0
       },
       "draw1_7": {

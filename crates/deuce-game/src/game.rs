@@ -262,14 +262,19 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
     };
     let score: Vec<u32> = (0..num_post).map(|p| game.post_score(p)).collect();
 
-    // Per-chunk accumulation: post-bucket mass per (pre, action) and pre counts.
+    // Per-chunk accumulation: post-bucket mass per (pre, action) and pre counts,
+    // PLUS the same keyed by the hand's POST-bucket (for triple-draw redraws).
     struct Acc {
-        mass: Vec<Vec<Vec<f64>>>, // [pre][action][post]
-        n: Vec<u64>,
+        mass: Vec<Vec<Vec<f64>>>,  // [pre][action][post]
+        n: Vec<u64>,               // [pre]
+        pmass: Vec<Vec<Vec<f64>>>, // [post][action][post']
+        pn: Vec<u64>,              // [post]
     }
     let zero = || Acc {
         mass: vec![vec![vec![0.0; num_post]; num_actions]; num_pre],
         n: vec![0u64; num_pre],
+        pmass: vec![vec![vec![0.0; num_post]; num_actions]; num_post],
+        pn: vec![0u64; num_post],
     };
 
     let partials: Vec<Acc> = hands
@@ -278,7 +283,9 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
             let mut acc = zero();
             for &hand in chunk {
                 let p = game.pre_bucket(hand);
+                let pb = game.post_bucket(hand);
                 acc.n[p] += 1;
+                acc.pn[pb] += 1;
                 for (ai, action) in DrawAction::ALL.iter().enumerate() {
                     let dist = best_draw_dist_fast(
                         hand,
@@ -290,6 +297,7 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
                     );
                     for k in 0..num_post {
                         acc.mass[p][ai][k] += dist[k];
+                        acc.pmass[pb][ai][k] += dist[k];
                     }
                 }
             }
@@ -307,6 +315,14 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
                 }
             }
         }
+        for p in 0..num_post {
+            total.pn[p] += part.pn[p];
+            for a in 0..num_actions {
+                for k in 0..num_post {
+                    total.pmass[p][a][k] += part.pmass[p][a][k];
+                }
+            }
+        }
     }
 
     let grand: u64 = total.n.iter().sum();
@@ -321,6 +337,17 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
             }
         }
     }
+    // post->post redraw transition (rounds 2 & 3). A pat (k=0) row is a point mass
+    // at the same post-bucket; redraws average best-draw over hands in that bucket.
+    let mut tp = vec![vec![vec![0.0f64; num_post]; num_actions]; num_post];
+    for p in 0..num_post {
+        let np = total.pn[p].max(1) as f64;
+        for a in 0..num_actions {
+            for k in 0..num_post {
+                tp[p][a][k] = total.pmass[p][a][k] / np;
+            }
+        }
+    }
 
     CardModel {
         pre_prior,
@@ -329,7 +356,98 @@ pub fn build_card_model(game: &dyn Game) -> CardModel {
             share: game.build_equity(),
         },
         abstraction_version: ABSTRACTION_VERSION,
+        transition_post: Some(TransitionMatrix { t: tp }),
+        fine_pre: None,
+        fine_draw: None,
     }
+}
+
+/// The draw count (0..=3) a specific hand myopically favors: the discard size
+/// whose best discard maximizes expected post-score after one draw. This matches
+/// the refined solve-bucket assignment in [`build_card_model`], so it can be used
+/// to group example holdings by sub-bucket. Direct enumeration (no precomputed
+/// tables) — intended for a small number of selected hands, not the full deal.
+pub fn favored_draw(game: &dyn Game, hand: [Card; 5]) -> usize {
+    let num_post = game.num_post();
+    let score: Vec<u32> = (0..num_post).map(|p| game.post_score(p)).collect();
+    let mut used = [false; 52];
+    for c in &hand {
+        used[c.index() as usize] = true;
+    }
+    let live: Vec<Card> = (0..52u8)
+        .filter(|i| !used[*i as usize])
+        .map(Card::from_index)
+        .collect();
+    let nl = live.len();
+    let es_of = |arr: [Card; 5]| score[game.post_bucket(arr)] as f64;
+    let max_k = game.max_draw().min(3);
+
+    let mut best_k = 0usize;
+    let mut best_es = es_of(hand); // k = 0 (pat)
+
+    if max_k >= 1 {
+        for di in 0..5 {
+            let kept: Vec<Card> = (0..5).filter(|&i| i != di).map(|i| hand[i]).collect();
+            let mut s = 0.0;
+            for &c in &live {
+                s += es_of([kept[0], kept[1], kept[2], kept[3], c]);
+            }
+            let es = s / nl as f64;
+            if es > best_es {
+                best_es = es;
+                best_k = 1;
+            }
+        }
+    }
+    if max_k >= 2 {
+        for di in 0..5 {
+            for dj in (di + 1)..5 {
+                let kept: Vec<Card> =
+                    (0..5).filter(|&i| i != di && i != dj).map(|i| hand[i]).collect();
+                let mut s = 0.0;
+                let mut tot = 0u64;
+                for li in 0..nl {
+                    for lj in (li + 1)..nl {
+                        s += es_of([kept[0], kept[1], kept[2], live[li], live[lj]]);
+                        tot += 1;
+                    }
+                }
+                let es = s / tot as f64;
+                if es > best_es {
+                    best_es = es;
+                    best_k = 2;
+                }
+            }
+        }
+    }
+    if max_k >= 3 {
+        for di in 0..5 {
+            for dj in (di + 1)..5 {
+                for dk in (dj + 1)..5 {
+                    let kept: Vec<Card> = (0..5)
+                        .filter(|&i| i != di && i != dj && i != dk)
+                        .map(|i| hand[i])
+                        .collect();
+                    let mut s = 0.0;
+                    let mut tot = 0u64;
+                    for li in 0..nl {
+                        for lj in (li + 1)..nl {
+                            for lk in (lj + 1)..nl {
+                                s += es_of([kept[0], kept[1], live[li], live[lj], live[lk]]);
+                                tot += 1;
+                            }
+                        }
+                    }
+                    let es = s / tot as f64;
+                    if es > best_es {
+                        best_es = es;
+                        best_k = 3;
+                    }
+                }
+            }
+        }
+    }
+    best_k
 }
 
 /// Post-bucket distribution of the best size-`k` discard, using the precomputed

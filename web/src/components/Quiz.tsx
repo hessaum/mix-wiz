@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { cardLabel, classify, suitOf, sortCardsDesc } from "../lib/cards";
 import type { RangeFile, SpotKey } from "../lib/ranges";
 import { SPOT_ACTIONS, SPOT_LABELS } from "../lib/ranges";
@@ -41,8 +42,9 @@ function decisionWeight(freqs: Record<string, number>, keys: string[]): number {
 }
 
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
-// Colors from CSS vars so the 2-/4-color deck toggle recolors cards globally.
-const SUIT_CLR = ["var(--suit-c)", "var(--suit-d)", "var(--suit-h)", "var(--suit-s)"];
+// Card ink comes from the .card-face.suit-N classes (trainer.css), which derive
+// per-suit colors from the --suit-* tokens so the 2-/4-color deck toggle keeps
+// working and black suits stay legible on the near-white face.
 
 export function Quiz({ range, spot }: Props) {
   const actions = SPOT_ACTIONS[spot];
@@ -118,10 +120,12 @@ export function Quiz({ range, spot }: Props) {
   return (
     <div className="quiz">
       <div className="quiz-head">
-        <div>
-          <div className="muted">{SPOT_LABELS[spot]} · {range.format.toUpperCase()} {range.depth_bb}bb</div>
+        <div className="quiz-meta">
+          <div className="quiz-title">
+            {SPOT_LABELS[spot]} <span className="muted">· {range.format.toUpperCase()} {range.depth_bb}bb</span>
+          </div>
           <div className="muted small">Pick the action you'd take. Score = GTO frequency of your choice.</div>
-          <label className="muted small" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 4, cursor: "pointer" }}>
+          <label className="quiz-focus">
             <input
               type="checkbox"
               checked={focusDecisions}
@@ -130,21 +134,27 @@ export function Quiz({ range, spot }: Props) {
             Focus on real decisions (down-weight automatic folds)
           </label>
         </div>
-        <div className="score">
-          {rounds > 0 ? `${((score / rounds) * 100).toFixed(0)}%` : "—"}
-          <span className="muted small"> over {rounds}</span>
+        <div className="quiz-hud">
+          <div className="hud-chip">
+            <span className="hud-label">Score</span>
+            <span className="hud-value">{rounds > 0 ? `${((score / rounds) * 100).toFixed(0)}%` : "—"}</span>
+          </div>
+          <div className="hud-chip plain">
+            <span className="hud-label">Hands</span>
+            <span className="hud-value">{rounds}</span>
+          </div>
         </div>
       </div>
 
       <div className="cards">
         {sortCardsDesc(hand).map((c) => (
-          <div key={c} className="card-face" style={{ color: SUIT_CLR[suitOf(c)] }}>
-            <span>{cardLabel(c)[0]}</span>
+          <div key={c} className={`card-face suit-${suitOf(c)}`}>
+            <span className="rank">{cardLabel(c)[0]}</span>
             <span className="suit">{SUIT_SYM[suitOf(c)]}</span>
           </div>
         ))}
       </div>
-      <div className="muted center">classified as <strong>{classLabel}</strong></div>
+      <div className="quiz-class">classified as <strong>{classLabel}</strong></div>
 
       <div className="quiz-actions">
         {actions.map((a) => (
@@ -153,7 +163,7 @@ export function Quiz({ range, spot }: Props) {
             className={`action-btn ${revealed && picked === a.key ? "picked" : ""} ${
               revealed && a.key === best.k ? "best" : ""
             }`}
-            style={{ borderColor: a.color }}
+            style={{ ["--ac"]: a.color } as CSSProperties}
             onClick={() => pick(a.key)}
             disabled={revealed}
           >

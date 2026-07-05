@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import type { SixMaxFile, TreeNode, TreeAction, ClassExamples } from "../lib/ranges";
-import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, actionLabel, openPhrase, loadClassExamples } from "../lib/ranges";
+import { RFI_ACTIONS, RESPONSE_ACTIONS, FOURBET_ACTIONS, KIND_COLOR, ACTION_PALETTE, actionLabel, openPhrase, loadClassExamples, relabelPostClasses } from "../lib/ranges";
 import { TableTrainer } from "./TableTrainer";
 import { parseHand, classifyGame, LOOKUP_GAMES, sortCardStrDesc } from "../lib/cards";
 
@@ -18,19 +19,18 @@ const SHORT: Record<string, string> = {
   high_pair: "Hpr", low_pair: "Lpr", flush_draw: "FD", oesd: "OE", gutshot: "GS",
   two_broadway: "2BW", trash: "junk",
 };
-// GTO-Wizard palette: warm salmon raises, deep-brick all-in/4-bet, sage-green
-// call, cool-blue fold (matches KIND_COLOR / the GW theme variables in App.css).
-const COLOR: Record<string, string> = {
-  open: "#E9967A", "3bet": "#E9967A", "4bet": "#DA886E", allin: "#A3483B",
-  call: "#8FBC8B", fold: "#6DA2C0",
-};
+// Action colors come from the shared lib constants (ACTION_PALETTE / KIND_COLOR)
+// so every surface paints raise/call/fold and the draw counts identically.
+type ActSpec = { key: string; label: string; color: string };
 
-type ActSpec = { key: string; label: string };
+// Tinted-fill helper: elements carry their action color as a `--act` custom
+// property; multiway.css derives fills/borders with color-mix() over it.
+const actVar = (color: string) => ({ "--act": color }) as CSSProperties;
 
 function actSpec(kind: "rfi" | "vs" | "vs3"): ActSpec[] {
-  if (kind === "rfi") return RFI_ACTIONS.map((a) => ({ key: a.key, label: a.label }));
-  if (kind === "vs3") return FOURBET_ACTIONS.map((a) => ({ key: a.key, label: a.label }));
-  return RESPONSE_ACTIONS.map((a) => ({ key: a.key, label: a.label }));
+  if (kind === "rfi") return RFI_ACTIONS.map((a) => ({ key: a.key, label: a.label, color: a.color }));
+  if (kind === "vs3") return FOURBET_ACTIONS.map((a) => ({ key: a.key, label: a.label, color: a.color }));
+  return RESPONSE_ACTIONS.map((a) => ({ key: a.key, label: a.label, color: a.color }));
 }
 
 /** Aggregate a class-table into range-level action fractions (weighted by class population). */
@@ -110,7 +110,7 @@ export function SixMaxView({ file }: Props) {
     return (
       <div className="gw">
         <ViewTabs view={view} setView={setView} hasTree={!!file.tree} />
-        {file.tree ? <TreeWalk file={file} /> : <div className="muted">No action-tree data for this spot.</div>}
+        {file.tree ? <TreeWalk file={file} gameEx={gameEx} /> : <div className="muted">No action-tree data for this spot.</div>}
       </div>
     );
   }
@@ -136,24 +136,29 @@ export function SixMaxView({ file }: Props) {
             <button key={p} className={`gw-seat ${sel ? "sel" : ""}`} onClick={() => selectPos(p)}>
               <div className="gw-seat-top">
                 <span className="gw-seat-name">{p}</span>
-                <span className="gw-seat-stack">{file.depth_bb}</span>
+                <span className="gw-seat-stack">
+                  {file.depth_bb}
+                  <span className="unit">bb</span>
+                </span>
               </div>
               {pm ? (
                 <div className="gw-seat-acts">
                   {actSpec("rfi").map((a) => (
                     <div key={a.key} className="gw-seat-act">
-                      <span style={{ color: COLOR[a.key] }}>{a.label}</span>
-                      <span>{(pm[a.key] * 100).toFixed(0)}%</span>
+                      <span className="dot" style={{ background: a.color }} />
+                      <span className="lab">{a.label}</span>
+                      <span className="pct">{(pm[a.key] * 100).toFixed(0)}%</span>
                     </div>
                   ))}
                 </div>
               ) : dm ? (
                 <div className="gw-seat-acts">
-                  <div className="gw-seat-sub muted">defends</div>
+                  <div className="gw-seat-sub">defends</div>
                   {actSpec("vs").map((a) => (
                     <div key={a.key} className="gw-seat-act">
-                      <span style={{ color: COLOR[a.key] }}>{a.label}</span>
-                      <span>{(dm[a.key] * 100).toFixed(0)}%</span>
+                      <span className="dot" style={{ background: a.color }} />
+                      <span className="lab">{a.label}</span>
+                      <span className="pct">{(dm[a.key] * 100).toFixed(0)}%</span>
                     </div>
                   ))}
                 </div>
@@ -170,19 +175,19 @@ export function SixMaxView({ file }: Props) {
         <div className="gw-main">
           <div className="gw-line-tabs">
             {isOpener && (
-              <button className={line === "rfi" ? "on" : ""} onClick={() => setLine("rfi")}>
+              <button className={`chip ${line === "rfi" ? "on" : ""}`} onClick={() => setLine("rfi")}>
                 {pos} open (RFI)
               </button>
             )}
             {defendLines.map((k) => (
-              <button key={k} className={line === k ? "on" : ""} onClick={() => setLine(k)}>
+              <button key={k} className={`chip ${line === k ? "on" : ""}`} onClick={() => setLine(k)}>
                 vs {k.split("_v_")[0]} open
               </button>
             ))}
             {isOpener &&
               file.vs_3bet?.[`${pos}_v_${file.positions[file.positions.length - 1]}`] && (
                 <button
-                  className={line.endsWith("_3bet") ? "on" : ""}
+                  className={`chip ${line.endsWith("_3bet") ? "on" : ""}`}
                   onClick={() =>
                     setLine(`${pos}_v_${file.positions[file.positions.length - 1]}_3bet`)
                   }
@@ -216,7 +221,7 @@ export function SixMaxView({ file }: Props) {
                               <div
                                 key={a.key}
                                 className="gw-seg"
-                                style={{ width: `${v}%`, background: COLOR[a.key] }}
+                                style={{ width: `${v}%`, background: a.color }}
                                 title={`${a.label} ${v.toFixed(1)}%`}
                               >
                                 {v >= 14 ? `${Math.round(v)}` : ""}
@@ -253,7 +258,7 @@ export function SixMaxView({ file }: Props) {
                 const pct = (mix[a.key] ?? 0) * 100;
                 const combos = Math.round((mix[a.key] ?? 0) * TOTAL_COMBOS);
                 return (
-                  <div className="gw-act-box" key={a.key} style={{ background: COLOR[a.key] }}>
+                  <div className="gw-act-box" key={a.key} style={{ background: a.color }}>
                     <div className="gw-act-label">{a.label}</div>
                     <div className="gw-act-pct">{pct.toFixed(1)}%</div>
                     <div className="gw-act-combos">{combos.toLocaleString()} combos</div>
@@ -265,7 +270,7 @@ export function SixMaxView({ file }: Props) {
             {acts.map((a) => {
               const v = (mix[a.key] ?? 0) * 100;
               if (v <= 0.05) return null;
-              return <div key={a.key} style={{ width: `${v}%`, background: COLOR[a.key] }} />;
+              return <div key={a.key} style={{ width: `${v}%`, background: a.color }} title={`${a.label} ${v.toFixed(1)}%`} />;
             })}
           </div>
           {file.nash_gap_bb != null && (
@@ -324,7 +329,12 @@ function MpHandLookup({ file }: { file: SixMaxFile }) {
             const raise = open >= 0.5;
             const mixed = open > 0.005 && open < 0.995;
             return (
-              <div key={p} className={`mp-verdict ${raise ? "raise" : "fold"}`} title={`${p} RFI`}>
+              <div
+                key={p}
+                className={`mp-verdict ${raise ? "raise" : "fold"}`}
+                style={actVar(raise ? ACTION_PALETTE.raise : ACTION_PALETTE.fold)}
+                title={`${p} RFI`}
+              >
                 <span className="mp-verdict-pos">{p}</span>
                 <span className="mp-verdict-act">{raise ? "RAISE" : "FOLD"}</span>
                 <span className="mp-verdict-pct">
@@ -392,9 +402,10 @@ function nodeMix(file: SixMaxFile, node: TreeNode): number[] {
     return acc / wsum;
   });
 }
-/** The class list (rows) for a node: made-hand tiers for post-draw, else pre classes. */
-function nodeClasses(file: SixMaxFile, node: TreeNode) {
-  return node.post ? file.post_classes ?? [] : file.classes;
+/** The class list (rows) for a node: made-hand tiers for post-draw, else pre classes.
+ * Post tiers get real made-hand labels ("7-low", "smooth 8", ...) per game. */
+function nodeClasses(file: SixMaxFile, node: TreeNode): { slug: string; label: string }[] {
+  return node.post ? relabelPostClasses(file.game, file.post_classes ?? []) : file.classes;
 }
 
 /**
@@ -404,7 +415,7 @@ function nodeClasses(file: SixMaxFile, node: TreeNode) {
  * shows that seat's GTO solution, conditioned on the exact line so far. Clicking a
  * different action on an already-acted seat re-roots the line from there.
  */
-function TreeWalk({ file }: { file: SixMaxFile }) {
+function TreeWalk({ file, gameEx }: { file: SixMaxFile; gameEx: Record<string, string[]> }) {
   const tree = file.tree!;
   const root = file.tree_root!;
   const [path, setPath] = useState<string[]>([root]);
@@ -554,26 +565,36 @@ function TreeWalk({ file }: { file: SixMaxFile }) {
             <div className="gw-rows">
               {nodeClasses(file, curNode).map((ci, idx) => {
                 const row = curNode.strategy[idx] ?? [];
+                const ex = gameEx[ci.slug] ?? []; // example holdings for this hand category
                 return (
                   <div className="gw-row" key={ci.slug}>
                     <div className="gw-row-label" title={ci.label}>
                       {ci.label}
                     </div>
-                    <div className="gw-bar">
-                      {curNode.actions.map((a, ai) => {
-                        const v = (row[ai] ?? 0) * 100;
-                        if (v <= 0.05) return null;
-                        return (
-                          <div
-                            key={ai}
-                            className="gw-seg"
-                            style={{ width: `${v}%`, background: kindColor(a.kind) }}
-                            title={`${actionLabel(a)} ${v.toFixed(1)}%`}
-                          >
-                            {v >= 14 ? `${Math.round(v)}` : ""}
-                          </div>
-                        );
-                      })}
+                    <div className="gw-row-main">
+                      <div className="gw-bar">
+                        {curNode.actions.map((a, ai) => {
+                          const v = (row[ai] ?? 0) * 100;
+                          if (v <= 0.05) return null;
+                          return (
+                            <div
+                              key={ai}
+                              className="gw-seg"
+                              style={{ width: `${v}%`, background: kindColor(a.kind) }}
+                              title={`${actionLabel(a)} ${v.toFixed(1)}%`}
+                            >
+                              {v >= 14 ? `${Math.round(v)}` : ""}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {ex.length > 0 && (
+                        <div className="gw-examples" title="Example hands in this category">
+                          {ex.map((h) => (
+                            <Hand key={h} cards={h} />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -704,7 +725,7 @@ function RangeStrip({
               {acts.map((a) => {
                 const h = (f[a.key] ?? 0) * 100;
                 if (h <= 0.05) return null;
-                return <div key={a.key} style={{ height: `${h}%`, background: COLOR[a.key] }} />;
+                return <div key={a.key} style={{ height: `${h}%`, background: a.color }} />;
               })}
             </div>
             <div className="gw-strip-label">

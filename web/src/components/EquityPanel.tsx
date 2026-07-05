@@ -47,28 +47,45 @@ export function EquityPanel({ research, classes, handLookup = false, game = "" }
       )}
 
       <div className="eq-controls">
-        <label className="muted small">Hand class</label>
-        <select className="select" value={sel} onChange={(e) => { setSel(e.target.value); setHand(""); }}>
-          {classes.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <div className="control">
+          <label>Hand class</label>
+          <select className="select" value={sel} onChange={(e) => { setSel(e.target.value); setHand(""); }}>
+            {classes.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
         {handLookup && (
-          <input
-            className="hand-input"
-            placeholder="…or type a hand: 8s 6d 5c 4h 2s"
-            value={hand}
-            spellCheck={false}
-            onChange={(e) => setHand(e.target.value)}
-          />
+          <div className="control grow">
+            <label>Or type a hand</label>
+            <input
+              className="hand-input"
+              placeholder="e.g. 8s 6d 5c 4h 2s"
+              value={hand}
+              spellCheck={false}
+              onChange={(e) => setHand(e.target.value)}
+            />
+          </div>
         )}
       </div>
 
-      <div className="eq-title">
-        Equity of <strong>{selLabel}</strong>
-        {parsed && <span className="muted"> (from your hand)</span>}
+      <div className="eq-head">
+        <div className="eq-title">
+          Equity of <strong>{selLabel}</strong>
+          {parsed && <span className="muted"> (from your hand)</span>}
+        </div>
+        <div className="eq-scale" aria-hidden="true">
+          <span>0%</span>
+          <span
+            className="eq-scale-grad"
+            style={{
+              background: `linear-gradient(90deg, ${eqColor(0)}, ${eqColor(0.25)}, ${eqColor(0.5)}, ${eqColor(0.75)}, ${eqColor(1)})`,
+            }}
+          />
+          <span>100%</span>
+        </div>
       </div>
 
       {row ? (
@@ -89,7 +106,11 @@ export function EquityPanel({ research, classes, handLookup = false, game = "" }
                   const v = row[k]?.[d] ?? 0;
                   return (
                     <td key={d}>
-                      <div className="eq-cell" style={{ background: eqColor(v) }}>
+                      <div
+                        className="eq-cell"
+                        style={{ background: eqColor(v) }}
+                        title={`${selLabel} vs ${k} × ${oppLabels[d]} — ${(v * 100).toFixed(1)}% equity`}
+                      >
                         {(v * 100).toFixed(0)}%
                       </div>
                     </td>

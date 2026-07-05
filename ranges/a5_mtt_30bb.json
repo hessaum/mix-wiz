@@ -1,9 +1,9 @@
 {
   "format": "mtt",
   "depth_bb": 30,
-  "iterations": 1000000,
+  "iterations": 60000,
   "opener_ev_bb": 0.7391,
-  "exploitability_mbb": 0.0001,
+  "exploitability_mbb": 0.0022,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -74,50 +74,62 @@
     "rfi": {
       "draw1_6": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw1_rough": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_strong": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "draw2_weak": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "draw3_plus": {
         "fold": 1.0,
+        "limp": 0.0,
         "open": 0.0
       },
       "pat10": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat6": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat7": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat8": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       },
       "pat9": {
         "fold": 0.0,
+        "limp": 0.0,
         "open": 1.0
       }
     },
@@ -143,8 +155,8 @@
         "fold": 0.0
       },
       "draw2_strong": {
-        "3bet": 0.6914,
-        "call": 0.3086,
+        "3bet": 0.6916,
+        "call": 0.3084,
         "fold": 0.0
       },
       "draw2_weak": {
@@ -153,8 +165,8 @@
         "fold": 0.0
       },
       "draw3_plus": {
-        "3bet": 0.0455,
-        "call": 0.9545,
+        "3bet": 0.0454,
+        "call": 0.9546,
         "fold": 0.0
       },
       "pat10": {
@@ -195,8 +207,8 @@
         "fold": 0.0
       },
       "draw1_8": {
-        "4bet": 0.5077,
-        "call": 0.4923,
+        "4bet": 0.5078,
+        "call": 0.4922,
         "fold": 0.0
       },
       "draw1_rough": {

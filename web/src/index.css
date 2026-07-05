@@ -1,85 +1,100 @@
 /* ============================================================================
- * Material Design 3 — dark theme foundation
- * Color roles, elevation, shape, motion + type tokens. Legacy app variables
- * (--bg/--panel/--text/...) are mapped onto MD3 roles so the whole app adopts
- * the new system; components layer MD3 patterns (segmented buttons, chips,
- * tabs, state layers) on top.
+ * MixWiz design system — solver-workbench dark theme
+ * Single source of truth for tokens (see docs/ui-redesign-spec.md).
+ * Near-black blue-gray surfaces, hairline borders, emerald brand, vivid
+ * action colors (raise=red, call=green, fold=blue). Inter + JetBrains Mono.
+ * Legacy aliases (--bg/--panel/... and --md-*) are mapped onto the new tokens
+ * so unmigrated rules stay coherent; new CSS must use the new names.
  * ========================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap");
 
 :root {
-  /* ---- MD3 color roles (dark) — green primary, blue secondary ---- */
-  --md-primary: #5ed6a6;
-  --md-on-primary: #00382a;
-  --md-primary-container: #00513c;
-  --md-on-primary-container: #82f3c8;
+  /* ---- surfaces ---- */
+  --surface-0: #0b0e15;
+  --surface-1: #10141d;
+  --surface-2: #151a26;
+  --surface-3: #1c2331;
+  --line: #222939;
+  --line-strong: #2e3749;
 
-  --md-secondary: #a6c8ff;
-  --md-on-secondary: #00315b;
-  --md-secondary-container: #194880;
-  --md-on-secondary-container: #d4e3ff;
+  /* ---- text ---- */
+  --text: #e9edf5;
+  --text-dim: #98a3b8;
+  --text-faint: #66718a;
 
-  --md-tertiary: #ffb59e;
-  --md-error: #ffb4ab;
-  --md-on-error: #690005;
-  --md-error-container: #93000a;
+  /* ---- accents ---- */
+  --brand: #22c993;
+  --brand-hi: #62e0b5;
+  --on-brand: #062018;
+  --info: #5c9dff;
+  --gold: #f2c14b;
+  --danger: #ef6a6a;
 
-  /* surface tiers (MD3 surface-container ramp, dark) */
-  --md-surface: #0e1412;
-  --md-surface-dim: #0e1412;
-  --md-surface-bright: #343b38;
-  --md-surface-container-lowest: #090f0d;
-  --md-surface-container-low: #161d1a;
-  --md-surface-container: #1a211e;
-  --md-surface-container-high: #252b28;
-  --md-surface-container-highest: #2f3633;
+  /* ---- trainer felt ---- */
+  --felt: #17251f;
+  --felt-line: #2c4237;
 
-  --md-on-surface: #dfe4e0;
-  --md-on-surface-variant: #bdc9c2;   /* secondary text — AA on dark surfaces */
-  --md-outline: #889389;              /* borders / dividers */
-  --md-outline-variant: #3e4945;
+  /* ---- shape / elevation ---- */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-full: 999px;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
 
-  /* state-layer opacities (applied over the relevant "on" color) */
-  --md-state-hover: 0.08;
-  --md-state-focus: 0.12;
-  --md-state-pressed: 0.12;
+  /* ---- type ---- */
+  --sans: "Inter", system-ui, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* shape scale */
-  --md-shape-xs: 4px;
-  --md-shape-sm: 8px;
-  --md-shape-md: 12px;
-  --md-shape-lg: 16px;
-  --md-shape-xl: 28px;
-  --md-shape-full: 999px;
+  /* card suit colors — 4-color deck default */
+  --suit-c: #35c98f;
+  --suit-d: #4f9df7;
+  --suit-h: #f0655f;
+  --suit-s: #e9edf5;
 
-  /* elevation (MD3 dark uses tonal + shadow; keep subtle shadows) */
-  --md-elev-1: 0 1px 2px rgba(0,0,0,.30), 0 1px 3px 1px rgba(0,0,0,.15);
-  --md-elev-2: 0 1px 2px rgba(0,0,0,.30), 0 2px 6px 2px rgba(0,0,0,.15);
-  --md-elev-3: 0 4px 8px 3px rgba(0,0,0,.15), 0 1px 3px rgba(0,0,0,.30);
+  /* ---- legacy aliases (keep old rules coherent; do not use in new CSS) ---- */
+  --bg: var(--surface-0);
+  --panel: var(--surface-1);
+  --panel-2: var(--surface-2);
+  --border: var(--line);
+  --muted: var(--text-dim);
+  --accent: var(--brand);
+  --accent-2: var(--info);
 
-  --mono: "Roboto Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --sans: "Roboto", system-ui, "Segoe UI", sans-serif;
-
-  /* ---- legacy aliases mapped onto MD3 roles (re-themes the whole app) ---- */
-  --bg: var(--md-surface);
-  --panel: var(--md-surface-container-low);
-  --panel-2: var(--md-surface-container);
-  --border: var(--md-outline-variant);
-  --text: var(--md-on-surface);
-  --muted: var(--md-on-surface-variant);
-  --accent: var(--md-primary);
-  --accent-2: var(--md-secondary);
-  --danger: var(--md-error);
-
-  /* card suit colors — 4-color deck default (clubs green, diamonds blue, hearts red, spades light) */
-  --suit-c: #5ed6a6;
-  --suit-d: #a6c8ff;
-  --suit-h: #ff8a80;
-  --suit-s: #e8edf5;
+  /* md3-era aliases still referenced by seeded surface css */
+  --md-primary: var(--brand);
+  --md-on-primary: var(--on-brand);
+  --md-primary-container: color-mix(in srgb, var(--brand) 22%, var(--surface-1));
+  --md-on-primary-container: var(--brand-hi);
+  --md-secondary: var(--info);
+  --md-secondary-container: color-mix(in srgb, var(--info) 24%, var(--surface-1));
+  --md-on-secondary-container: #d6e5ff;
+  --md-tertiary: var(--gold);
+  --md-error: var(--danger);
+  --md-surface: var(--surface-0);
+  --md-surface-container-lowest: var(--surface-0);
+  --md-surface-container-low: var(--surface-1);
+  --md-surface-container: var(--surface-2);
+  --md-surface-container-high: var(--surface-2);
+  --md-surface-container-highest: var(--surface-3);
+  --md-on-surface: var(--text);
+  --md-on-surface-variant: var(--text-dim);
+  --md-outline: var(--line-strong);
+  --md-outline-variant: var(--line);
+  --md-shape-xs: var(--r-sm);
+  --md-shape-sm: var(--r-sm);
+  --md-shape-md: var(--r-md);
+  --md-shape-lg: var(--r-lg);
+  --md-shape-xl: var(--r-lg);
+  --md-shape-full: var(--r-full);
+  --md-elev-1: var(--shadow-1);
+  --md-elev-2: var(--shadow-1);
+  --md-elev-3: var(--shadow-pop);
 
   font-family: var(--sans);
+  font-size: 15px;
   color: var(--text);
-  background: var(--bg);
+  background: var(--surface-0);
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -87,10 +102,10 @@
 
 /* 2-color deck: red suits red, black suits light (overrides only the suit vars) */
 .deck-2color {
-  --suit-c: #e8edf5;
-  --suit-s: #e8edf5;
-  --suit-d: #ff8a80;
-  --suit-h: #ff8a80;
+  --suit-c: #e9edf5;
+  --suit-s: #e9edf5;
+  --suit-d: #f0655f;
+  --suit-h: #f0655f;
 }
 
 * {
@@ -102,7 +117,7 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
-  background: var(--bg);
+  background: var(--surface-0);
 }
 
 button {
@@ -111,18 +126,40 @@ button {
 }
 
 a {
-  color: var(--md-secondary);
+  color: var(--info);
+}
+
+/* thin workbench scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: 5px;
+  border: 2px solid var(--surface-0);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* ---- accessibility: visible keyboard focus on every interactive element ---- */
 :where(button, a, input, select, [tabindex], [role="button"]):focus-visible {
-  outline: 3px solid var(--md-secondary);
+  outline: 2px solid var(--info);
   outline-offset: 2px;
-  border-radius: var(--md-shape-xs);
+  border-radius: var(--r-sm);
 }
 /* don't show the ring on mouse/touch press, only keyboard */
 :where(button, a, [role="button"]):focus:not(:focus-visible) {
   outline: none;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 /* respect reduced-motion */

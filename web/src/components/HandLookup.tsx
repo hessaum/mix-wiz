@@ -20,9 +20,12 @@ export function HandLookup({ range, spot, game }: Props) {
   const freqs = slug ? range.ranges[spot]?.[slug] : undefined;
   const draw = hand && game === "deuce" ? recommendedDraw(hand) : null;
   const actions = SPOT_ACTIONS[spot];
-  // raise-or-fold verdict for the opening spot (the aggressive action vs fold)
-  const aggKey = spot === "rfi" ? "open" : spot === "bb_3bet" ? "3bet" : "4bet";
+  // headline verdict = the spot's primary (most aggressive) action.
+  const aggKey = actions[0].key;
   const aggF = freqs ? (freqs[aggKey] ?? 0) : null;
+  // verdict color comes from the spot's own action palette (lib constants)
+  const foldColor = actions.find((a) => a.key === "fold")?.color ?? actions[actions.length - 1].color;
+  const vColor = aggF !== null && aggF >= 0.5 ? actions[0].color : foldColor;
 
   return (
     <div className="lookup">
@@ -56,9 +59,15 @@ export function HandLookup({ range, spot, game }: Props) {
             <strong>{classInfo.label}</strong>
           </div>
           {aggF !== null && (
-            <div className="kv">
-              <span>{SPOT_LABELS[spot]}</span>
-              <strong style={{ color: aggF >= 0.5 ? "#27c093" : "#8595ad", letterSpacing: "0.03em" }}>
+            <div
+              className="lk-verdict"
+              style={{
+                borderColor: `color-mix(in srgb, ${vColor} 40%, transparent)`,
+                background: `color-mix(in srgb, ${vColor} 10%, transparent)`,
+              }}
+            >
+              <span className="lk-verdict-spot">{SPOT_LABELS[spot]}</span>
+              <strong className="lk-verdict-act" style={{ color: vColor }}>
                 {aggF >= 0.5 ? "RAISE" : "FOLD"}
                 {aggF > 0.005 && aggF < 0.995 ? ` · ${Math.round(aggF * 100)}%` : ""}
               </strong>
@@ -77,22 +86,36 @@ export function HandLookup({ range, spot, game }: Props) {
           <div className="kv col">
             <span>{SPOT_LABELS[spot]} strategy</span>
             {freqs ? (
-              <div className="mini-bar">
-                {actions.map((a) => {
-                  const f = (freqs[a.key] ?? 0) * 100;
-                  if (f <= 0.05) return null;
-                  return (
-                    <div
-                      key={a.key}
-                      className="seg"
-                      style={{ width: `${f}%`, background: a.color }}
-                      title={`${a.label} ${f.toFixed(1)}%`}
-                    >
-                      {f >= 14 ? `${a.label} ${Math.round(f)}%` : ""}
-                    </div>
-                  );
-                })}
-              </div>
+              <>
+                <div className="mini-bar">
+                  {actions.map((a) => {
+                    const f = (freqs[a.key] ?? 0) * 100;
+                    if (f <= 0.05) return null;
+                    return (
+                      <div
+                        key={a.key}
+                        className="seg"
+                        style={{ width: `${f}%`, background: a.color }}
+                        title={`${a.label} ${f.toFixed(1)}%`}
+                      >
+                        {f >= 14 ? `${a.label} ${Math.round(f)}%` : ""}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="lk-mix">
+                  {actions.map((a) => {
+                    const f = (freqs[a.key] ?? 0) * 100;
+                    if (f <= 0.05) return null;
+                    return (
+                      <span className="lk-mix-item" key={a.key}>
+                        <span className="swatch" style={{ background: a.color }} />
+                        {a.label} <b>{f.toFixed(1)}%</b>
+                      </span>
+                    );
+                  })}
+                </div>
+              </>
             ) : (
               <em>not available at this depth</em>
             )}

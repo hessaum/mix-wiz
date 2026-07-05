@@ -200,13 +200,15 @@ fn pre_bucket_of(kind: LowKind, hand: [Card; 5]) -> usize {
 fn natural_draw_of(pre: usize) -> usize {
     let low_tier = pre / 3;
     let bad_tier = pre % 3;
-    if low_tier == 0 && bad_tier == 0 {
-        0 // pat: strong low + made badugi
-    } else if low_tier == 0 || bad_tier == 0 {
-        // One half is already MADE (a strong 2-7/A-5 low, or a made/3-card badugi).
-        // Improve the weaker half with a single card — do NOT rip 2-3 and break the
-        // made half (the old `max(tier).clamp(1,3)` would draw 2 on a made low with a
-        // weak badugi, throwing away the made low half).
+    if low_tier == 0 {
+        // A made 2-7/A-5 low is a FIVE-card hand: any draw discards one of its cards
+        // and breaks the locked low half. Stand pat (mirrors Archie's made-low pat).
+        // The badugi half can still be strong; sacrificing a made low half to chase a
+        // bigger badugi is -EV in a split pot.
+        0
+    } else if bad_tier == 0 {
+        // Made (or 3-card) BADUGI uses <=4 cards, so the 5th is free: draw 1 to
+        // improve the (not-yet-made) low without breaking the badugi half.
         1
     } else {
         // neither half made: draw the weaker side; more for weaker hands
@@ -355,10 +357,12 @@ mod tests {
             let low_tier = pre / 3;
             let bad_tier = pre % 3;
             let n = natural_draw_of(pre);
-            if low_tier == 0 && bad_tier == 0 {
-                assert_eq!(n, 0, "pre {pre}: both halves made -> pat");
-            } else if low_tier == 0 || bad_tier == 0 {
-                assert!(n <= 1, "pre {pre}: one half made -> draw <=1, got {n}");
+            if low_tier == 0 {
+                // a made 5-card low must stand pat (any draw breaks it)
+                assert_eq!(n, 0, "pre {pre}: made low -> pat, got {n}");
+            } else if bad_tier == 0 {
+                // made badugi (<=4 cards), low not made -> draw the free 5th card
+                assert!(n <= 1, "pre {pre}: made badugi -> draw <=1, got {n}");
             } else {
                 assert!((1..=3).contains(&n), "pre {pre}: draw in 1..3, got {n}");
             }

@@ -1,0 +1,3233 @@
+{
+  "cash_6max_100bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.0,
+      "mix": [
+        {
+          "freq": 0.0901,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.216,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0139,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.0
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 77.5,
+      "mix": [
+        {
+          "freq": 0.1124,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1001,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0125,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 22.5
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 80.0,
+      "mix": [
+        {
+          "freq": 0.1209,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0683,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0109,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 20.0
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 50.3,
+      "mix": [
+        {
+          "freq": 0.1408,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3396,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.017,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 49.7
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 84.7,
+      "mix": [
+        {
+          "freq": 0.0913,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0512,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0101,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 15.3
+    }
+  },
+  "cash_6max_150bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.6,
+      "mix": [
+        {
+          "freq": 0.092,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2075,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0143,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.4
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 77.0,
+      "mix": [
+        {
+          "freq": 0.1141,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1032,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0125,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 23.0
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 80.8,
+      "mix": [
+        {
+          "freq": 0.115,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0653,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0112,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 19.2
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 50.4,
+      "mix": [
+        {
+          "freq": 0.1644,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3135,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0186,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 49.6
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 84.9,
+      "mix": [
+        {
+          "freq": 0.0914,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0487,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0105,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 15.1
+    }
+  },
+  "cash_6max_200bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.7,
+      "mix": [
+        {
+          "freq": 0.0901,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2088,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0145,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.3
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 76.6,
+      "mix": [
+        {
+          "freq": 0.1136,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1077,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0125,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 23.4
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 81.0,
+      "mix": [
+        {
+          "freq": 0.1067,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0721,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0111,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 19.0
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 49.9,
+      "mix": [
+        {
+          "freq": 0.1821,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3014,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0178,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 50.1
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 85.0,
+      "mix": [
+        {
+          "freq": 0.0909,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0485,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0106,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 15.0
+    }
+  },
+  "cash_6max_25bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.0,
+      "mix": [
+        {
+          "freq": 0.0396,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2681,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0123,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.0
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 76.7,
+      "mix": [
+        {
+          "freq": 0.0671,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1557,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.01,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 23.3
+    },
+    "HJ": {
+      "dominant": "3bb",
+      "fold_pct": 79.5,
+      "mix": [
+        {
+          "freq": 0.0817,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1148,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0082,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 20.5
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 48.9,
+      "mix": [
+        {
+          "freq": 0.0471,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.4463,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0174,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 51.1
+    },
+    "UTG2": {
+      "dominant": "3bb",
+      "fold_pct": 83.2,
+      "mix": [
+        {
+          "freq": 0.08,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0806,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0078,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 16.8
+    }
+  },
+  "cash_6max_50bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.4,
+      "mix": [
+        {
+          "freq": 0.064,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2392,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0129,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.6
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 77.4,
+      "mix": [
+        {
+          "freq": 0.0954,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1192,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0114,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 22.6
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 79.7,
+      "mix": [
+        {
+          "freq": 0.1162,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0769,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0096,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 20.3
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 49.7,
+      "mix": [
+        {
+          "freq": 0.0917,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3953,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0159,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 50.3
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 84.2,
+      "mix": [
+        {
+          "freq": 0.0859,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0625,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0091,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 15.8
+    }
+  },
+  "cash_7max_100bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.9,
+      "mix": [
+        {
+          "freq": 0.0847,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2116,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0151,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.1
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 78.3,
+      "mix": [
+        {
+          "freq": 0.1028,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1009,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0137,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.7
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 81.5,
+      "mix": [
+        {
+          "freq": 0.1109,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0627,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0116,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 18.5
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 51.4,
+      "mix": [
+        {
+          "freq": 0.144,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3234,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0188,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 48.6
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 87.7,
+      "mix": [
+        {
+          "freq": 0.07,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0422,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0104,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 12.3
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 85.7,
+      "mix": [
+        {
+          "freq": 0.085,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0473,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0111,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.3
+    }
+  },
+  "cash_7max_150bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 69.5,
+      "mix": [
+        {
+          "freq": 0.0903,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1992,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0155,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 30.5
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 77.9,
+      "mix": [
+        {
+          "freq": 0.105,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1021,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0135,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 22.1
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 81.6,
+      "mix": [
+        {
+          "freq": 0.1077,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0646,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0121,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 18.4
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 51.2,
+      "mix": [
+        {
+          "freq": 0.163,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3053,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0199,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 48.8
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 88.3,
+      "mix": [
+        {
+          "freq": 0.0658,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0406,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0109,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 11.7
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 85.7,
+      "mix": [
+        {
+          "freq": 0.0864,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0457,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0112,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.3
+    }
+  },
+  "cash_7max_200bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 69.3,
+      "mix": [
+        {
+          "freq": 0.0951,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1959,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0158,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 30.7
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 77.8,
+      "mix": [
+        {
+          "freq": 0.1057,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1026,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0135,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 22.2
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 81.6,
+      "mix": [
+        {
+          "freq": 0.1038,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0683,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0118,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 18.4
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 51.1,
+      "mix": [
+        {
+          "freq": 0.1819,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2878,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0192,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 48.9
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 88.7,
+      "mix": [
+        {
+          "freq": 0.0644,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0383,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0107,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 11.3
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 85.5,
+      "mix": [
+        {
+          "freq": 0.0865,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0474,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0112,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.5
+    }
+  },
+  "cash_7max_25bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.3,
+      "mix": [
+        {
+          "freq": 0.0448,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2578,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0139,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.7
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 78.1,
+      "mix": [
+        {
+          "freq": 0.0705,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.137,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0117,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.9
+    },
+    "HJ": {
+      "dominant": "3bb",
+      "fold_pct": 79.9,
+      "mix": [
+        {
+          "freq": 0.0899,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1022,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0092,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 20.1
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 49.1,
+      "mix": [
+        {
+          "freq": 0.0682,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.4211,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0194,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 50.9
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 86.3,
+      "mix": [
+        {
+          "freq": 0.0701,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0582,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0084,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 13.7
+    },
+    "UTG2": {
+      "dominant": "3bb",
+      "fold_pct": 84.0,
+      "mix": [
+        {
+          "freq": 0.0749,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0759,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.009,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 16.0
+    }
+  },
+  "cash_7max_50bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.9,
+      "mix": [
+        {
+          "freq": 0.07,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2266,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0146,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.1
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 78.3,
+      "mix": [
+        {
+          "freq": 0.1003,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.104,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0128,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.7
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 80.5,
+      "mix": [
+        {
+          "freq": 0.1132,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.071,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0109,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 19.5
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 50.0,
+      "mix": [
+        {
+          "freq": 0.1184,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3637,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.018,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 50.0
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 87.1,
+      "mix": [
+        {
+          "freq": 0.0706,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0491,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0096,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 12.9
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 85.2,
+      "mix": [
+        {
+          "freq": 0.079,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0584,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0103,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.8
+    }
+  },
+  "cash_8max_100bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 70.0,
+      "mix": [
+        {
+          "freq": 0.0916,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.192,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0168,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 30.0
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 78.7,
+      "mix": [
+        {
+          "freq": 0.1031,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0947,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0149,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.3
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 82.1,
+      "mix": [
+        {
+          "freq": 0.1059,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0601,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0126,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 17.9
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 52.3,
+      "mix": [
+        {
+          "freq": 0.1502,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3059,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0209,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 47.7
+    },
+    "UTG": {
+      "dominant": "2bb",
+      "fold_pct": 89.7,
+      "mix": [
+        {
+          "freq": 0.0585,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.034,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0106,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 10.3
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 88.1,
+      "mix": [
+        {
+          "freq": 0.0633,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0443,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0111,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 11.9
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 86.0,
+      "mix": [
+        {
+          "freq": 0.0773,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0511,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0118,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.0
+    }
+  },
+  "cash_8max_150bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 70.0,
+      "mix": [
+        {
+          "freq": 0.1008,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1824,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0166,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 30.0
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 78.5,
+      "mix": [
+        {
+          "freq": 0.1082,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0922,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0145,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.5
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 82.1,
+      "mix": [
+        {
+          "freq": 0.1051,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.061,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.013,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 17.9
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 52.4,
+      "mix": [
+        {
+          "freq": 0.1647,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2906,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.021,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 47.6
+    },
+    "UTG": {
+      "dominant": "2bb",
+      "fold_pct": 90.0,
+      "mix": [
+        {
+          "freq": 0.0539,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.035,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0108,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 10.0
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 88.6,
+      "mix": [
+        {
+          "freq": 0.0633,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.039,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0112,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 11.4
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 86.0,
+      "mix": [
+        {
+          "freq": 0.0802,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0474,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.012,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.0
+    }
+  },
+  "cash_8max_200bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 70.1,
+      "mix": [
+        {
+          "freq": 0.1062,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1763,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0168,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 29.9
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 78.2,
+      "mix": [
+        {
+          "freq": 0.1068,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0967,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0143,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.8
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 82.4,
+      "mix": [
+        {
+          "freq": 0.0996,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0637,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0131,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 17.6
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 51.7,
+      "mix": [
+        {
+          "freq": 0.1795,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2831,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0208,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 48.3
+    },
+    "UTG": {
+      "dominant": "2bb",
+      "fold_pct": 90.1,
+      "mix": [
+        {
+          "freq": 0.0513,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.037,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0105,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 9.9
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 89.1,
+      "mix": [
+        {
+          "freq": 0.058,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.04,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0114,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 10.9
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 86.3,
+      "mix": [
+        {
+          "freq": 0.0789,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0466,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0119,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 13.7
+    }
+  },
+  "cash_8max_25bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 68.9,
+      "mix": [
+        {
+          "freq": 0.0474,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2479,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.016,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.1
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 78.3,
+      "mix": [
+        {
+          "freq": 0.0778,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1261,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0129,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.7
+    },
+    "HJ": {
+      "dominant": "3bb",
+      "fold_pct": 80.5,
+      "mix": [
+        {
+          "freq": 0.0862,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0978,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0105,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 19.5
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 49.7,
+      "mix": [
+        {
+          "freq": 0.081,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.4015,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0209,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 50.3
+    },
+    "UTG": {
+      "dominant": "2bb",
+      "fold_pct": 88.1,
+      "mix": [
+        {
+          "freq": 0.0667,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0438,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0086,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 11.9
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 86.7,
+      "mix": [
+        {
+          "freq": 0.0679,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0557,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0092,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 13.3
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 84.7,
+      "mix": [
+        {
+          "freq": 0.0739,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.069,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.01,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 15.3
+    }
+  },
+  "cash_8max_50bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 70.2,
+      "mix": [
+        {
+          "freq": 0.0777,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2044,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0162,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 29.8
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 78.7,
+      "mix": [
+        {
+          "freq": 0.0986,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1003,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0143,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.3
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 81.3,
+      "mix": [
+        {
+          "freq": 0.1016,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0744,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0114,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 18.7
+    },
+    "SB": {
+      "dominant": "3bb",
+      "fold_pct": 50.4,
+      "mix": [
+        {
+          "freq": 0.124,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3522,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0201,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 49.6
+    },
+    "UTG": {
+      "dominant": "2bb",
+      "fold_pct": 89.1,
+      "mix": [
+        {
+          "freq": 0.0611,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0385,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0097,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 10.9
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 87.4,
+      "mix": [
+        {
+          "freq": 0.0669,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0488,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0102,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 12.6
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 85.6,
+      "mix": [
+        {
+          "freq": 0.0767,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0559,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0114,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 14.4
+    }
+  },
+  "mtt_6max_100bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.0,
+      "mix": [
+        {
+          "freq": 0.0931,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2261,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0205,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.0
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.2,
+      "mix": [
+        {
+          "freq": 0.167,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1466,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0146,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.8
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 67.6,
+      "mix": [
+        {
+          "freq": 0.2401,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0724,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0113,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.4
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.6,
+      "mix": [
+        {
+          "freq": 0.3792,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3442,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0211,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.4
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 74.0,
+      "mix": [
+        {
+          "freq": 0.1923,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0575,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0101,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 26.0
+    }
+  },
+  "mtt_6max_10bb": {
+    "BTN": {
+      "dominant": "jam",
+      "fold_pct": 64.4,
+      "mix": [
+        {
+          "freq": 0.0093,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0152,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.3319,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 35.6
+    },
+    "CO": {
+      "dominant": "jam",
+      "fold_pct": 67.4,
+      "mix": [
+        {
+          "freq": 0.0309,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0139,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.2816,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.6
+    },
+    "HJ": {
+      "dominant": "jam",
+      "fold_pct": 68.4,
+      "mix": [
+        {
+          "freq": 0.1074,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.013,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1953,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.6
+    },
+    "SB": {
+      "dominant": "jam",
+      "fold_pct": 26.0,
+      "mix": [
+        {
+          "freq": 0.0124,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.008,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.7195,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.0
+    },
+    "UTG2": {
+      "dominant": "jam",
+      "fold_pct": 77.1,
+      "mix": [
+        {
+          "freq": 0.0384,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0251,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1651,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 22.9
+    }
+  },
+  "mtt_6max_20bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 65.8,
+      "mix": [
+        {
+          "freq": 0.0527,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1821,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1072,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.2
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1534,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1419,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0334,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 67.6,
+      "mix": [
+        {
+          "freq": 0.2429,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.068,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0129,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.4
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.9,
+      "mix": [
+        {
+          "freq": 0.5043,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0912,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1459,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.1
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 73.6,
+      "mix": [
+        {
+          "freq": 0.191,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0636,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0097,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 26.4
+    }
+  },
+  "mtt_6max_30bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.0,
+      "mix": [
+        {
+          "freq": 0.0633,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2493,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0277,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.0
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.131,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.183,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0148,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 67.6,
+      "mix": [
+        {
+          "freq": 0.2274,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0865,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0103,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.4
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.7,
+      "mix": [
+        {
+          "freq": 0.3788,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3167,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0479,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.3
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 73.9,
+      "mix": [
+        {
+          "freq": 0.1859,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0655,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0091,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 26.1
+    }
+  },
+  "mtt_6max_40bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 65.8,
+      "mix": [
+        {
+          "freq": 0.081,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2371,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0235,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.2
+    },
+    "CO": {
+      "dominant": "3bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1508,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1636,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0143,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 67.6,
+      "mix": [
+        {
+          "freq": 0.2457,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0681,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0107,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.4
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.7,
+      "mix": [
+        {
+          "freq": 0.3618,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3553,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0261,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.3
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 73.6,
+      "mix": [
+        {
+          "freq": 0.1993,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.055,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0094,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 26.4
+    }
+  },
+  "mtt_6max_50bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 65.9,
+      "mix": [
+        {
+          "freq": 0.0829,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2362,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0216,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.1
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1665,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1477,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0144,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 67.5,
+      "mix": [
+        {
+          "freq": 0.2564,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0571,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0111,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.5
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.6,
+      "mix": [
+        {
+          "freq": 0.3809,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3391,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0234,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.4
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 73.8,
+      "mix": [
+        {
+          "freq": 0.1977,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0548,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0094,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 26.2
+    }
+  },
+  "mtt_6max_75bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.1,
+      "mix": [
+        {
+          "freq": 0.0925,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.226,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0207,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 33.9
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1693,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1445,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0148,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 67.6,
+      "mix": [
+        {
+          "freq": 0.2485,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0643,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0112,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.4
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.6,
+      "mix": [
+        {
+          "freq": 0.3797,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3416,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0227,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.4
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 73.8,
+      "mix": [
+        {
+          "freq": 0.1962,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0556,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0099,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 26.2
+    }
+  },
+  "mtt_7max_100bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 65.9,
+      "mix": [
+        {
+          "freq": 0.1049,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2127,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0231,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.1
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1816,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1309,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0161,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 68.5,
+      "mix": [
+        {
+          "freq": 0.2285,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.074,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0124,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.5
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.7,
+      "mix": [
+        {
+          "freq": 0.393,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3263,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0238,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.3
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 79.1,
+      "mix": [
+        {
+          "freq": 0.144,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0544,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0104,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 20.9
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 75.8,
+      "mix": [
+        {
+          "freq": 0.1687,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0622,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0114,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 24.2
+    }
+  },
+  "mtt_7max_10bb": {
+    "BTN": {
+      "dominant": "jam",
+      "fold_pct": 65.1,
+      "mix": [
+        {
+          "freq": 0.0109,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0178,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.3198,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.9
+    },
+    "CO": {
+      "dominant": "jam",
+      "fold_pct": 67.4,
+      "mix": [
+        {
+          "freq": 0.059,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0166,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.2509,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.6
+    },
+    "HJ": {
+      "dominant": "jam",
+      "fold_pct": 70.5,
+      "mix": [
+        {
+          "freq": 0.0895,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0169,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1883,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 29.5
+    },
+    "SB": {
+      "dominant": "jam",
+      "fold_pct": 26.2,
+      "mix": [
+        {
+          "freq": 0.0165,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0108,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.7109,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 73.8
+    },
+    "UTG1": {
+      "dominant": "jam",
+      "fold_pct": 78.9,
+      "mix": [
+        {
+          "freq": 0.0509,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0322,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1276,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.1
+    },
+    "UTG2": {
+      "dominant": "jam",
+      "fold_pct": 78.2,
+      "mix": [
+        {
+          "freq": 0.0361,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0299,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1523,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.8
+    }
+  },
+  "mtt_7max_20bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 65.9,
+      "mix": [
+        {
+          "freq": 0.0591,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1733,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1084,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.1
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1727,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1239,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0324,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 68.3,
+      "mix": [
+        {
+          "freq": 0.2386,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0634,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0147,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.7
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 26.0,
+      "mix": [
+        {
+          "freq": 0.5035,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0923,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.1442,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.0
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 78.8,
+      "mix": [
+        {
+          "freq": 0.1397,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0625,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0099,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.2
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 75.7,
+      "mix": [
+        {
+          "freq": 0.1594,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.072,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0118,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 24.3
+    }
+  },
+  "mtt_7max_30bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.0,
+      "mix": [
+        {
+          "freq": 0.0778,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2298,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0321,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 34.0
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1582,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1542,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0169,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 68.3,
+      "mix": [
+        {
+          "freq": 0.2268,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0781,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0117,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.7
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.8,
+      "mix": [
+        {
+          "freq": 0.409,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2823,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0512,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.2
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 79.0,
+      "mix": [
+        {
+          "freq": 0.1402,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0601,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0099,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.0
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 75.7,
+      "mix": [
+        {
+          "freq": 0.1596,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0731,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0106,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 24.3
+    }
+  },
+  "mtt_7max_40bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.1,
+      "mix": [
+        {
+          "freq": 0.089,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2243,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0262,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 33.9
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1798,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1333,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0162,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 68.2,
+      "mix": [
+        {
+          "freq": 0.2445,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0611,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0121,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.8
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.7,
+      "mix": [
+        {
+          "freq": 0.3813,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3324,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0294,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.3
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 79.0,
+      "mix": [
+        {
+          "freq": 0.1426,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0577,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0098,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.0
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 75.8,
+      "mix": [
+        {
+          "freq": 0.1669,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0642,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.011,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 24.2
+    }
+  },
+  "mtt_7max_50bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.1,
+      "mix": [
+        {
+          "freq": 0.0883,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2263,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0243,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 33.9
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1855,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1275,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0163,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 68.3,
+      "mix": [
+        {
+          "freq": 0.2372,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.068,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0121,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.7
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.7,
+      "mix": [
+        {
+          "freq": 0.3605,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3553,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0271,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.3
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 79.0,
+      "mix": [
+        {
+          "freq": 0.144,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0556,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0099,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 21.0
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 75.7,
+      "mix": [
+        {
+          "freq": 0.1732,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0585,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0111,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 24.3
+    }
+  },
+  "mtt_7max_75bb": {
+    "BTN": {
+      "dominant": "3bb",
+      "fold_pct": 66.1,
+      "mix": [
+        {
+          "freq": 0.1051,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.2099,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0237,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 33.9
+    },
+    "CO": {
+      "dominant": "2bb",
+      "fold_pct": 67.1,
+      "mix": [
+        {
+          "freq": 0.1776,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.1349,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0163,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 32.9
+    },
+    "HJ": {
+      "dominant": "2bb",
+      "fold_pct": 68.4,
+      "mix": [
+        {
+          "freq": 0.2366,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0667,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0126,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 31.6
+    },
+    "SB": {
+      "dominant": "2bb",
+      "fold_pct": 25.6,
+      "mix": [
+        {
+          "freq": 0.379,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.3378,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0271,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 74.4
+    },
+    "UTG1": {
+      "dominant": "2bb",
+      "fold_pct": 79.1,
+      "mix": [
+        {
+          "freq": 0.1451,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0537,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0102,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 20.9
+    },
+    "UTG2": {
+      "dominant": "2bb",
+      "fold_pct": 75.8,
+      "mix": [
+        {
+          "freq": 0.1676,
+          "size": "2bb"
+        },
+        {
+          "freq": 0.0634,
+          "size": "3bb"
+        },
+        {
+          "freq": 0.0113,
+          "size": "jam"
+        }
+      ],
+      "open_pct": 24.2
+    }
+  }
+}

@@ -27,6 +27,7 @@ struct Ctx<'a> {
     eff: f64,  // effective stack (max each player can invest)
     num_pre: usize,
     num_post: usize,
+    allow_limp: bool, // offer the open-limp (only where a post-draw street exists)
 }
 
 /// Build the full solve tree for `spot` using the precomputed `model`. Bucket
@@ -51,6 +52,9 @@ pub fn build_tree(spot: Spot, model: &CardModel) -> Tree {
         eff,
         num_pre: model.pre_prior.len(),
         num_post: model.equity.share.len(),
+        // Open-limping is only non-degenerate when a post-draw betting street
+        // exists to play the limped pot (ADR-0016); gate it to >=50bb.
+        allow_limp: eff >= 50.0,
     };
 
     let mut a = TreeArena::new();
@@ -74,14 +78,75 @@ fn build_opener_open(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId
     let mut inv = invested;
     inv[OPENER] = open_to;
     let after_open = build_bb_vs_open(a, ctx, inv);
+    // Children order is fixed for export: [fold, open, (limp)].
+    let mut children = vec![fold, after_open];
+    if ctx.allow_limp {
+        // Limp = opener just completes to the big blind (matches BB's live blind).
+        let mut linv = invested;
+        linv[OPENER] = BIG_BLIND;
+        children.push(build_bb_vs_limp(a, ctx, linv));
+    }
     a.push(
         sp,
         NodeBody::Decision {
             player: OPENER,
-            children: vec![fold, after_open],
+            children,
         },
         "opener-open",
     )
+}
+
+// ---- limp line (open-limp; only offered with a post-draw street) ----
+
+/// BB facing a limp (both in for 1bb): Check (→ limped pot) or iso-Raise.
+fn build_bb_vs_limp(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [ctx.num_pre, ctx.num_pre];
+    // Check -> betting closes at the limp; play the limped pot (draw + post-draw).
+    let mut children = vec![build_draw(a, ctx, invested)];
+    // Iso-raise over the limp.
+    if let Some(iso_to) = raise_to(ctx, ctx.sizes.iso_to, invested[OPENER]) {
+        let mut inv = invested;
+        inv[BB] = iso_to;
+        children.push(build_opener_vs_iso(a, ctx, inv));
+    }
+    a.push(sp, NodeBody::Decision { player: BB, children }, "bb-vs-limp")
+}
+
+/// Opener (the limper) facing BB's iso-raise: Fold, Call, 3bet.
+fn build_opener_vs_iso(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [ctx.num_pre, ctx.num_pre];
+    let mut children = Vec::new();
+    // Fold -> BB wins.
+    let (o_net, b_net) = fold_nets(ctx, invested, OPENER);
+    children.push(fold_terminal(a, sp, o_net, b_net, "o:fold-viso"));
+    // Call -> draw.
+    let mut call_inv = invested;
+    call_inv[OPENER] = invested[BB];
+    children.push(build_draw(a, ctx, call_inv));
+    // 3bet the iso.
+    if let Some(three_to) = raise_to(ctx, ctx.sizes.iso_3bet_to, invested[BB]) {
+        let mut inv = invested;
+        inv[OPENER] = three_to;
+        children.push(build_bb_vs_iso3bet(a, ctx, inv));
+    }
+    a.push(sp, NodeBody::Decision { player: OPENER, children }, "opener-vs-iso")
+}
+
+/// BB facing the opener's re-raise over the iso: Fold, Call, Jam.
+fn build_bb_vs_iso3bet(a: &mut TreeArena, ctx: &Ctx, invested: [f64; 2]) -> NodeId {
+    let sp = [ctx.num_pre, ctx.num_pre];
+    let mut children = Vec::new();
+    let (o_net, b_net) = fold_nets(ctx, invested, BB);
+    children.push(fold_terminal(a, sp, o_net, b_net, "bb:fold-viso3b"));
+    let mut call_inv = invested;
+    call_inv[BB] = invested[OPENER];
+    children.push(build_draw(a, ctx, call_inv));
+    if ctx.eff > invested[OPENER] + EPS {
+        let mut inv = invested;
+        inv[BB] = ctx.eff;
+        children.push(build_opener_vs_jam(a, ctx, inv));
+    }
+    a.push(sp, NodeBody::Decision { player: BB, children }, "bb-vs-iso3bet")
 }
 
 /// BB facing the open: Fold, Call, 3bet.

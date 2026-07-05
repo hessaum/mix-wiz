@@ -235,6 +235,10 @@ impl<'a> Walker<'a> {
                 let open = self.fx.sizes.open_to.min(self.fx.eff);
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
                 push("open", format!("Open to {:.1}", open), open, children[1], [open, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
+                // Open-limp (offered only with a post-draw street, >=50bb): complete to 1bb.
+                if children.len() > 2 {
+                    push("limp", "Limp".into(), BIG_BLIND, children[2], [BIG_BLIND, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
+                }
             }
             "bb-vs-open" => {
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
@@ -262,6 +266,32 @@ impl<'a> Walker<'a> {
             "opener-vs-jam" => {
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
                 push("call", format!("Call {:.1}", bb_to), bb_to.min(self.fx.eff), children[1], [bb_to.min(self.fx.eff), bb_to], "draw", &mut acts, &mut invs, &mut phases);
+            }
+            // ---- open-limp line (mirrors tree_build's build_bb_vs_limp etc.) ----
+            "bb-vs-limp" => {
+                // Both in for 1bb. Check -> draw, or iso-raise over the limp.
+                push("check", "Check".into(), 0.0, children[0], inv, "draw", &mut acts, &mut invs, &mut phases);
+                if children.len() > 1 {
+                    let iso = self.fx.sizes.iso_to.min(self.fx.eff).max(opener_to);
+                    push("raise", format!("Raise to {:.1}", iso), iso, children[1], [opener_to, iso], "preflop", &mut acts, &mut invs, &mut phases);
+                }
+            }
+            "opener-vs-iso" => {
+                // Limper facing BB's iso-raise: Fold, Call, 3-bet.
+                push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
+                push("call", format!("Call {:.1}", bb_to), bb_to, children[1], [bb_to, bb_to], "draw", &mut acts, &mut invs, &mut phases);
+                if children.len() > 2 {
+                    let to = self.fx.sizes.iso_3bet_to.min(self.fx.eff).max(bb_to);
+                    push("3bet", format!("3-bet to {:.1}", to), to, children[2], [to, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
+                }
+            }
+            "bb-vs-iso3bet" => {
+                // BB facing the limper's re-raise over the iso: Fold, Call, Jam.
+                push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
+                push("call", format!("Call {:.1}", opener_to), opener_to, children[1], [opener_to, opener_to], "draw", &mut acts, &mut invs, &mut phases);
+                if children.len() > 2 {
+                    push("jam", format!("Jam {:.1}", self.fx.eff), self.fx.eff, children[2], [opener_to, self.fx.eff], "preflop", &mut acts, &mut invs, &mut phases);
+                }
             }
             "bb-draw" | "opener-draw" => {
                 let next = if label == "bb-draw" { "draw" } else { "postdraw" };
@@ -350,7 +380,10 @@ pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u
     let ndisp = game.display_classes().len();
     let mut pre_group = vec![0usize; num_pre];
     for p in 0..num_pre {
-        pre_group[p] = game.pre_to_display(p);
+        pre_group[p] = match &model.fine_pre {
+            Some(fp) => game.pre_to_display(fp[p]),
+            None => game.pre_to_display(p),
+        };
     }
     let fx = Fx {
         eff: spot.depth_bb,

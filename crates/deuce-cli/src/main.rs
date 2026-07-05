@@ -9,6 +9,7 @@
 mod export;
 mod fullhand_export;
 mod sixmax_export;
+mod td_limit_export;
 mod variant_export;
 
 use deuce_game::abstraction::PreBucket;
@@ -67,6 +68,7 @@ fn main() {
             args.get(1).map(|s| s.as_str()).unwrap_or("all"),
             parse_iters(args.get(2)),
         ),
+        "solve-td" => solve_td(&args),
         _ => {
             eprintln!("{}", USAGE);
             std::process::exit(1);
@@ -253,10 +255,11 @@ fn fullhand(games: &str, iters: u64) {
     use rayon::prelude::*;
     let outdir = "web/public/ranges";
     std::fs::create_dir_all(outdir).ok();
+    const ALL_FH: [&str; 6] = ["deuce", "a5", "high", "badeucy", "badacey", "archie"];
     let slugs: Vec<&str> = if games == "all" {
-        vec!["deuce", "a5"]
+        ALL_FH.to_vec()
     } else {
-        games.split(',').filter(|s| matches!(*s, "deuce" | "a5")).collect()
+        games.split(',').filter(|s| ALL_FH.contains(s)).collect()
     };
     // deep spots only (post-draw betting needs chips behind: >=50bb)
     let mut spots: Vec<Spot> = all_spots();
@@ -293,13 +296,152 @@ fn fullhand(games: &str, iters: u64) {
             .collect();
         manifest.extend(keys);
     }
-    manifest.sort();
+    // Merge with any existing manifest entries (so solving a subset of games does
+    // not clobber the others' spots).
+    let mpath = format!("{outdir}/fullhand_manifest.json");
+    let mut all: Vec<String> = std::fs::read_to_string(&mpath)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("spots").cloned())
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    all.retain(|k| !manifest.contains(k));
+    all.extend(manifest.iter().cloned());
+    all.sort();
     std::fs::write(
-        format!("{outdir}/fullhand_manifest.json"),
-        serde_json::to_string_pretty(&serde_json::json!({ "iterations": iters, "spots": manifest })).unwrap(),
+        &mpath,
+        serde_json::to_string_pretty(&serde_json::json!({ "iterations": iters, "spots": all })).unwrap(),
     )
     .unwrap();
-    println!("wrote {} full-hand spots + fullhand_manifest.json", manifest.len());
+    println!("wrote {} full-hand spots (+{} merged) -> fullhand_manifest.json", manifest.len(), all.len());
+}
+
+/// Solve the **fixed-limit triple-draw** HU matrix for one game, SEQUENTIALLY
+/// (one spot at a time — bounds RAM; these trees are large). Writes the same
+/// FullHandFile shape the web walker renders.
+/// Usage: deuce solve-td <deuce|a5> [cap=3] [iters=25000] [single-cash-depth]
+fn solve_td(args: &[String]) {
+    let slug = args.get(1).map(|s| s.as_str()).unwrap_or("deuce");
+    let cap: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(3);
+    let iters: u64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(25_000);
+    let only_depth: Option<u32> = args.get(4).and_then(|s| s.parse().ok());
+    let draw_late = 1usize; // (4,1) abstraction: round-1 all draws, late = pat/draw1
+    let game: Box<dyn deuce_game::Game> = match slug {
+        "deuce" => Box::new(deuce_game::SevenLow),
+        "a5" => Box::new(deuce_game::FiveLow),
+        "badugi" => Box::new(deuce_game::Badugi),
+        _ => {
+            eprintln!("solve-td: unknown game '{slug}' (deuce|a5|badugi)");
+            std::process::exit(1);
+        }
+    };
+    std::fs::create_dir_all("ranges").ok();
+    let outdir = "web/public/ranges";
+    std::fs::create_dir_all(outdir).ok();
+
+    // load or build the multi-round TD card model (cached). Badugi uses the
+    // dedicated 4-card builder; the 5-card games use the generic builder.
+    let model_path = format!("ranges/td_{slug}_card_model.json");
+    let model = match CardModel::load(&model_path) {
+        Some(m) if m.transition_post.is_some() => {
+            eprintln!("loaded {model_path}");
+            m
+        }
+        _ => {
+            eprintln!("building {slug} TD card model (one-time, several minutes)...");
+            let m = if slug == "badugi" {
+                deuce_game::build_badugi_model()
+            } else {
+                deuce_game::build_card_model(game.as_ref())
+            };
+            m.save(&model_path).ok();
+            m
+        }
+    };
+
+    // Fixed-limit deep stacks are depth-invariant: the capped raise ladder never
+    // reaches the stack once the stack exceeds the MAX total betting a player can
+    // put in. Per street that's (cap+1) wagers x bet-size; with 2 small-bet (1bb)
+    // and 2 big-bet (2bb) streets that's (cap+1)*(1+1+2+2) = 6*(cap+1) bb. Any
+    // depth >= that bound shares ONE tree (replicate); shorter depths are solved.
+    // Derive the threshold from `cap` so it's correct at ANY raise cap (a fixed
+    // 30 was only safe at cap 3).
+    let deep_bb: u32 = 6 * (cap as u32 + 1) + 2; // +2 margin for the blinds
+    const DEEP_REP: u32 = 100; // canonical depth at which the deep tree is solved
+    // ensure the canonical deep depth is itself deep (it is for any sane cap).
+    let deep_rep = DEEP_REP.max(deep_bb);
+    let depth_list: Vec<(Format, u32)> = if let Some(d) = only_depth {
+        vec![(Format::Cash, d)]
+    } else {
+        CASH_DEPTHS.iter().map(|&d| (Format::Cash, d))
+            .chain(MTT_DEPTHS.iter().map(|&d| (Format::Mtt, d)))
+            .collect()
+    };
+    let mut cache: std::collections::HashMap<(String, u32), serde_json::Value> = std::collections::HashMap::new();
+    // Parallel cache for the pruned step-through walker file (same deep-stack dedup).
+    let mut wcache: std::collections::HashMap<(String, u32), serde_json::Value> = std::collections::HashMap::new();
+    // Min cumulative node reach to keep a betting/draw subtree in the walker export.
+    // Tuned to keep walker files small (~MB) while leaving the GTO main lines walkable.
+    const TD_WALK_PRUNE: f64 = 0.004;
+    let mut manifest: Vec<String> = Vec::new();
+    for (fmt, d) in depth_list {
+        let deep = d >= deep_bb;
+        let rep = if deep { deep_rep } else { d };
+        let ck = (fmt.slug().to_string(), rep);
+        let t = std::time::Instant::now();
+        let (val, solved) = if let Some(v) = cache.get(&ck) {
+            (v.clone(), false)
+        } else {
+            let v = td_limit_export::export_triple_draw_summary(
+                game.as_ref(), Spot::new(fmt, rep), &model, iters, cap, draw_late,
+            );
+            cache.insert(ck.clone(), v.clone());
+            (v, true)
+        };
+        let mut out = val;
+        out["depth_bb"] = serde_json::json!(d);
+        let key = format!("td_{slug}_{}_{}bb", fmt.slug(), d);
+        let json = serde_json::to_string(&out).unwrap();
+        std::fs::write(format!("{outdir}/{key}.json"), &json).unwrap();
+        eprintln!(
+            "  {key}: {:.1} KB, ε {} mbb  ({})",
+            json.len() as f64 / 1024.0,
+            out.get("exploitability_mbb").cloned().unwrap_or_default(),
+            if solved { format!("solved {:.0}s", t.elapsed().as_secs_f64()) } else { "replicated (deep)".into() },
+        );
+        manifest.push(key);
+
+        // Pruned step-through walker (same FullHandFile shape the HU walker renders).
+        let wval = if let Some(v) = wcache.get(&ck) {
+            v.clone()
+        } else {
+            let f = td_limit_export::export_triple_draw_limit(
+                game.as_ref(), Spot::new(fmt, rep), &model, iters, cap, draw_late, TD_WALK_PRUNE,
+            );
+            let v = serde_json::to_value(&f).unwrap();
+            wcache.insert(ck.clone(), v.clone());
+            v
+        };
+        let mut wout = wval;
+        wout["depth_bb"] = serde_json::json!(d);
+        let wkey = format!("tdwalk_{slug}_{}_{}bb", fmt.slug(), d);
+        let wjson = serde_json::to_string(&wout).unwrap();
+        std::fs::write(format!("{outdir}/{wkey}.json"), &wjson).unwrap();
+        eprintln!("    {wkey}: {:.1} KB walker", wjson.len() as f64 / 1024.0);
+    }
+    // append to a TD manifest (merge with any existing other-game entries).
+    let mpath = format!("{outdir}/td_manifest.json");
+    let mut all: Vec<String> = std::fs::read_to_string(&mpath)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("spots").cloned())
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    all.retain(|k| !manifest.contains(k));
+    all.extend(manifest.iter().cloned());
+    all.sort();
+    std::fs::write(&mpath, serde_json::to_string_pretty(&serde_json::json!({ "spots": all, "cap": cap })).unwrap()).ok();
+    eprintln!("wrote {} TD spots (cap {cap}) + td_manifest.json", manifest.len());
 }
 
 /// Precompute, per game and per display class, example "worst playable" holdings:
@@ -316,6 +458,10 @@ fn class_examples(outdir: &str) {
     const KEEP: usize = 90; // weakest kept per class per chunk (>= 50 final, room for rank-dedup)
     const TAKE: usize = 50; // worst-N example hands per class
     let mut out: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+    // Parallel structure grouping each class's examples by the draw they favor,
+    // so the draw-solution UI can show "these holdings draw N". Same hands as
+    // `out`, keyed game -> class -> draw-count -> [hands].
+    let mut out_draws: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
     for slug in games {
         let t = std::time::Instant::now();
         let game = mp_game_by_slug(slug);
@@ -343,6 +489,7 @@ fn class_examples(outdir: &str) {
             .collect();
         // merge per class, keep 5 weakest deduped by rank pattern
         let mut by_class = serde_json::Map::new();
+        let mut by_class_draws = serde_json::Map::new();
         for (d, (cslug, _)) in disp.iter().enumerate() {
             let mut merged: Vec<(u32, [u8; 5], [Card; 5])> = Vec::new();
             for part in &partials {
@@ -351,22 +498,38 @@ fn class_examples(outdir: &str) {
             merged.sort_by_key(|x| x.0);
             let mut seen: std::collections::HashSet<[u8; 5]> = std::collections::HashSet::new();
             let mut examples: Vec<String> = Vec::new();
+            // group the selected examples by the draw they myopically favor
+            let mut draws: std::collections::BTreeMap<usize, Vec<String>> =
+                std::collections::BTreeMap::new();
             for (_, rk, h) in &merged {
                 if examples.len() >= TAKE {
                     break;
                 }
                 if seen.insert(*rk) {
-                    examples.push(h.iter().map(|c| format!("{c}")).collect::<Vec<_>>().join(" "));
+                    let s = h.iter().map(|c| format!("{c}")).collect::<Vec<_>>().join(" ");
+                    let fd = deuce_game::favored_draw(g, *h);
+                    draws.entry(fd).or_default().push(s.clone());
+                    examples.push(s);
                 }
             }
             by_class.insert(cslug.clone(), serde_json::json!(examples));
+            let dmap: serde_json::Map<String, serde_json::Value> = draws
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), serde_json::json!(v)))
+                .collect();
+            by_class_draws.insert(cslug.clone(), serde_json::Value::Object(dmap));
         }
         out.insert(slug.to_string(), serde_json::Value::Object(by_class));
+        out_draws.insert(slug.to_string(), serde_json::Value::Object(by_class_draws));
         eprintln!("{slug}: {nd} classes [{:.1}s]", t.elapsed().as_secs_f64());
     }
     let path = format!("{outdir}/class_examples.json");
     std::fs::write(&path, serde_json::to_string(&out).unwrap()).expect("write class examples");
     println!("wrote {path}");
+    let dpath = format!("{outdir}/class_examples_draws.json");
+    std::fs::write(&dpath, serde_json::to_string(&out_draws).unwrap())
+        .expect("write class example draws");
+    println!("wrote {dpath}");
 }
 
 /// Deterministic per-variant seed offset (so each variant's MC stream differs).

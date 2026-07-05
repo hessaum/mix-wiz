@@ -41,24 +41,34 @@ export function RangeStrip({ range, spot }: Props) {
         {actions.map((a) => {
           const pct = wsum > 0 ? (100 * (totals[a.key] ?? 0)) / wsum : 0;
           return (
-            <span className="legend-item" key={a.key}>
+            <span
+              className="strip-sum-chip"
+              key={a.key}
+              title={`${a.label} — ${pct.toFixed(1)}% of all dealt hands`}
+            >
               <span className="swatch" style={{ background: a.color }} />
-              {a.label} <b>{pct.toFixed(1)}%</b> of range
+              {a.label} <b>{pct.toFixed(1)}%</b>
             </span>
           );
         })}
+        <span className="strip-sum-note">of range</span>
       </div>
       <div className="range-strip">
         {range.classes.map((ci) => {
           const w = (range.class_weights[ci.slug] ?? 0) * 100;
           if (w <= 0) return null;
           const f = table[ci.slug] ?? {};
+          const mix = actions
+            .map((a) => [a.label, (f[a.key] ?? 0) * 100] as const)
+            .filter(([, p]) => p > 0.05)
+            .map(([label, p]) => `${label} ${p.toFixed(1)}%`)
+            .join(" · ");
           return (
             <div
               className="strip-col"
               key={ci.slug}
               style={{ flex: 1 }}
-              title={`${ci.label} — ${w.toFixed(1)}% of hands`}
+              title={`${ci.label} — ${w.toFixed(1)}% of hands\n${mix}`}
             >
               <div className="strip-stack">
                 {actions.map((a) => {
@@ -75,7 +85,7 @@ export function RangeStrip({ range, spot }: Props) {
           );
         })}
       </div>
-      <div className="muted small">
+      <div className="strip-caption muted small">
         Each class is an evenly-spaced column (fill = its action mix); the % under each label is how
         often that class is dealt.
       </div>

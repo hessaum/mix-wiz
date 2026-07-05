@@ -8,9 +8,21 @@ export interface ClassInfo {
   label: string;
 }
 
+/** One refined sub-bucket of a display class: holdings that favor a given draw
+ * count, with their own solved draw-action mix and within-class population. */
+export interface DrawSubBucket {
+  draw: number; // favored draw count (0..=3)
+  weight: number; // population fraction within the display class
+  strat: Record<string, number>; // pat/draw1/draw2/draw3 mix
+}
+export type SubTable = Record<string, DrawSubBucket[]>;
+
 export interface DrawSolution {
   oop: ClassTable;
   ip: ClassTable;
+  // Refined per-favored-draw sub-buckets (absent for the legacy 2-7 path).
+  oop_sub?: SubTable;
+  ip_sub?: SubTable;
 }
 
 export interface RangeFile {
@@ -27,6 +39,9 @@ export interface RangeFile {
     rfi: ClassTable;
     bb_3bet: ClassTable;
     opener_vs_3bet: ClassTable;
+    // Open-limp line (present only at depths with a post-draw street, >=50bb).
+    bb_vs_limp?: ClassTable;
+    opener_vs_iso?: ClassTable;
   };
   draws: DrawSolution;
 }
@@ -39,10 +54,10 @@ export interface EquityResearch {
 
 // Draw-action render order + colors (pat -> draw1 -> draw2 -> draw3).
 export const DRAW_ACTIONS: { key: string; label: string; color: string }[] = [
-  { key: "pat", label: "Pat", color: "#27c093" },
-  { key: "draw1", label: "Draw 1", color: "#3d8bfd" },
-  { key: "draw2", label: "Draw 2", color: "#c79a3d" },
-  { key: "draw3", label: "Draw 3", color: "#b5546a" },
+  { key: "pat", label: "Pat", color: "#22c993" },
+  { key: "draw1", label: "Draw 1", color: "#4f8ff7" },
+  { key: "draw2", label: "Draw 2", color: "#f0b13f" },
+  { key: "draw3", label: "Draw 3", color: "#c95f80" },
 ];
 
 export const OPP_DRAW_LABELS: Record<string, string> = {
@@ -74,31 +89,64 @@ export interface Manifest {
 }
 
 export type Format = "cash" | "mtt";
-export type SpotKey = "rfi" | "bb_3bet" | "opener_vs_3bet";
+export type SpotKey = "rfi" | "bb_3bet" | "opener_vs_3bet" | "bb_vs_limp" | "opener_vs_iso";
 
 export const SPOT_LABELS: Record<SpotKey, string> = {
   rfi: "Opening (RFI)",
   bb_3bet: "BB 3-bet vs open",
   opener_vs_3bet: "Opener vs 3-bet",
+  bb_vs_limp: "BB vs limp",
+  opener_vs_iso: "Limper vs iso-raise",
 };
+
+// Shared solver action palette (docs/ui-redesign-spec.md) — the industry
+// convention used by GTO Wizard et al.: red raises (deeper as aggression
+// escalates), green call/passive, blue fold. Dark text (#0b0f16) on all fills.
+export const ACTION_PALETTE = {
+  raise: "#ef6a5e",
+  fourbet: "#de5245",
+  allin: "#c03a2f",
+  call: "#53b56f",
+  fold: "#5b8fd9",
+} as const;
 
 // Action render order (aggressive -> passive -> fold) and colors per spot.
 export const SPOT_ACTIONS: Record<SpotKey, { key: string; label: string; color: string }[]> = {
   rfi: [
-    { key: "open", label: "Open", color: "#27c093" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "open", label: "Open", color: ACTION_PALETTE.raise },
+    { key: "limp", label: "Limp", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
   bb_3bet: [
-    { key: "3bet", label: "3-bet", color: "#27c093" },
-    { key: "call", label: "Call", color: "#3d8bfd" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "3bet", label: "3-bet", color: ACTION_PALETTE.raise },
+    { key: "call", label: "Call", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
   opener_vs_3bet: [
-    { key: "4bet", label: "4-bet", color: "#27c093" },
-    { key: "call", label: "Call", color: "#3d8bfd" },
-    { key: "fold", label: "Fold", color: "#3a4255" },
+    { key: "4bet", label: "4-bet", color: ACTION_PALETTE.fourbet },
+    { key: "call", label: "Call", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
+  ],
+  // Reacting to an open-limp: BB iso-raises or checks behind.
+  bb_vs_limp: [
+    { key: "raise", label: "Iso-raise", color: ACTION_PALETTE.raise },
+    { key: "check", label: "Check", color: ACTION_PALETTE.call },
+  ],
+  // The limper facing BB's iso-raise.
+  opener_vs_iso: [
+    { key: "3bet", label: "3-bet", color: ACTION_PALETTE.raise },
+    { key: "call", label: "Call", color: ACTION_PALETTE.call },
+    { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
   ],
 };
+
+/** Spots available for a loaded HU range file: the limp spots appear only when the
+ * file carries limp data (depths >=50bb). */
+export function spotsFor(range: RangeFile | null): SpotKey[] {
+  const base: SpotKey[] = ["rfi", "bb_3bet", "opener_vs_3bet"];
+  const hasLimp = !!range && !!range.ranges.bb_vs_limp && Object.keys(range.ranges.bb_vs_limp).length > 0;
+  return hasLimp ? [...base, "bb_vs_limp", "opener_vs_iso"] : base;
+}
 
 const base = import.meta.env.BASE_URL || "/";
 
@@ -147,10 +195,38 @@ export async function loadManifest(): Promise<Manifest> {
   return res.json();
 }
 
+// Display purification: snap dominated sub-threshold actions to 0 and renormalize,
+// removing the few-percent MCCFR/abstraction noise floor on near-pure spots (e.g.
+// a pat-10 "folding" 2% from the SB unopened). Genuine mixes (>=3%) are preserved.
+export const PURIFY_THRESHOLD = 0.03;
+export function purifyRow(
+  row: Record<string, number>,
+  thresh = PURIFY_THRESHOLD
+): Record<string, number> {
+  const sum = Object.values(row).reduce((a, v) => a + (v >= thresh ? v : 0), 0);
+  if (sum <= 0) return { ...row };
+  const out: Record<string, number> = {};
+  for (const k of Object.keys(row)) out[k] = row[k] >= thresh ? row[k] / sum : 0;
+  return out;
+}
+function purifyTable(t?: ClassTable) {
+  if (!t) return;
+  for (const slug of Object.keys(t)) t[slug] = purifyRow(t[slug]);
+}
+
 export async function loadSpot(prefix: string, format: Format, depth: number): Promise<RangeFile> {
   const res = await fetch(`${base}ranges/${prefix}${format}_${depth}bb.json`);
   if (!res.ok) throw new Error(`failed to load ${prefix}${format} ${depth}bb`);
-  return res.json();
+  const rf: RangeFile = await res.json();
+  // purify all action mixes shown/scored in the HU views
+  purifyTable(rf.ranges?.rfi);
+  purifyTable(rf.ranges?.bb_3bet);
+  purifyTable(rf.ranges?.opener_vs_3bet);
+  purifyTable(rf.ranges?.bb_vs_limp);
+  purifyTable(rf.ranges?.opener_vs_iso);
+  purifyTable(rf.draws?.oop);
+  purifyTable(rf.draws?.ip);
+  return rf;
 }
 
 // class_examples.json: per game -> per display-class -> up to 5 example "worst
@@ -163,6 +239,22 @@ export async function loadClassExamples(): Promise<ClassExamples> {
   if (!res.ok) throw new Error("failed to load class examples");
   _classExamples = await res.json();
   return _classExamples!;
+}
+
+// class_examples_draws.json: per game -> class -> favored-draw count (as string)
+// -> example holdings that favor that draw. Used to split a class's holdings in
+// the draw-solution view. Absent => fall back to the flat class_examples list.
+export type ClassExampleDraws = Record<string, Record<string, Record<string, string[]>>>;
+let _classExampleDraws: ClassExampleDraws | null = null;
+export async function loadClassExampleDraws(): Promise<ClassExampleDraws> {
+  if (_classExampleDraws) return _classExampleDraws;
+  const res = await fetch(`${base}ranges/class_examples_draws.json`);
+  if (!res.ok) {
+    _classExampleDraws = {};
+    return _classExampleDraws;
+  }
+  _classExampleDraws = await res.json();
+  return _classExampleDraws!;
 }
 
 // ---- full-hand trainer (2-7 / A-5): preflop -> draw -> post-draw tree + EVs ----
@@ -201,9 +293,72 @@ export async function loadFullHandManifest(): Promise<FullHandManifest | null> {
   const res = await fetch(`${base}ranges/fullhand_manifest.json`);
   return res.ok ? res.json() : null;
 }
+/** Purify a raw strategy array (snap sub-threshold actions to 0, renormalize). */
+function purifyArr(a: number[], thresh = PURIFY_THRESHOLD): number[] {
+  const sum = a.reduce((s, v) => s + (v >= thresh ? v : 0), 0);
+  if (sum <= 0) return a.slice();
+  return a.map((v) => (v >= thresh ? v / sum : 0));
+}
 export async function loadFullHand(game: string, format: Format, depth: number): Promise<FullHandFile | null> {
   const res = await fetch(`${base}ranges/fullhand_${game}_${format}_${depth}bb.json`);
+  if (!res.ok) return null;
+  const f: FullHandFile = await res.json();
+  for (const id of Object.keys(f.nodes)) {
+    const n = f.nodes[id];
+    if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+  }
+  return f;
+}
+
+// ---- fixed-limit triple draw (compact street summaries) ----
+export interface TdStreet {
+  key: string; // preflop | draw1_oop | bet1_oop | bet1_vs | ...
+  space: "pre" | "post";
+  actions: string[];
+  rows: Record<string, Record<string, number>>; // classSlug -> action -> freq
+}
+export interface TdSummary {
+  game: string;
+  format: string;
+  depth_bb: number;
+  iterations: number;
+  cap: number;
+  late_draws: number;
+  exploitability_mbb: number;
+  opener_ev_bb: number;
+  pre_classes: { slug: string; label: string }[];
+  streets: TdStreet[];
+}
+export interface TdManifest {
+  spots: string[];
+  cap: number;
+}
+export async function loadTdManifest(): Promise<TdManifest | null> {
+  const res = await fetch(`${base}ranges/td_manifest.json`);
   return res.ok ? res.json() : null;
+}
+export async function loadTd(game: string, format: Format, depth: number): Promise<TdSummary | null> {
+  const res = await fetch(`${base}ranges/td_${game}_${format}_${depth}bb.json`);
+  if (!res.ok) return null;
+  const f: TdSummary = await res.json();
+  // purify the noise floor on each street's action mixes
+  for (const s of f.streets) {
+    for (const slug of Object.keys(s.rows)) s.rows[slug] = purifyRow(s.rows[slug]);
+  }
+  return f;
+}
+// The pruned step-through walker for fixed-limit triple draw — same FullHandFile
+// shape the heads-up full-hand walker renders (preflop -> draw1 -> bet -> draw2 ->
+// bet -> draw3 -> bet -> showdown). Rare deep lines are pruned server-side.
+export async function loadTdWalk(game: string, format: Format, depth: number): Promise<FullHandFile | null> {
+  const res = await fetch(`${base}ranges/tdwalk_${game}_${format}_${depth}bb.json`);
+  if (!res.ok) return null;
+  const f: FullHandFile = await res.json();
+  for (const id of Object.keys(f.nodes)) {
+    const n = f.nodes[id];
+    if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+  }
+  return f;
 }
 
 /// Probe which variants have data present.
@@ -270,12 +425,52 @@ export interface SixMaxFile {
 // GTO-Wizard action palette: fold = cool blue, call/check = sage green,
 // raise = warm salmon, all-in/jam = deep brick red.
 export const KIND_COLOR: Record<string, string> = {
-  raise: "#E9967A",
-  allin: "#A3483B",
-  call: "#8FBC8B",
-  check: "#8FBC8B",
-  fold: "#6DA2C0",
+  raise: "#ef6a5e",
+  allin: "#c03a2f",
+  call: "#53b56f",
+  check: "#53b56f",
+  fold: "#5b8fd9",
+  // draw-count actions — distinct solver-style palette (made -> most speculative),
+  // matching DRAW_ACTIONS so draws are colored the same everywhere.
+  pat: "#22c993",
+  draw1: "#4f8ff7",
+  draw2: "#f0b13f",
+  draw3: "#c95f80",
 };
+
+// Human-readable made-hand tier labels for each game's post-draw buckets (index
+// order matches the solver's post_bucket), so the post-draw view shows real hands
+// ("7-low", "smooth 8", ...) instead of "tier 1/2/3". Mirrors the Rust labels.
+const ARCHIE_POST = (() => {
+  const LOW = ["wheel", "6-low", "no low"];
+  const HIGH = ["straight+", "trips", "two pair", "pair 66+", "no high"];
+  return LOW.flatMap((l) => HIGH.map((h) => `${l} / ${h}`));
+})();
+const splitPost = (low: string[]) => {
+  const BAD = ["badugi (≤7)", "badugi (8+)", "3-card", "no badugi"];
+  return low.flatMap((l) => BAD.map((b) => `${l} / ${b}`));
+};
+export const POST_LABELS: Record<string, string[]> = {
+  deuce: ["wheel (7-5-4-3-2)", "7-low", "smooth 8", "rough 8 (8-7)", "9-low", "10-low", "jack-high", "queen+ high", "one pair", "two pair or worse"],
+  a5: ["wheel (5-low)", "6-low", "7-low", "8-low", "9-low", "10-low", "jack-high", "queen+ high", "one pair", "two pair+"],
+  high: ["straight flush / royal", "quads", "full house", "flush", "straight", "trips", "two pair", "high pair (JJ+)", "low pair", "high card"],
+  archie: ARCHIE_POST,
+  badeucy: splitPost(["7-low", "8-low", "9-low", "10-low", "J+ / pair"]),
+  badacey: splitPost(["6-low", "7-low", "8-low", "9-low", "10+ / pair"]),
+  badugi: ["badugi ≤5", "badugi 6", "badugi 7", "badugi 8", "badugi 9", "badugi 10+", "3-card", "2-card", "1-card"],
+};
+/** Map a post-draw tier index to its real made-hand label for `game` (falls back
+ * to the data's stored label, e.g. "tier 3", when no mapping exists). */
+export function postTierLabel(game: string | undefined, i: number, fallback: string): string {
+  return (game ? POST_LABELS[game]?.[i] : undefined) ?? fallback;
+}
+/** Re-label a post_classes array with real made-hand labels for `game`. */
+export function relabelPostClasses<T extends { slug: string; label: string }>(
+  game: string | undefined,
+  classes: T[]
+): T[] {
+  return classes.map((c, i) => ({ ...c, label: postTierLabel(game, i, c.label) }));
+}
 export function actionLabel(a: TreeAction): string {
   switch (a.kind) {
     case "fold": return "Fold";
@@ -358,21 +553,21 @@ export function openPhrase(file: SixMaxFile, pos: string): string {
 }
 
 export const FOURBET_ACTIONS = [
-  { key: "4bet", label: "4-bet", color: "#27c093" },
-  { key: "call", label: "Call", color: "#3d8bfd" },
-  { key: "fold", label: "Fold", color: "#3a4255" },
+  { key: "4bet", label: "4-bet", color: ACTION_PALETTE.fourbet },
+  { key: "call", label: "Call", color: ACTION_PALETTE.call },
+  { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
 ];
 export interface SixMaxManifest {
   spots: string[]; // e.g. ["cash_100bb", "mtt_40bb", ...]
 }
 export const RFI_ACTIONS = [
-  { key: "open", label: "Open", color: "#27c093" },
-  { key: "fold", label: "Fold", color: "#3a4255" },
+  { key: "open", label: "Open", color: ACTION_PALETTE.raise },
+  { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
 ];
 export const RESPONSE_ACTIONS = [
-  { key: "3bet", label: "3-bet", color: "#27c093" },
-  { key: "call", label: "Call", color: "#3d8bfd" },
-  { key: "fold", label: "Fold", color: "#3a4255" },
+  { key: "3bet", label: "3-bet", color: ACTION_PALETTE.raise },
+  { key: "call", label: "Call", color: ACTION_PALETTE.call },
+  { key: "fold", label: "Fold", color: ACTION_PALETTE.fold },
 ];
 
 export async function loadSixMaxManifest(): Promise<SixMaxManifest | null> {
@@ -383,7 +578,16 @@ export async function loadSixMaxManifest(): Promise<SixMaxManifest | null> {
 export async function loadSixMax(spot: string): Promise<SixMaxFile> {
   const res = await fetch(`${base}ranges/sixmax_${spot}.json`);
   if (!res.ok) throw new Error(`failed to load multiplayer ${spot}`);
-  return res.json();
+  const f: SixMaxFile = await res.json();
+  // The range files don't carry their own game slug — derive it from the spot key (e.g.
+  // "a5_7max_mtt_30bb" → "a5") so the view can look up per-game class examples (gameEx[ci.slug]).
+  if (!f.game) f.game = parseMpSpot(spot)?.game ?? spot.split("_")[0];
+  // purify every position/matchup action mix (drives the multiway view + trainer)
+  for (const group of [f.rfi, f.vs_open, f.vs_3bet]) {
+    if (!group) continue;
+    for (const key of Object.keys(group)) purifyTable(group[key]);
+  }
+  return f;
 }
 
 // A parsed multiplayer spot key, e.g. "deuce_7max_cash_100bb".
@@ -407,6 +611,7 @@ export const MP_GAME_LABEL: Record<string, string> = {
   badeucy: "Badeucy",
   badacey: "Badacey",
   archie: "Archie 66",
+  badugi: "Badugi",
 };
 
 // ---- card-removal-aware snow solves (deuce-humc, real-card MCCFR) ----
