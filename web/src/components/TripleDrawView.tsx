@@ -1,12 +1,12 @@
 import type { TdSummary, TdStreet } from "../lib/ranges";
-import { KIND_COLOR, postTierLabel } from "../lib/ranges";
+import { KIND_COLOR, ACTION_PALETTE, postTierLabel } from "../lib/ranges";
 
 interface Props {
   summary: TdSummary;
 }
 
 export const actColor = (a: string): string =>
-  KIND_COLOR[a] ?? (a === "bet" || a === "open" ? "#E9967A" : "#8595ad");
+  KIND_COLOR[a] ?? (a === "bet" || a === "open" ? ACTION_PALETTE.raise : "var(--text-faint)");
 
 export const ACT_LABEL: Record<string, string> = {
   fold: "Fold", call: "Call", raise: "Raise", check: "Check", bet: "Bet",
@@ -40,16 +40,24 @@ function rowLabel(street: TdStreet, slug: string, s: TdSummary): string {
 function StreetBlock({ street, summary }: { street: TdStreet; summary: TdSummary }) {
   const slugs = Object.keys(street.rows);
   if (!slugs.length) return null;
+  const label = STREET_LABEL[street.key] ?? street.key;
+  const [main, ...rest] = label.split("—").map((s) => s.trim());
+  const sub = rest.join(" — ");
   return (
-    <div className="td-street">
-      <h3 className="td-street-title">{STREET_LABEL[street.key] ?? street.key}</h3>
-      <div className="legend td-legend">
-        {street.actions.map((a) => (
-          <span className="legend-item" key={a}>
-            <span className="swatch" style={{ background: actColor(a) }} />
-            {ACT_LABEL[a] ?? a}
-          </span>
-        ))}
+    <section className="td-street">
+      <div className="td-street-head">
+        <h3 className="td-street-title">
+          {main}
+          {sub && <span className="td-street-sub">{sub}</span>}
+        </h3>
+        <div className="legend td-legend">
+          {street.actions.map((a) => (
+            <span className="legend-item" key={a}>
+              <span className="swatch" style={{ background: actColor(a) }} />
+              {ACT_LABEL[a] ?? a}
+            </span>
+          ))}
+        </div>
       </div>
       <div className="rows">
         {slugs.map((slug) => {
@@ -79,18 +87,25 @@ function StreetBlock({ street, summary }: { street: TdStreet; summary: TdSummary
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }
 
 export function TripleDrawView({ summary }: Props) {
   return (
     <div className="td-view">
-      <p className="muted small">
-        Fixed-limit triple draw, heads-up, {summary.format.toUpperCase()} {summary.depth_bb}bb.
+      <p className="muted small td-intro">
+        Fixed-limit triple draw, heads-up, {summary.format.toUpperCase()}{" "}
+        <span className="td-num">{summary.depth_bb}bb</span>.
         Small bets pre-draw &amp; after draw 1; <strong>big bets after draws 2 &amp; 3</strong>;
-        capped at {summary.cap} raises/street. Solved to {summary.exploitability_mbb} mbb
-        (opener EV {summary.opener_ev_bb >= 0 ? "+" : ""}{summary.opener_ev_bb} bb).
+        capped at <span className="td-num">{summary.cap}</span> raises/street. Solved to{" "}
+        <span className="td-num">{summary.exploitability_mbb} mbb</span>
+        {" "}(opener EV{" "}
+        <span className="td-num">
+          {summary.opener_ev_bb >= 0 ? "+" : ""}
+          {summary.opener_ev_bb} bb
+        </span>
+        ).
         {summary.late_draws < 2 && (
           <> Abstraction note: later draws (2 &amp; 3) are pat-only here, so those draw
           decisions aren't shown — the betting streets after them are full.</>

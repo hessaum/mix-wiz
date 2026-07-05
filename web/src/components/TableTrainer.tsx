@@ -8,9 +8,10 @@ interface Props {
 }
 
 const SUIT_SYM = ["♣", "♦", "♥", "♠"];
-// Suit index 0=c,1=d,2=h,3=s — colors come from CSS vars so the 2-/4-color deck
-// toggle (.deck-2color on the app root) recolors every card display at once.
-const SUIT_CLR = ["var(--suit-c)", "var(--suit-d)", "var(--suit-h)", "var(--suit-s)"];
+// Suit index 0=c,1=d,2=h,3=s. Hole-card ink comes from the .tt-card.suit-N
+// classes (trainer.css), derived from the --suit-* tokens so the 2-/4-color
+// deck toggle recolors every card at once and black suits stay legible on the
+// near-white card face.
 
 // GTO-Wizard action palette (warm raises, sage call, blue fold, brick all-in).
 const ACT_CLR: Record<string, string> = {
@@ -505,7 +506,7 @@ export function TableTrainer({ file }: Props) {
                   {isHero && (
                     <div className="tt-hole">
                       {sortCardsDesc(hand).map((c) => (
-                        <span key={c} className="tt-card" style={{ color: SUIT_CLR[suitOf(c)] }}>
+                        <span key={c} className={`tt-card suit-${suitOf(c)}`}>
                           {cardLabel(c)[0]}
                           {SUIT_SYM[suitOf(c)]}
                         </span>

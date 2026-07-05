@@ -54,10 +54,10 @@ export interface EquityResearch {
 
 // Draw-action render order + colors (pat -> draw1 -> draw2 -> draw3).
 export const DRAW_ACTIONS: { key: string; label: string; color: string }[] = [
-  { key: "pat", label: "Pat", color: "#27c093" },
-  { key: "draw1", label: "Draw 1", color: "#3d8bfd" },
-  { key: "draw2", label: "Draw 2", color: "#c79a3d" },
-  { key: "draw3", label: "Draw 3", color: "#b5546a" },
+  { key: "pat", label: "Pat", color: "#22c993" },
+  { key: "draw1", label: "Draw 1", color: "#4f8ff7" },
+  { key: "draw2", label: "Draw 2", color: "#f0b13f" },
+  { key: "draw3", label: "Draw 3", color: "#c95f80" },
 ];
 
 export const OPP_DRAW_LABELS: Record<string, string> = {
@@ -99,15 +99,15 @@ export const SPOT_LABELS: Record<SpotKey, string> = {
   opener_vs_iso: "Limper vs iso-raise",
 };
 
-// Shared GTO-Wizard action palette — matches the 6/7/8-max view (SixMaxView):
-// warm salmon raises, deeper salmon 4-bet, brick all-in, sage call/passive,
-// cool blue-grey fold.
+// Shared solver action palette (docs/ui-redesign-spec.md) — the industry
+// convention used by GTO Wizard et al.: red raises (deeper as aggression
+// escalates), green call/passive, blue fold. Dark text (#0b0f16) on all fills.
 export const ACTION_PALETTE = {
-  raise: "#E9967A",
-  fourbet: "#DA886E",
-  allin: "#A3483B",
-  call: "#8FBC8B",
-  fold: "#6DA2C0",
+  raise: "#ef6a5e",
+  fourbet: "#de5245",
+  allin: "#c03a2f",
+  call: "#53b56f",
+  fold: "#5b8fd9",
 } as const;
 
 // Action render order (aggressive -> passive -> fold) and colors per spot.
@@ -425,17 +425,17 @@ export interface SixMaxFile {
 // GTO-Wizard action palette: fold = cool blue, call/check = sage green,
 // raise = warm salmon, all-in/jam = deep brick red.
 export const KIND_COLOR: Record<string, string> = {
-  raise: "#E9967A",
-  allin: "#A3483B",
-  call: "#8FBC8B",
-  check: "#8FBC8B",
-  fold: "#6DA2C0",
+  raise: "#ef6a5e",
+  allin: "#c03a2f",
+  call: "#53b56f",
+  check: "#53b56f",
+  fold: "#5b8fd9",
   // draw-count actions — distinct solver-style palette (made -> most speculative),
   // matching DRAW_ACTIONS so draws are colored the same everywhere.
-  pat: "#27c093",
-  draw1: "#3d8bfd",
-  draw2: "#c79a3d",
-  draw3: "#b5546a",
+  pat: "#22c993",
+  draw1: "#4f8ff7",
+  draw2: "#f0b13f",
+  draw3: "#c95f80",
 };
 
 // Human-readable made-hand tier labels for each game's post-draw buckets (index

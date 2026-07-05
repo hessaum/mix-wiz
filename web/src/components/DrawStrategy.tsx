@@ -102,7 +102,11 @@ function DrawTable({
                         Holdings grouped by the draw each favors (by hand shape):
                       </div>
                       {groups.map(([draw, hands]) => (
-                        <div className="ds-sub" key={draw}>
+                        <div
+                          className="ds-sub"
+                          key={draw}
+                          style={{ borderLeftColor: DRAW_ACTIONS[draw]?.color }}
+                        >
                           <div className="ds-sub-head">
                             <span className="ds-sub-label" style={{ color: DRAW_ACTIONS[draw]?.color }}>
                               {drawName(draw)}

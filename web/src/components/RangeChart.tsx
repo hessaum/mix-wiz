@@ -57,7 +57,7 @@ export function RangeChart({ range, spot, game }: Props) {
           </span>
         ))}
       </div>
-      <div className="muted small" style={{ margin: "2px 0 8px" }}>
+      <div className="rc-hint muted small">
         Click a class to see its worst playable hands and the actions it takes.
       </div>
       <div className="rows">
@@ -75,7 +75,10 @@ export function RangeChart({ range, spot, game }: Props) {
                 title={playable ? "Click to see worst playable hands" : "Folds — no playable hands"}
               >
                 <div className="row-label">
-                  {playable && <span className="rc-caret">{isOpen ? "▾" : "▸"}</span>} {ci.label}
+                  <span className="rc-caret" aria-hidden="true">
+                    {playable ? (isOpen ? "▾" : "▸") : ""}
+                  </span>
+                  <span className="rc-name">{ci.label}</span>
                 </div>
                 <div className="bar">
                   {actions.map((a) => {
@@ -99,9 +102,16 @@ export function RangeChart({ range, spot, game }: Props) {
                 <div className="rc-expand">
                   <div className="rc-acts">
                     {nonFold.map((a) => (
-                      <span className="rc-act-chip" key={a.key} style={{ borderColor: a.color }}>
+                      <span
+                        className="rc-act-chip"
+                        key={a.key}
+                        style={{
+                          borderColor: `color-mix(in srgb, ${a.color} 50%, transparent)`,
+                          background: `color-mix(in srgb, ${a.color} 10%, transparent)`,
+                        }}
+                      >
                         <span className="swatch" style={{ background: a.color }} /> {a.label}{" "}
-                        {((freqs[a.key] ?? 0) * 100).toFixed(0)}%
+                        <b>{((freqs[a.key] ?? 0) * 100).toFixed(0)}%</b>
                       </span>
                     ))}
                   </div>

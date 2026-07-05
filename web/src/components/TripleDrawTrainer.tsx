@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import type { TdSummary, ClassExamples } from "../lib/ranges";
 import { loadClassExamples, postTierLabel } from "../lib/ranges";
 import { parseHand, rankOf, suitOf } from "../lib/cards";
@@ -155,18 +156,24 @@ export function TripleDrawTrainer({ summary }: Props) {
   return (
     <div className="quiz td-trainer">
       <div className="quiz-head">
-        <div>
-          <div className="muted">
-            {summary.game.toUpperCase()} · {summary.format.toUpperCase()} {summary.depth_bb}bb · fixed-limit
+        <div className="quiz-meta">
+          <div className="quiz-title">
+            {summary.game.toUpperCase()} <span className="muted">· {summary.format.toUpperCase()} {summary.depth_bb}bb · fixed-limit</span>
           </div>
           <div className="muted small">
             Pick the GTO action for this hand on this street. Score = GTO frequency of your choice. Keys 1–
             {actions.length}, Space = next.
           </div>
         </div>
-        <div className="score">
-          {rounds > 0 ? `${((score / rounds) * 100).toFixed(0)}%` : "—"}
-          <span className="muted small"> over {rounds}</span>
+        <div className="quiz-hud">
+          <div className="hud-chip">
+            <span className="hud-label">Score</span>
+            <span className="hud-value">{rounds > 0 ? `${((score / rounds) * 100).toFixed(0)}%` : "—"}</span>
+          </div>
+          <div className="hud-chip plain">
+            <span className="hud-label">Hands</span>
+            <span className="hud-value">{rounds}</span>
+          </div>
         </div>
       </div>
 
@@ -191,7 +198,7 @@ export function TripleDrawTrainer({ summary }: Props) {
             className={`action-btn ${revealed && picked === a ? "picked" : ""} ${
               revealed && a === best.k ? "best" : ""
             }`}
-            style={{ borderColor: actColor(a) }}
+            style={{ ["--ac"]: actColor(a) } as CSSProperties}
             onClick={() => doPick(a)}
             disabled={revealed}
           >

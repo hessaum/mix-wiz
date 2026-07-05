@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { FullHandFile, FhAction } from "../lib/ranges";
-import { relabelPostClasses } from "../lib/ranges";
+import { relabelPostClasses, ACTION_PALETTE, KIND_COLOR } from "../lib/ranges";
 
 interface Props {
   file: FullHandFile;
@@ -20,33 +20,33 @@ const PHASE_LABEL: Record<string, string> = {
   bet2: "Betting · after draw 2 (big bet)",
   bet3: "Betting · after draw 3 (big bet)",
 };
-// color per action kind — GTO-Wizard palette, matching the 6/7/8-max view
-// (salmon raises, deeper salmon 4-bet, brick all-in, sage call/check, blue-grey
-// fold); draw is a discard-count action with no preflop equivalent.
+// color per action kind — the shared solver action palette from lib/ranges.ts
+// (red raises deepening with aggression, green call/check, blue fold); draw is
+// a discard-count action with no preflop equivalent.
 const KIND_CLR: Record<string, string> = {
-  fold: "#6DA2C0",
-  check: "#8FBC8B",
-  call: "#8FBC8B",
-  open: "#E9967A",
-  limp: "#8FBC8B",
-  "3bet": "#E9967A",
-  "4bet": "#DA886E",
-  bet: "#E9967A",
-  raise: "#E9967A",
-  jam: "#A3483B",
-  draw: "#9b8cff",
+  fold: ACTION_PALETTE.fold,
+  check: ACTION_PALETTE.call,
+  call: ACTION_PALETTE.call,
+  open: ACTION_PALETTE.raise,
+  limp: ACTION_PALETTE.call,
+  "3bet": ACTION_PALETTE.raise,
+  "4bet": ACTION_PALETTE.fourbet,
+  bet: ACTION_PALETTE.raise,
+  raise: ACTION_PALETTE.raise,
+  jam: ACTION_PALETTE.allin,
+  draw: KIND_COLOR.draw1,
 };
 // draw options share kind "draw"; color each by its count so the frequencies are
-// distinct (matches the 6/7/8-max + draw-solution palette).
+// distinct (matches KIND_COLOR / DRAW_ACTIONS so draws look the same everywhere).
 const DRAW_BY_LABEL: Record<string, string> = {
-  Pat: "#27c093",
-  "Draw 1": "#3d8bfd",
-  "Draw 2": "#c79a3d",
-  "Draw 3": "#b5546a",
+  Pat: KIND_COLOR.pat,
+  "Draw 1": KIND_COLOR.draw1,
+  "Draw 2": KIND_COLOR.draw2,
+  "Draw 3": KIND_COLOR.draw3,
 };
 function actColor(kind: string, label: string): string {
   if (kind === "draw") return DRAW_BY_LABEL[label] ?? KIND_CLR.draw;
-  return KIND_CLR[kind] ?? "#888";
+  return KIND_CLR[kind] ?? "var(--text-faint)";
 }
 
 export function FullHandWalker({ file }: Props) {
@@ -78,15 +78,18 @@ export function FullHandWalker({ file }: Props) {
   const back = () => path.length > 1 && setPath(path.slice(0, -1));
   const restart = () => setPath([file.root]);
 
+  const curSide = cur.player === 0 ? "ip" : cur.player === 1 ? "oop" : "end";
+
   // population-ish: which action does GTO take most across classes? (header tint)
   return (
     <div className="fh">
       <div className="fh-head">
-        <div>
-          <div className="muted">
-            {file.game.toUpperCase()} · {file.format.toUpperCase()} {file.depth_bb}bb · full hand
+        <div className="fh-head-meta">
+          <div className="fh-title">
+            {file.game.toUpperCase()} · {file.format.toUpperCase()}{" "}
+            <span className="fh-num">{file.depth_bb}bb</span> · full hand
           </div>
-          <div className="muted small">
+          <div className="fh-sub">
             Walk the hand: click an action to advance the line. Each cell shows the GTO frequency and
             its EV (bb) for that hand class.
           </div>
@@ -101,86 +104,129 @@ export function FullHandWalker({ file }: Props) {
         </div>
       </div>
 
-      {/* line so far */}
-      <div className="fh-line">
-        {line.length === 0 && <span className="muted small">Start of hand — opener to act.</span>}
+      {/* line so far — connected step chips; the live chip is the current node */}
+      <div className="fh-line" role="list" aria-label="Betting line so far">
+        <span className="fh-step start" role="listitem" title="Start of hand — opener to act">
+          Start
+        </span>
         {line.map((s, i) => (
-          <span key={i} className={`fh-step ${s.player === 0 ? "ip" : "oop"}`}>
+          <span
+            key={i}
+            role="listitem"
+            className={`fh-step done ${s.player === 0 ? "ip" : "oop"}`}
+            title={PHASE_LABEL[s.phase] ?? s.phase}
+          >
             <b>{s.player === 0 ? "IP" : "OOP"}</b> {s.label}
           </span>
         ))}
-      </div>
-
-      {/* current node */}
-      <div className="fh-node">
-        <span className={`fh-badge ${cur.player === 0 ? "ip" : cur.player === 1 ? "oop" : ""}`}>
+        <span
+          role="listitem"
+          aria-current="step"
+          className={`fh-step live ${curSide}`}
+          title={isTerminal ? "Hand complete" : `${PLAYER(cur.player)} to act`}
+        >
+          {!isTerminal && <b>{cur.player === 0 ? "IP" : "OOP"}</b>}
           {PHASE_LABEL[cur.phase] ?? cur.phase}
         </span>
-        {!isTerminal && <span className="muted"> · {PLAYER(cur.player)} to act</span>}
-        <span className="muted"> · pot {cur.pot_bb.toFixed(1)} bb</span>
+      </div>
+
+      {/* current node status */}
+      <div className="fh-node">
+        <span className={`fh-badge ${curSide === "end" ? "" : curSide}`}>
+          {PHASE_LABEL[cur.phase] ?? cur.phase}
+        </span>
+        {!isTerminal && <span className="fh-to-act">{PLAYER(cur.player)} to act</span>}
+        <span className="fh-pot" title="Current pot size">
+          pot <b className="fh-num">{cur.pot_bb.toFixed(1)}</b> bb
+        </span>
       </div>
 
       {isTerminal ? (
-        <div className="fh-terminal muted">
-          Hand complete (pot {cur.pot_bb.toFixed(1)} bb). Use Back or Restart to explore another line.
+        <div className="fh-terminal" role="status">
+          <div className="fh-terminal-title">Hand complete</div>
+          <div className="fh-terminal-pot">
+            <span className="fh-terminal-pot-label">final pot</span>
+            <b className="fh-num">{cur.pot_bb.toFixed(1)}</b>
+            <span className="fh-terminal-pot-unit">bb</span>
+          </div>
+          <p className="fh-terminal-note">Use Back or Restart to explore another line.</p>
         </div>
       ) : (
-        <table className="fh-table">
-          <thead>
-            <tr>
-              <th>{cur.space === "post" ? "Made hand" : "Hand class"}</th>
-              {cur.actions.map((a, ai) => (
-                <th key={ai}>
-                  <button
-                    className="fh-act"
-                    style={{ borderColor: actColor(a.kind, a.label) }}
-                    onClick={() => take(a)}
-                    title="Take this action / advance the line"
-                  >
-                    {a.label}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {classes.map((c, ci) => {
-              const strat = cur.strategy[ci] ?? [];
-              const ev = cur.ev[ci] ?? [];
-              // skip classes that never reach here (all-zero strategy)
-              const reaches = strat.some((x) => x > 0.005);
-              if (!reaches) return null;
-              return (
-                <tr key={c.slug}>
-                  <td className="fh-cls" title={c.label}>
-                    {c.label}
-                  </td>
-                  {cur.actions.map((a, ai) => {
-                    const f = (strat[ai] ?? 0) * 100;
-                    const e = ev[ai] ?? 0;
-                    return (
-                      <td key={ai} className="fh-cell">
-                        <div
-                          className="fh-freq"
-                          style={{
-                            opacity: f > 0.5 ? 1 : 0.25,
-                            color: f >= 0.5 ? actColor(a.kind, a.label) : undefined,
-                          }}
+        <div className="fh-table-wrap">
+          <table className="fh-table">
+            <thead>
+              <tr>
+                <th className="fh-th-cls">{cur.space === "post" ? "Made hand" : "Hand class"}</th>
+                {cur.actions.map((a, ai) => {
+                  const clr = actColor(a.kind, a.label);
+                  return (
+                    <th
+                      key={ai}
+                      className="fh-th-act"
+                      style={{ background: `color-mix(in srgb, ${clr} 7%, transparent)` }}
+                    >
+                      <button
+                        className="fh-act"
+                        style={{
+                          color: clr,
+                          borderColor: `color-mix(in srgb, ${clr} 55%, transparent)`,
+                          background: `color-mix(in srgb, ${clr} 12%, transparent)`,
+                        }}
+                        onClick={() => take(a)}
+                        title="Take this action / advance the line"
+                      >
+                        {a.label}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {classes.map((c, ci) => {
+                const strat = cur.strategy[ci] ?? [];
+                const ev = cur.ev[ci] ?? [];
+                // skip classes that never reach here (all-zero strategy)
+                const reaches = strat.some((x) => x > 0.005);
+                if (!reaches) return null;
+                return (
+                  <tr key={c.slug}>
+                    <td className="fh-cls" title={c.label}>
+                      {c.label}
+                    </td>
+                    {cur.actions.map((a, ai) => {
+                      const f = (strat[ai] ?? 0) * 100;
+                      const e = ev[ai] ?? 0;
+                      const on = f >= 0.5;
+                      const clr = actColor(a.kind, a.label);
+                      return (
+                        <td
+                          key={ai}
+                          className="fh-cell"
+                          style={
+                            on
+                              ? {
+                                  background: `color-mix(in srgb, ${clr} ${(4 + f * 0.18).toFixed(0)}%, transparent)`,
+                                }
+                              : undefined
+                          }
                         >
-                          {f >= 0.5 ? `${f.toFixed(0)}%` : "·"}
-                        </div>
-                        <div className={`fh-ev ${e >= 0 ? "pos" : "neg"}`}>
-                          {e >= 0 ? "+" : ""}
-                          {e.toFixed(2)}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                          <div className={`fh-freq${on ? "" : " off"}`} style={on ? { color: clr } : undefined}>
+                            {on ? `${f.toFixed(0)}%` : "·"}
+                          </div>
+                          <div className={`fh-ev ${e >= 0 ? "pos" : "neg"}${on ? "" : " dim"}`}>
+                            {e >= 0 ? "+" : ""}
+                            {e.toFixed(2)}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

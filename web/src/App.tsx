@@ -48,6 +48,12 @@ import {
   type Variant,
 } from "./lib/ranges";
 import "./App.css";
+// Surface styles (owned by their surface components — see docs/ui-redesign-spec.md).
+// Imported here once so load order is deterministic: shell first, surfaces after.
+import "./components/solutions.css";
+import "./components/multiway.css";
+import "./components/walker.css";
+import "./components/trainer.css";
 
 type Tab = "strategy" | "draws" | "equity" | "trainer";
 type TableMode = "hu" | "sixmax" | "snow" | "triple";
@@ -55,11 +61,28 @@ type TableMode = "hu" | "sixmax" | "snow" | "triple";
 // Primary navigation: the four solution families. Each is a distinct solver,
 // but they share one consistent control ribbon + context bar below the nav.
 const MODES: { key: TableMode; label: string; sub: string; title: string }[] = [
-  { key: "hu", label: "Heads-up", sub: "Single draw", title: "Heads-up single-draw — CFR+ with a post-draw betting round" },
-  { key: "sixmax", label: "6/7/8-max", sub: "Preflop GTO", title: "Multiway preflop GTO — MCCFR betting solve with an equity leaf" },
+  { key: "hu", label: "Heads-Up", sub: "Single draw", title: "Heads-up single-draw — CFR+ with a post-draw betting round" },
+  { key: "sixmax", label: "Multiway", sub: "6–8 max preflop", title: "Multiway preflop GTO — MCCFR betting solve with an equity leaf" },
   { key: "snow", label: "Snow", sub: "Real-card", title: "Card-removal-aware snowing — real-card MCCFR" },
   { key: "triple", label: "Triple Draw", sub: "Fixed-limit", title: "Fixed-limit Triple Draw (heads-up)" },
 ];
+
+// Shareable deep-links: #/hu/<tab>, #/multiway, #/snow, #/triple.
+const MODE_HASH: Record<TableMode, string> = { hu: "hu", sixmax: "multiway", snow: "snow", triple: "triple" };
+const HASH_MODE: Record<string, TableMode> = { hu: "hu", multiway: "sixmax", sixmax: "sixmax", snow: "snow", triple: "triple" };
+const TAB_KEYS: Tab[] = ["strategy", "draws", "equity", "trainer"];
+function parseHash(): { mode?: TableMode; tab?: Tab; sub?: string } {
+  const m = /^#\/([a-z]+)(?:\/([a-z]+))?(?:\/([a-z]+))?/.exec(window.location.hash);
+  if (!m) return {};
+  const mode = HASH_MODE[m[1]];
+  return {
+    mode,
+    tab: TAB_KEYS.includes(m[2] as Tab) ? (m[2] as Tab) : undefined,
+    // triple-draw sub-view rides the 2nd segment (#/triple/walk); the hu
+    // trainer sub-mode rides the 3rd (#/hu/trainer/full).
+    sub: mode === "triple" ? m[2] : m[3],
+  };
+}
 
 export default function App() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -69,12 +92,39 @@ export default function App() {
   const [format, setFormat] = useState<Format>("cash");
   const [depth, setDepth] = useState<number>(100);
   const [spot, setSpot] = useState<SpotKey>("rfi");
-  const [tab, setTab] = useState<Tab>("strategy");
+  const [tab, setTab] = useState<Tab>(() => parseHash().tab ?? "strategy");
   const [range, setRange] = useState<RangeFile | null>(null);
-  const [trainerMode, setTrainerMode] = useState<"preflop" | "fullhand">("preflop");
+  const [trainerMode, setTrainerMode] = useState<"preflop" | "fullhand">(() =>
+    parseHash().sub === "full" ? "fullhand" : "preflop"
+  );
+  const [tdView, setTdView] = useState<"summary" | "walk" | "trainer">(() => {
+    const s = parseHash();
+    return s.mode === "triple" && (s.sub === "walk" || s.sub === "trainer") ? s.sub : "summary";
+  });
   const [fullHand, setFullHand] = useState<FullHandFile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tableMode, setTableMode] = useState<TableMode>("hu");
+  const [tableMode, setTableMode] = useState<TableMode>(() => parseHash().mode ?? "hu");
+  // Keep the URL hash in sync (shareable spot links; also used by UI verification).
+  useEffect(() => {
+    const h =
+      tableMode === "hu"
+        ? `#/hu/${tab}${tab === "trainer" && trainerMode === "fullhand" ? "/full" : ""}`
+        : tableMode === "triple"
+          ? `#/triple${tdView === "summary" ? "" : `/${tdView}`}`
+          : `#/${MODE_HASH[tableMode]}`;
+    if (window.location.hash !== h) window.history.replaceState(null, "", h);
+  }, [tableMode, tab, trainerMode, tdView]);
+  useEffect(() => {
+    const onHash = () => {
+      const { mode, tab: t, sub } = parseHash();
+      if (mode) setTableMode(mode);
+      if (t) setTab(t);
+      if (mode === "triple" && (sub === "summary" || sub === "walk" || sub === "trainer")) setTdView(sub);
+      if (mode === "hu" && t === "trainer") setTrainerMode(sub === "full" ? "fullhand" : "preflop");
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   // Card deck coloring: 4-color (default) or 2-color, persisted across sessions.
   const [deck4, setDeck4] = useState<boolean>(() => {
     try {
@@ -109,7 +159,6 @@ export default function App() {
   const [tdDepth, setTdDepth] = useState<number>(100);
   const [tdSummary, setTdSummary] = useState<TdSummary | null>(null);
   const [tdWalk, setTdWalk] = useState<FullHandFile | null>(null);
-  const [tdView, setTdView] = useState<"summary" | "walk" | "trainer">("summary");
 
   useEffect(() => {
     loadManifest().then(setManifest).catch((e) => setError(String(e)));
@@ -287,45 +336,48 @@ export default function App() {
   return (
     <div className={deck4 ? "app" : "app deck-2color"}>
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">♠</span>
-          <div className="brand-text">
-            <h1>
-              Mix<span>Wiz</span>
-            </h1>
-            <p className="tagline">Mixed-game GTO trainer · CFR+ / MCCFR solved</p>
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">♠</span>
+            <div className="brand-text">
+              <h1>
+                Mix<span>Wiz</span>
+              </h1>
+              <p className="tagline">Draw-poker GTO</p>
+            </div>
           </div>
-        </div>
-        <div className="seg-toggle small deck-toggle" title="Card deck coloring">
-          <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
-            4-color
-          </button>
-          <button className={!deck4 ? "on" : ""} onClick={() => setDeck4(false)}>
-            2-color
-          </button>
+          <nav className="mode-nav" aria-label="Solution type">
+            {MODES.map((m) => {
+              const off =
+                (m.key === "sixmax" && !sixManifest) ||
+                (m.key === "snow" && !humcManifest) ||
+                (m.key === "triple" && !tdGames.length);
+              return (
+                <button
+                  key={m.key}
+                  className={tableMode === m.key ? "on" : ""}
+                  onClick={() => setTableMode(m.key)}
+                  disabled={off}
+                  title={m.title}
+                >
+                  <span className="mn-label">{m.label}</span>
+                  <span className="mn-sub">{m.sub}</span>
+                </button>
+              );
+            })}
+          </nav>
+          <div className="seg-toggle small deck-toggle" title="Card deck coloring">
+            <button className={deck4 ? "on" : ""} onClick={() => setDeck4(true)}>
+              4-color
+            </button>
+            <button className={!deck4 ? "on" : ""} onClick={() => setDeck4(false)}>
+              2-color
+            </button>
+          </div>
         </div>
       </header>
 
-      <nav className="mode-nav" aria-label="Solution type">
-        {MODES.map((m) => {
-          const off =
-            (m.key === "sixmax" && !sixManifest) ||
-            (m.key === "snow" && !humcManifest) ||
-            (m.key === "triple" && !tdGames.length);
-          return (
-            <button
-              key={m.key}
-              className={tableMode === m.key ? "on" : ""}
-              onClick={() => setTableMode(m.key)}
-              disabled={off}
-              title={m.title}
-            >
-              <span className="mn-label">{m.label}</span>
-              <span className="mn-sub">{m.sub}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <div className="page">
 
       {error && <div className="error">Could not load ranges: {error}</div>}
 
@@ -692,6 +744,7 @@ export default function App() {
           equity leaf for now.
         </p>
       </footer>
+      </div>
     </div>
   );
 }
