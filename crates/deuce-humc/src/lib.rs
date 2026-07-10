@@ -486,11 +486,29 @@ impl BucketTables {
                             if nn == 0 { 0 } else { binom[nn - 1][k] + binom[nn - 1][k - 1] };
                     }
                 }
-                return BucketTables {
+                let t = BucketTables {
                     binom,
                     pre_table: pre,
                     post_table: post,
                 };
+                // The cache files carry no version/params header, so a length
+                // check alone would happily serve buckets from an OLD game
+                // definition (silently corrupting every solve). Spot-check the
+                // content against the CURRENT `pre_bucket`/`post_bucket` on a
+                // deterministic sample of hands; any mismatch forces a rebuild.
+                let hands = deuce_game::all_hands();
+                let valid = (0..hands.len()).step_by(9973).all(|i| {
+                    let h = hands[i];
+                    let cx = colex5_idx(h, &t.binom);
+                    t.pre_table[cx] == game.pre_bucket(h) as u8
+                        && t.post_table[cx] == game.post_bucket(h) as u8
+                });
+                if valid {
+                    return t;
+                }
+                eprintln!(
+                    "warning: stale {slug} bucket cache in {dir} (game definition changed); rebuilding"
+                );
             }
         }
         let t = BucketTables::build_for(game);
@@ -790,10 +808,14 @@ impl<'a> Solver<'a> {
         &self.tree
     }
 
-    /// Average-regret upper bound on the **abstract-game** exploitability, in mbb.
-    /// CFR's folk bound: exploitability ≤ (Σ_I maxₐ R⁺(I,a)) / (2T). This is
-    /// bias-free (computed from the stored cumulative regrets, no Monte-Carlo) and
-    /// provably → 0, certifying convergence to the Nash of the abstracted game.
+    /// Average-regret convergence figure for the **abstract-game** exploitability,
+    /// in mbb. With alternating updates each player is the updater for `T_i = t/2`
+    /// iterations and its regrets are accumulated unweighted, so the folk bound is
+    /// exploitability = NashConv/2 ≤ (S₀/T₀ + S₁/T₁)/2 = (S₀+S₁)/t = sum/t
+    /// (the previous `/2t` normalization understated it by ×2). Because the
+    /// stored regrets are MCCFR *samples*, this is the sampled folk bound — it
+    /// matches the deterministic bound in expectation and → 0 as the solver
+    /// converges, but it is an estimate, not an a-priori guarantee.
     pub fn regret_bound_mbb(&self) -> f64 {
         if self.t == 0 {
             return f64::INFINITY;
@@ -817,7 +839,7 @@ impl<'a> Solver<'a> {
                 sum += mx;
             }
         }
-        (sum / self.t as f64 / 2.0) * 1000.0
+        (sum / self.t as f64) * 1000.0
     }
 
     pub fn num_actions(&self, id: usize) -> usize {

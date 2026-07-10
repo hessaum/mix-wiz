@@ -16,7 +16,9 @@ maximum (ace-high straight flush). `LowballRank` is a packed `u32` where smaller
 - **Pre-draw solve buckets (13):** `Pat7, Pat8 smooth/rough, Pat9 smooth/rough, PatTen,
   Draw1To7/8/9/Rough, Draw2 Strong/Weak, Draw3Plus`. The smooth/rough split (does the made hand
   contain the card just below its top) is the strategically decisive axis. These 13 are
-  aggregated (prior-weighted) to **11 display classes** for the trainer.
+  aggregated (reach-weighted — each bucket by its probability of actually arriving at the node
+  under the solved profile) to **11 display classes** for the 2-7 trainer; the variant and 6-max
+  summaries still aggregate prior-weighted (a documented follow-up).
 - **Post-draw buckets (10):** made-strength bins (`wheel, 7-low, smooth/rough 8, 9, 10, jack-high,
   queen+ high, one pair, two-pair-or-worse`).
 
@@ -55,18 +57,24 @@ shows the plateau:
 
 | iters | Nash gap (mbb) | opener EV |
 |------:|---------------:|----------:|
-| 500 | 11.12 | +0.3619 |
-| 2,000 | 0.94 | +0.3612 |
-| 8,000 | 0.071 | +0.3612 |
-| 30,000 | 0.012 | +0.3612 |
-| 120,000 | 0.003 | +0.3612 |
-| 400,000 | 0.0007 | +0.3612 |
+| 500 | 25.13 | +0.3571 |
+| 2,000 | 3.25 | +0.3585 |
+| 8,000 | 0.41 | +0.3583 |
+| 30,000 | 0.047 | +0.3582 |
+| 120,000 | 0.0037 | +0.3582 |
+| 400,000 | 0.0004 | +0.3582 |
+
+(Regenerated after the metrics audit — the earlier table predated the colex-index fix, ADR-0013.)
 
 The gap drives to ~0 and plateaus while EV is stable: the CFR+ average strategy is the **exact
 equilibrium of the abstracted game** — the lowest achievable BB loss within Nash. Every exported
-spot is solved into this floor (≤0.02 mbb). The *abstraction* error (deterministic-discard within a
-draw count, coarse buckets, dropped card removal, single post-draw street) is a separate, disclosed
-quantity that this Nash gap does not capture.
+spot carries its own certificate (`exploitability_mbb` in the JSON): most shipped spots are
+≤0.02 mbb, worst case 0.07 mbb at the deepest stacks (see per-file values; the deeper the tree,
+the more iterations the fixed budget must stretch across). This ε certifies the **raw average
+mix** of the abstracted game; the web display purifies rows (< threshold snapped to 0), so the
+exporter also re-certifies that purified profile (`purified_exploitability_mbb`). The
+*abstraction* error (deterministic-discard within a draw count, coarse buckets, dropped card
+removal, single post-draw street) is a separate, disclosed quantity that neither gap captures.
 
 ## 6. Equity research (`deuce-game::analysis`)
 

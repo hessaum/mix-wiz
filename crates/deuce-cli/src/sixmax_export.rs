@@ -36,6 +36,11 @@ pub struct TreeNode {
     /// For a `post` node, classIndex follows `post_classes` (made-hand tiers); for a
     /// pre node it follows `classes`. actionIndex follows `actions`.
     pub strategy: Vec<Vec<f64>>,
+    /// Class indices whose row in `strategy` is a uniform FALLBACK, not solver
+    /// output (no sub-bucket infoset of that class was ever visited at this node).
+    /// UIs should render these as "no data", not as a solved flat mix.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub unvisited: Vec<usize>,
     /// True for post-draw betting nodes (strategy keyed by made-hand tier, not the
     /// pre-draw class). Default false = preflop / draw-decision node.
     #[serde(default)]
@@ -98,20 +103,24 @@ fn round3(x: f64) -> f64 {
 
 /// Compact per-class strategy matrix `[classIndex][actionIndex]` for a node,
 /// prior-weighted within each display class (mirrors `aggregate_node` but flat).
+/// Also returns the indices of classes whose row is a uniform FALLBACK (no
+/// sub-bucket infoset visited) rather than solver output, so callers can mark
+/// them instead of passing fabricated rows off as solved strategy.
 fn aggregate_node_compact(
     game: &dyn Game,
     solver: &SixMaxSolver,
     prior: &[f64],
     history: u128,
     nactions: usize,
-) -> Vec<Vec<f64>> {
+) -> (Vec<Vec<f64>>, Vec<usize>) {
     let ndisp = game.display_classes().len();
     let mut groups: Vec<Vec<usize>> = vec![Vec::new(); ndisp];
     for b in 0..game.num_pre() {
         groups[game.pre_to_display(b)].push(b);
     }
     let mut out = Vec::with_capacity(ndisp);
-    for subs in &groups {
+    let mut unvisited = Vec::new();
+    for (ci, subs) in groups.iter().enumerate() {
         let wsum: f64 = subs.iter().map(|&b| prior[b]).sum();
         let mut row = vec![0.0; nactions];
         let mut contributed = false;
@@ -130,8 +139,9 @@ fn aggregate_node_compact(
         }
         // A class with reach weight but no visited sub-bucket infoset would leave an
         // all-zero (invalid) distribution; emit uniform so every row is a valid
-        // probability distribution that sums to 1.
+        // probability distribution that sums to 1 — and RECORD it as unvisited.
         if !contributed || row.iter().sum::<f64>() <= 0.0 {
+            unvisited.push(ci);
             let u = round3(1.0 / nactions as f64);
             row = vec![u; nactions];
             // fix rounding drift so it sums to exactly 1.
@@ -142,23 +152,30 @@ fn aggregate_node_compact(
         }
         out.push(row);
     }
-    out
+    (out, unvisited)
 }
 
 /// Compact strategy for a post-draw betting node: one row per made-hand tier
-/// (post-bucket), `row[b][action] = avg_strategy(history, b)[action]`.
+/// (post-bucket), `row[b][action] = avg_strategy(history, b)[action]`. Unvisited
+/// tiers get a uniform fallback row and are reported in the second return value
+/// (previously they were silently emitted as invalid all-zero rows).
 fn post_node_compact(
     solver: &SixMaxSolver,
     history: u128,
     num_post: usize,
     nactions: usize,
-) -> Vec<Vec<f64>> {
-    (0..num_post)
+) -> (Vec<Vec<f64>>, Vec<usize>) {
+    let mut unvisited = Vec::new();
+    let rows = (0..num_post)
         .map(|b| match solver.avg_strategy(history, b as u8) {
             Some(s) => (0..nactions).map(|a| round3(s.get(a).copied().unwrap_or(0.0))).collect(),
-            None => vec![0.0; nactions],
+            None => {
+                unvisited.push(b);
+                vec![round3(1.0 / nactions as f64); nactions]
+            }
         })
-        .collect()
+        .collect();
+    (rows, unvisited)
 }
 
 /// Size-collapsed `{<raise_key>, call, fold}` summary for a node, computed directly
@@ -178,7 +195,7 @@ fn collapse_history(
     if na == 0 {
         return None;
     }
-    let mat = aggregate_node_compact(game, solver, prior, history, na);
+    let (mat, _unvisited) = aggregate_node_compact(game, solver, prior, history, na);
     let mut out: ClassTable = BTreeMap::new();
     for (ci, (slug, _)) in disp.iter().enumerate() {
         let row = &mat[ci];
@@ -251,7 +268,7 @@ pub fn export_sixmax(
             }
             m
         } else {
-            let mat = aggregate_node_compact(game, &solver, &prior, history, na);
+            let (mat, _unvisited) = aggregate_node_compact(game, &solver, &prior, history, na);
             (0..na)
                 .map(|a| {
                     let mut acc = 0.0;
@@ -267,7 +284,7 @@ pub fn export_sixmax(
     for node in enumerate_pruned(&cfg, THR_PRE, THR_POST, &mix) {
         let is_post = node.stage == "post";
         let na = node.actions.len();
-        let strategy = if is_post {
+        let (strategy, unvisited) = if is_post {
             post_node_compact(&solver, node.history, num_post, na)
         } else {
             aggregate_node_compact(game, &solver, &prior, node.history, na)
@@ -283,7 +300,14 @@ pub fn export_sixmax(
             .collect();
         tree.insert(
             node.history.to_string(),
-            TreeNode { seat: node.seat, bet_to: round4(node.bet_to), actions, strategy, post: is_post },
+            TreeNode {
+                seat: node.seat,
+                bet_to: round4(node.bet_to),
+                actions,
+                strategy,
+                unvisited,
+                post: is_post,
+            },
         );
     }
     let tree_root = "1".to_string(); // State::root starts history at 1 (UTG to act)
@@ -332,11 +356,21 @@ pub fn export_sixmax(
     //    (a single rep, r=1, is biased high); per-seat values clamped at 0 since a true
     //    best-response gain is >=0 and small negatives are pure MC noise.
     let nash_gap_bb = solver.regret_bound_mbb() / 1000.0;
-    let (mc_br_bb, mc_br_by_seat) = if post_draw {
-        (None, Vec::new())
-    } else {
-        let (g, by) =
-            exploitability_seq(&solver, table, 400, 16, 0xE9_5152 ^ depth as u64 ^ ((seats as u64) << 32));
+    // Real-game MC best-response estimate for EVERY spot, including post-draw
+    // (which previously shipped with no real-game figure at all). The post-draw
+    // best-response recurses the whole draw + betting subgame, and its cost grows
+    // ~reps^(BR decision depth) per deal — so post-draw uses far fewer reps/deals
+    // than the preflop path to stay tractable (a noisier but honest estimate beats
+    // a missing one, and the figure is disclosed as an estimate regardless).
+    let (deals, reps) = if post_draw { (80, 2) } else { (400, 16) };
+    let (mc_br_bb, mc_br_by_seat) = {
+        let (g, by) = exploitability_seq(
+            &solver,
+            table,
+            deals,
+            reps,
+            0xE9_5152 ^ depth as u64 ^ ((seats as u64) << 32),
+        );
         let by: Vec<f64> = by.iter().map(|&x| x.max(0.0)).collect();
         (Some(round4(g.max(0.0))), by)
     };
@@ -390,14 +424,16 @@ pub fn export_sixmax(
         nash_gap_bb: round4(nash_gap_bb),
         mc_br_bb,
         mc_br_by_seat: mc_br_by_seat.iter().map(|&x| round4(x)).collect(),
-        note: "N-max preflop via external-sampling MCCFR over the full preflop action \
-               tree (≤3 players may enter the pot), with an all-in draw-equity leaf. \
-               `nash_gap_bb` is the average-regret bound INSIDE the bucketed abstraction \
-               (certifies the abstract game converged); it is NOT a real-game Nash gap. \
-               The honest real-game exploitability is `mc_br_bb` (per-seat best-response \
-               gap), which is materially larger (~1–1.5 bb at deep stacks) — these N>2 \
-               solves are a strong approximation, not a certified ≤0.5 bb equilibrium. \
-               See methodology."
+        note: "N-max preflop via importance-weighted external-sampling MCCFR over the \
+               full preflop action tree (≤3 players may enter the pot), with an all-in \
+               draw-equity leaf. `nash_gap_bb` is the MEAN PER-SEAT average-regret bound \
+               INSIDE the bucketed abstraction (certifies the abstract game converged); \
+               it is NOT a real-game Nash gap. The honest real-game exploitability is \
+               `mc_br_bb` (per-seat best-response gap; post-draw spots use fewer \
+               reps/deals, so they are noisier), which is materially larger (~1–1.5 bb \
+               at deep stacks) — these N>2 solves are a strong approximation, not a \
+               certified ≤0.5 bb equilibrium. Tree rows listed in a node's `unvisited` \
+               are uniform fallbacks, not solver output. See methodology."
             .to_string(),
     }
 }

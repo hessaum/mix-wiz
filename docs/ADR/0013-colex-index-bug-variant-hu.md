@@ -44,3 +44,18 @@ multiway files were already correct (consistent-relabel) and did not need re-sol
 (memory): index a precomputed per-hand table by the SAME enumeration order it was built in — and
 sanity-check that the strongest class acts strongest before shipping.** Credit: the bug was surfaced
 by the post-resolve adversarial audit workflow, not by the deterministic invariant checks.
+
+## Errata (metrics audit)
+
+The "exploitability ~0.0001-0.0004 mbb" figure above described only the shallow spots. Measured
+across the full shipped depth suite, the per-spot raw certificates span 0.0000–0.067 mbb (worst:
+A-5 MTT 100bb 0.0672; 2-7 cash 200bb 0.0591; High ≤0.0205) — still an abstract-game Nash floor,
+just not four-decimal-zeros at every depth. Two label corrections from the same audit also apply
+to how these numbers should be read:
+
+1. `exploitability_mbb` is the **abstract-game** NashConv/2 of the **raw average mix** — it says
+   nothing about real-game exploitability or abstraction error (those are disclosed separately).
+2. The web UI **purifies** rows before display (probabilities below threshold snapped to 0 and
+   renormalized), so the raw certificate did not cover what users actually saw. The exporter now
+   re-certifies the purified profile (`purified_exploitability_mbb`, via
+   `deuce_solver::exploitability_of`); range JSONs exported after this audit carry both fields.

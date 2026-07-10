@@ -4,6 +4,7 @@
   "iterations": 60000,
   "opener_ev_bb": 0.3235,
   "exploitability_mbb": 0.0014,
+  "purified_exploitability_mbb": 0.2205,
   "post_draw_betting": true,
   "abstraction_version": 2,
   "classes": [
@@ -247,9 +248,9 @@
         "fold": 1.0
       },
       "pre8": {
-        "4bet": 0.0006,
-        "call": 0.001,
-        "fold": 0.9984
+        "4bet": 0.0,
+        "call": 0.0,
+        "fold": 1.0
       },
       "pre9": {
         "4bet": 0.0,
@@ -309,14 +310,14 @@
     },
     "opener_vs_iso": {
       "pre0": {
-        "3bet": 0.8905,
-        "call": 0.1091,
-        "fold": 0.0003
+        "3bet": 0.8908,
+        "call": 0.1092,
+        "fold": 0.0
       },
       "pre1": {
-        "3bet": 0.86,
+        "3bet": 0.8603,
         "call": 0.1397,
-        "fold": 0.0003
+        "fold": 0.0
       },
       "pre10": {
         "3bet": 0.0597,
@@ -354,9 +355,9 @@
         "fold": 0.0862
       },
       "pre7": {
-        "3bet": 0.001,
-        "call": 0.3161,
-        "fold": 0.6829
+        "3bet": 0.0,
+        "call": 0.3164,
+        "fold": 0.6836
       },
       "pre8": {
         "3bet": 0.0049,
@@ -465,10 +466,10 @@
         "pat": 0.0327
       },
       "pre11": {
-        "draw1": 0.0023,
-        "draw2": 0.0044,
-        "draw3": 0.9914,
-        "pat": 0.002
+        "draw1": 0.0015,
+        "draw2": 0.0042,
+        "draw3": 0.9931,
+        "pat": 0.0012
       },
       "pre2": {
         "draw1": 0.0,
@@ -507,10 +508,10 @@
         "pat": 0.0
       },
       "pre8": {
-        "draw1": 0.0007,
-        "draw2": 0.0018,
-        "draw3": 0.9969,
-        "pat": 0.0007
+        "draw1": 0.0002,
+        "draw2": 0.0014,
+        "draw3": 0.9982,
+        "pat": 0.0003
       },
       "pre9": {
         "draw1": 0.0084,

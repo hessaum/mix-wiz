@@ -36,7 +36,11 @@ present); every panel (ranges, range strip, draw solution, hand lookup) works fo
 
 ## Quality / honesty
 
-- Single-winner variants (A-5, High) solve to `<=0.02 mbb` exploitability like 2-7.
+- Single-winner variants (A-5, High) solve to the same Nash floor as 2-7, with a per-spot ε
+  certificate in each exported JSON. Measured across the shipped depth suite: High ≤0.021 mbb,
+  A-5 ≤0.018 mbb at cash depths but up to 0.067 mbb at MTT 100bb (2-7 itself peaks at 0.059 mbb
+  at cash 200bb). The earlier blanket `<=0.02 mbb` claim was too rosy for the deepest spots —
+  trust the per-spot certificate, not this line.
 - Split games: the factorized equity is exact for the heads-up showdown given the bucketing; the
   abstraction (5 low bins x 4 badugi bins, joint draw objective) is coarser than the lowball games
   and the joint draw policy is heuristic. Labeled accordingly.

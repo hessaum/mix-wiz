@@ -30,7 +30,16 @@ export interface RangeFile {
   depth_bb: number;
   iterations: number;
   opener_ev_bb: number;
+  /** Certificate for the RAW solver average strategy. */
   exploitability_mbb: number;
+  /**
+   * Certificate for the display-purified profile actually serialized in this
+   * file (exporter snaps rows at PURIFY_THRESHOLD and renormalizes BEFORE
+   * aggregation, then re-certifies with an exact tree walk). Present on files
+   * exported after purification moved server-side; when set, the frequencies
+   * in this file are shown as-is and THIS is the number to display.
+   */
+  purified_exploitability_mbb?: number;
   post_draw_betting: boolean;
   abstraction_version: number;
   classes: ClassInfo[];
@@ -195,10 +204,14 @@ export async function loadManifest(): Promise<Manifest> {
   return res.json();
 }
 
-// Display purification: snap dominated sub-threshold actions to 0 and renormalize,
-// removing the few-percent MCCFR/abstraction noise floor on near-pure spots (e.g.
-// a pat-10 "folding" 2% from the SB unopened). Genuine mixes (>=3%) are preserved.
-export const PURIFY_THRESHOLD = 0.03;
+// Display purification (LEGACY files only — modern exports purify server-side and
+// carry purified_exploitability_mbb, so this runs only for older JSONs). Snaps
+// dominated sub-threshold actions to 0 and renormalizes, removing CFR numerical
+// dust. Must match `PURIFY_THRESHOLD` in crates/deuce-cli/src/export.rs. Set low
+// (0.001) so it strips only <0.1% noise, not genuine equilibrium mixing — a sweep
+// showed 3% snapping cost ~0.086 bb of exploitability on deep post-draw spots by
+// destroying real thin-value/bluff-catch mixes.
+export const PURIFY_THRESHOLD = 0.001;
 export function purifyRow(
   row: Record<string, number>,
   thresh = PURIFY_THRESHOLD
@@ -218,14 +231,20 @@ export async function loadSpot(prefix: string, format: Format, depth: number): P
   const res = await fetch(`${base}ranges/${prefix}${format}_${depth}bb.json`);
   if (!res.ok) throw new Error(`failed to load ${prefix}${format} ${depth}bb`);
   const rf: RangeFile = await res.json();
-  // purify all action mixes shown/scored in the HU views
-  purifyTable(rf.ranges?.rfi);
-  purifyTable(rf.ranges?.bb_3bet);
-  purifyTable(rf.ranges?.opener_vs_3bet);
-  purifyTable(rf.ranges?.bb_vs_limp);
-  purifyTable(rf.ranges?.opener_vs_iso);
-  purifyTable(rf.draws?.oop);
-  purifyTable(rf.draws?.ip);
+  // Files exported after server-side purification carry rows that were
+  // purified BEFORE aggregation and re-certified (purified_exploitability_mbb).
+  // Show those exactly as certified — no client-side mutation.
+  if (rf.purified_exploitability_mbb == null) {
+    // Legacy file: purify all action mixes shown/scored in the HU views
+    // (display-only; exploitability_mbb then certifies a *different* profile).
+    purifyTable(rf.ranges?.rfi);
+    purifyTable(rf.ranges?.bb_3bet);
+    purifyTable(rf.ranges?.opener_vs_3bet);
+    purifyTable(rf.ranges?.bb_vs_limp);
+    purifyTable(rf.ranges?.opener_vs_iso);
+    purifyTable(rf.draws?.oop);
+    purifyTable(rf.draws?.ip);
+  }
   return rf;
 }
 
@@ -280,6 +299,9 @@ export interface FullHandFile {
   iterations: number;
   opener_ev_bb: number;
   exploitability_mbb: number;
+  // Present once the fullhand exporter purifies server-side; when set, node
+  // strategies are already purified + re-certified and are rendered as-is.
+  purified_exploitability_mbb?: number;
   pre_classes: { slug: string; label: string }[];
   post_classes: { slug: string; label: string }[];
   root: number;
@@ -303,9 +325,12 @@ export async function loadFullHand(game: string, format: Format, depth: number):
   const res = await fetch(`${base}ranges/fullhand_${game}_${format}_${depth}bb.json`);
   if (!res.ok) return null;
   const f: FullHandFile = await res.json();
-  for (const id of Object.keys(f.nodes)) {
-    const n = f.nodes[id];
-    if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+  if (f.purified_exploitability_mbb == null) {
+    // Legacy file: display-only purification of each node's action mixes.
+    for (const id of Object.keys(f.nodes)) {
+      const n = f.nodes[id];
+      if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+    }
   }
   return f;
 }
@@ -325,6 +350,8 @@ export interface TdSummary {
   cap: number;
   late_draws: number;
   exploitability_mbb: number;
+  // See FullHandFile.purified_exploitability_mbb — same server-side contract.
+  purified_exploitability_mbb?: number;
   opener_ev_bb: number;
   pre_classes: { slug: string; label: string }[];
   streets: TdStreet[];
@@ -341,9 +368,11 @@ export async function loadTd(game: string, format: Format, depth: number): Promi
   const res = await fetch(`${base}ranges/td_${game}_${format}_${depth}bb.json`);
   if (!res.ok) return null;
   const f: TdSummary = await res.json();
-  // purify the noise floor on each street's action mixes
-  for (const s of f.streets) {
-    for (const slug of Object.keys(s.rows)) s.rows[slug] = purifyRow(s.rows[slug]);
+  if (f.purified_exploitability_mbb == null) {
+    // Legacy file: purify the noise floor on each street's action mixes.
+    for (const s of f.streets) {
+      for (const slug of Object.keys(s.rows)) s.rows[slug] = purifyRow(s.rows[slug]);
+    }
   }
   return f;
 }
@@ -354,9 +383,11 @@ export async function loadTdWalk(game: string, format: Format, depth: number): P
   const res = await fetch(`${base}ranges/tdwalk_${game}_${format}_${depth}bb.json`);
   if (!res.ok) return null;
   const f: FullHandFile = await res.json();
-  for (const id of Object.keys(f.nodes)) {
-    const n = f.nodes[id];
-    if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+  if (f.purified_exploitability_mbb == null) {
+    for (const id of Object.keys(f.nodes)) {
+      const n = f.nodes[id];
+      if (Array.isArray(n.strategy)) n.strategy = n.strategy.map((row) => purifyArr(row));
+    }
   }
   return f;
 }
@@ -416,6 +447,10 @@ export interface SixMaxFile {
   preflop_infosets?: number; // distinct preflop infosets solved (full action tree)
   nash_gap_bb?: number; // avg-regret bound INSIDE the abstraction (→0); NOT a real-game ε
   mc_br_bb?: number; // honest real-game exploitability: max-seat best-response gap (bb)
+  // Best-response gap (bb) of the display-purified profile serialized in this
+  // file. When present, rows were purified server-side before aggregation and
+  // this certificate matches what is shown — do not re-purify client-side.
+  purified_exploitability_mbb?: number;
   mc_br_by_seat?: number[]; // per-seat real-game best-response gap (bb), positions order, ≥0
   nash_gap_by_seat?: number[]; // legacy alias (older files) — same per-seat best-response gap
   note: string;
@@ -582,10 +617,13 @@ export async function loadSixMax(spot: string): Promise<SixMaxFile> {
   // The range files don't carry their own game slug — derive it from the spot key (e.g.
   // "a5_7max_mtt_30bb" → "a5") so the view can look up per-game class examples (gameEx[ci.slug]).
   if (!f.game) f.game = parseMpSpot(spot)?.game ?? spot.split("_")[0];
-  // purify every position/matchup action mix (drives the multiway view + trainer)
-  for (const group of [f.rfi, f.vs_open, f.vs_3bet]) {
-    if (!group) continue;
-    for (const key of Object.keys(group)) purifyTable(group[key]);
+  // Server-purified files are rendered exactly as certified; only legacy files
+  // get the display-only client purification (multiway view + trainer).
+  if (f.purified_exploitability_mbb == null) {
+    for (const group of [f.rfi, f.vs_open, f.vs_3bet]) {
+      if (!group) continue;
+      for (const key of Object.keys(group)) purifyTable(group[key]);
+    }
   }
   return f;
 }

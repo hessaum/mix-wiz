@@ -97,7 +97,11 @@ impl BucketTable {
     }
 
     /// Expected showdown share of `me` (the first bucket) vs the `others`' buckets
-    /// (≤2), from the precomputed tables. Falls back to even split for >3-way.
+    /// (≤2), from the precomputed tables. Panics for >3-way showdowns: the equity
+    /// tables only cover 2/3-way, and silently returning a uniform split would
+    /// corrupt every all-in EV. All shipped configs gate the pot to ≤3 entrants
+    /// via `SixMaxConfig::with_max_in(3)`; extend `precompute_equity` before
+    /// lifting that cap.
     #[inline]
     fn share_of(&self, me: u8, others: &[u8]) -> f64 {
         match others.len() {
@@ -107,7 +111,11 @@ impl BucketTable {
                 let i = (me as usize * self.nb + others[0] as usize) * self.nb + others[1] as usize;
                 self.eq3[i]
             }
-            n => 1.0 / (n as f64 + 1.0),
+            n => panic!(
+                "share_of: {}-way showdown but equity tables only cover 2/3-way; \
+                 cap entrants with SixMaxConfig::with_max_in(3) or extend precompute_equity",
+                n + 1
+            ),
         }
     }
 
@@ -884,10 +892,15 @@ impl<'a> SixMaxSolver<'a> {
         }
     }
 
-    /// Bias-free average-regret convergence bound (mbb), covering ALL nodes
-    /// (preflop + post-draw). `Σ_I maxₐ R⁺(I,a) / (W · seats)`, which → 0 as the
-    /// solver converges. Used as the certificate for post-draw solves (the sampled
-    /// best-response is impractical through the post-draw subgame).
+    /// Mean per-seat average-regret bound (mbb), covering ALL nodes (preflop +
+    /// post-draw). Each seat traverses ~`W/seats` of the total iteration weight
+    /// `W = Σ_t w_t`, so its folk bound is `seat_sumᵢ / (W/seats)` and the mean
+    /// over seats is `(1/seats)·Σᵢ seat_sumᵢ·seats/W = Σ_I maxₐ R⁺(I,a) / W`.
+    /// (The previous `/(W·seats)` normalization understated this by ×seats.)
+    /// → 0 as the solver converges. Used as the convergence figure for post-draw
+    /// solves (the sampled best-response is impractical through that subgame);
+    /// valid only together with the importance-weighted stratified sampling in
+    /// [`SixMaxSolver::solve`].
     pub fn regret_bound_mbb(&self) -> f64 {
         if self.total_weight <= 0.0 {
             return f64::INFINITY;
@@ -897,7 +910,7 @@ impl<'a> SixMaxSolver<'a> {
             let mx = n.regret.iter().cloned().fold(0.0f64, f64::max);
             sum += mx;
         }
-        (sum / self.total_weight / self.cfg.seats as f64) * 1000.0
+        (sum / self.total_weight) * 1000.0
     }
 
     pub fn game(&self) -> &dyn Game {
@@ -906,12 +919,19 @@ impl<'a> SixMaxSolver<'a> {
 
     /// Run `iters` external-sampling MCCFR iterations.
     ///
-    /// Uses **stratified traverser-bucket sampling**: the traverser rotates over
-    /// seats and its private hand is forced to cycle uniformly over all buckets, so
-    /// rare-but-strong classes (e.g. pat 7s, 0.16% of hands) train as often as
-    /// common ones. This only changes *how often* each regret is updated, not the
-    /// update's expectation (opponents are still dealt by frequency), so it is
-    /// unbiased while dramatically improving convergence on rare buckets.
+    /// Uses **importance-weighted stratified traverser-bucket sampling**: the
+    /// traverser rotates over seats and its private hand is forced to cycle
+    /// uniformly over all buckets, so rare-but-strong classes (e.g. pat 7s, 0.16%
+    /// of hands) train as often as common ones. Forcing the bucket skews every
+    /// visit frequency away from the deal distribution, so each iteration's
+    /// accumulator increments (traverser regrets AND opponents' strat_sum) are
+    /// reweighted by the likelihood ratio `p(bucket)·|nonempty|`; every
+    /// expectation then matches vanilla external sampling, which is what makes
+    /// the folk-theorem bound in [`Self::regret_bound_mbb`] and the average
+    /// strategy unbiased. Within one traverser infoset the factor is constant,
+    /// so regret-matching's strategy trajectory there is unchanged — the
+    /// correction fixes the cross-bucket bookkeeping (the reported bound and the
+    /// opponent-side average-strategy weighting), not the exploration benefit.
     pub fn solve(&mut self, table: &BucketTable, iters: u64, seed: u64) {
         let mut rng = SplitMix64::new(seed);
         let nb = table.num_buckets();
@@ -922,6 +942,7 @@ impl<'a> SixMaxSolver<'a> {
         // `deal_stratified`. For games whose every bucket is populated this list is
         // `0..nb` in order, so behavior (and output) is byte-identical.
         let nonempty: Vec<usize> = (0..nb).filter(|&b| !table.pools[b].is_empty()).collect();
+        let prior = table.pre_prior();
         for t in 0..iters {
             let traverser = (t as usize) % self.cfg.seats;
             let target_bucket = nonempty[((t as usize) / self.cfg.seats) % nonempty.len()];
@@ -933,8 +954,14 @@ impl<'a> SixMaxSolver<'a> {
             // later (better-trained) iterations dominate and accelerates
             // convergence on the rarely-reached late-position nodes.
             let weight = (t + 1) as f64;
+            // total_weight stays the sum of the NOMINAL weights: the importance
+            // factor below corrects each increment's expectation, so the folk
+            // bound's denominator is Σ w_t, not Σ w_t·iw_t.
             self.total_weight += weight;
-            self.es(&root, traverser, &hands, &buckets, &deck, table, weight, &mut rng);
+            // Likelihood ratio of the forced traverser bucket vs the deal prior
+            // (uniform over `nonempty` ⇒ ratio = p(b)·|nonempty|).
+            let iw = prior[target_bucket] * nonempty.len() as f64;
+            self.es(&root, traverser, &hands, &buckets, &deck, table, weight * iw, &mut rng);
         }
     }
 
@@ -1209,6 +1236,10 @@ fn sample_action(sig: &[f64], rng: &mut SplitMix64) -> usize {
 /// average strategy (local best response). The BR seat expands+maximizes its own
 /// actions (few per path); opponents sample one action, so cost is O(depth) not
 /// O(tree). The all-in leaf is exact (precomputed), so there is no leaf noise.
+/// When post-draw is enabled, the evaluation descends into the real post-draw
+/// subgame (draw decisions + betting + real-card showdown) exactly like `es`,
+/// using `deck` as the draw stock.
+#[allow(clippy::too_many_arguments)]
 fn br_value(
     cfg: &SixMaxConfig,
     solver: &SixMaxSolver,
@@ -1216,11 +1247,17 @@ fn br_value(
     br_seat: usize,
     buckets: &[u8],
     hands: &[[Card; 5]],
+    deck: &[Card],
     table: &BucketTable,
     rng: &mut SplitMix64,
     r: usize,
 ) -> f64 {
     if is_terminal(s) {
+        // Mirror `es`: the post-draw subgame replaces the all-in equity leaf.
+        if cfg.post_draw_active() && s.num_active >= 2 && s.num_to_act <= 0 {
+            let ps = PostState::enter(cfg, s);
+            return br_value_post(cfg, solver, &ps, br_seat, hands, deck, table, rng, r);
+        }
         return expected_terminal(solver.game(), cfg, s, br_seat, hands, table, rng, r);
     }
     let p = s.to_act;
@@ -1235,7 +1272,7 @@ fn br_value(
             let mut acc = 0.0;
             for _ in 0..reps {
                 let child = apply(cfg, s, a);
-                acc += br_value(cfg, solver, &child, br_seat, buckets, hands, table, rng, r);
+                acc += br_value(cfg, solver, &child, br_seat, buckets, hands, deck, table, rng, r);
             }
             let v = acc / reps as f64;
             if v > best {
@@ -1247,13 +1284,99 @@ fn br_value(
         let sig = solver.sigma(s.history, buckets[p], na);
         let chosen = sample_action(&sig, rng);
         let child = apply(cfg, s, actions[chosen]);
-        br_value(cfg, solver, &child, br_seat, buckets, hands, table, rng, r)
+        br_value(cfg, solver, &child, br_seat, buckets, hands, deck, table, rng, r)
+    }
+}
+
+/// `br_value` through the post-draw subgame: the BR seat maximizes over its draw
+/// counts and betting actions (averaging `r` opponent-sampled rollouts each);
+/// opponents draw/bet by sampling their average strategy. Read-only mirror of
+/// `es_post` (same keys: draw nodes by pre-bucket, betting nodes by post-bucket).
+#[allow(clippy::too_many_arguments)]
+fn br_value_post(
+    cfg: &SixMaxConfig,
+    solver: &SixMaxSolver,
+    ps: &PostState,
+    br_seat: usize,
+    hands: &[[Card; 5]],
+    deck: &[Card],
+    table: &BucketTable,
+    rng: &mut SplitMix64,
+    r: usize,
+) -> f64 {
+    if ps.num_active == 1 {
+        let w = (0..cfg.seats).find(|&i| !ps.folded[i]).unwrap();
+        let pot = ps.pot(cfg);
+        let mine = ps.invested[br_seat] + cfg.ante_of(br_seat);
+        return if br_seat == w { pot - mine } else { -mine };
+    }
+    if ps.phase == PHASE_BET && ps.num_to_act <= 0 {
+        return solver.post_showdown(ps, br_seat, hands);
+    }
+    if ps.phase == PHASE_DRAW {
+        let p = ps.order[ps.cursor];
+        let pre_b = table.bucket_of(&hands[p]);
+        if p == br_seat {
+            let reps = r.max(1);
+            let mut best = f64::NEG_INFINITY;
+            for k in 0..NUM_DRAW {
+                let nh = draw_hand(solver.game(), hands[p], k, &deck[ps.draw_off..]);
+                let mut nhands = hands.to_vec();
+                nhands[p] = nh;
+                let nps = ps.after_draw(cfg, k);
+                let mut acc = 0.0;
+                for _ in 0..reps {
+                    acc += br_value_post(cfg, solver, &nps, br_seat, &nhands, deck, table, rng, r);
+                }
+                let v = acc / reps as f64;
+                if v > best {
+                    best = v;
+                }
+            }
+            best
+        } else {
+            let sig = solver.sigma(ps.history, pre_b, NUM_DRAW);
+            let k = sample_action(&sig, rng);
+            let nh = draw_hand(solver.game(), hands[p], k, &deck[ps.draw_off..]);
+            let mut nhands = hands.to_vec();
+            nhands[p] = nh;
+            let nps = ps.after_draw(cfg, k);
+            br_value_post(cfg, solver, &nps, br_seat, &nhands, deck, table, rng, r)
+        }
+    } else {
+        let p = ps.to_act;
+        let post_b = solver.game().post_bucket(hands[p]) as u8;
+        let actions = ps.post_legal(cfg);
+        let na = actions.len();
+        if p == br_seat {
+            let reps = r.max(1);
+            let mut best = f64::NEG_INFINITY;
+            for &a in &actions {
+                let mut acc = 0.0;
+                for _ in 0..reps {
+                    let nps = ps.post_apply(cfg, a);
+                    acc += br_value_post(cfg, solver, &nps, br_seat, hands, deck, table, rng, r);
+                }
+                let v = acc / reps as f64;
+                if v > best {
+                    best = v;
+                }
+            }
+            best
+        } else {
+            let sig = solver.sigma(ps.history, post_b, na);
+            let i = sample_action(&sig, rng);
+            let nps = ps.post_apply(cfg, actions[i]);
+            br_value_post(cfg, solver, &nps, br_seat, hands, deck, table, rng, r)
+        }
     }
 }
 
 /// Value to `seat` under the all-average profile for a fixed deal: every player
 /// (including `seat`) samples from the average strategy. Over many deals the mean
-/// is the seat's expected value under the solved profile.
+/// is the seat's expected value under the solved profile. Descends into the real
+/// post-draw subgame when enabled (mirroring `es`/`br_value`).
+#[allow(clippy::too_many_arguments)]
 fn avg_value(
     cfg: &SixMaxConfig,
     solver: &SixMaxSolver,
@@ -1261,11 +1384,16 @@ fn avg_value(
     seat: usize,
     buckets: &[u8],
     hands: &[[Card; 5]],
+    deck: &[Card],
     table: &BucketTable,
     rng: &mut SplitMix64,
     r: usize,
 ) -> f64 {
     if is_terminal(s) {
+        if cfg.post_draw_active() && s.num_active >= 2 && s.num_to_act <= 0 {
+            let ps = PostState::enter(cfg, s);
+            return avg_value_post(cfg, solver, &ps, seat, hands, deck, table, rng);
+        }
         return expected_terminal(solver.game(), cfg, s, seat, hands, table, rng, r);
     }
     let p = s.to_act;
@@ -1274,7 +1402,50 @@ fn avg_value(
     let sig = solver.sigma(s.history, buckets[p], na);
     let chosen = sample_action(&sig, rng);
     let child = apply(cfg, s, actions[chosen]);
-    avg_value(cfg, solver, &child, seat, buckets, hands, table, rng, r)
+    avg_value(cfg, solver, &child, seat, buckets, hands, deck, table, rng, r)
+}
+
+/// `avg_value` through the post-draw subgame: every seat samples its average
+/// strategy for draws and bets; real-card showdown at the end.
+#[allow(clippy::too_many_arguments)]
+fn avg_value_post(
+    cfg: &SixMaxConfig,
+    solver: &SixMaxSolver,
+    ps: &PostState,
+    seat: usize,
+    hands: &[[Card; 5]],
+    deck: &[Card],
+    table: &BucketTable,
+    rng: &mut SplitMix64,
+) -> f64 {
+    if ps.num_active == 1 {
+        let w = (0..cfg.seats).find(|&i| !ps.folded[i]).unwrap();
+        let pot = ps.pot(cfg);
+        let mine = ps.invested[seat] + cfg.ante_of(seat);
+        return if seat == w { pot - mine } else { -mine };
+    }
+    if ps.phase == PHASE_BET && ps.num_to_act <= 0 {
+        return solver.post_showdown(ps, seat, hands);
+    }
+    if ps.phase == PHASE_DRAW {
+        let p = ps.order[ps.cursor];
+        let pre_b = table.bucket_of(&hands[p]);
+        let sig = solver.sigma(ps.history, pre_b, NUM_DRAW);
+        let k = sample_action(&sig, rng);
+        let nh = draw_hand(solver.game(), hands[p], k, &deck[ps.draw_off..]);
+        let mut nhands = hands.to_vec();
+        nhands[p] = nh;
+        let nps = ps.after_draw(cfg, k);
+        avg_value_post(cfg, solver, &nps, seat, &nhands, deck, table, rng)
+    } else {
+        let p = ps.to_act;
+        let post_b = solver.game().post_bucket(hands[p]) as u8;
+        let actions = ps.post_legal(cfg);
+        let sig = solver.sigma(ps.history, post_b, actions.len());
+        let i = sample_action(&sig, rng);
+        let nps = ps.post_apply(cfg, actions[i]);
+        avg_value_post(cfg, solver, &nps, seat, hands, deck, table, rng)
+    }
 }
 
 /// Per-seat ε-Nash certificate: the best-response gain (bb) of each seat against
@@ -1299,14 +1470,16 @@ pub fn exploitability(
         .into_par_iter()
         .map(|d| {
             let mut rng = SplitMix64::new(seed ^ (d as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
-            let hands = deal_stratified_any(&mut rng, cfg.seats, table);
+            let (hands, deck) = deal_random(&mut rng, cfg.seats);
             let buckets: Vec<u8> = hands.iter().map(|h| table.bucket_of(h)).collect();
             (0..cfg.seats)
                 .map(|seat| {
                     let root = State::root(&cfg);
-                    let br = br_value(&cfg, solver, &root, seat, &buckets, &hands, table, &mut rng, r);
+                    let br =
+                        br_value(&cfg, solver, &root, seat, &buckets, &hands, &deck, table, &mut rng, r);
                     let root2 = State::root(&cfg);
-                    let av = avg_value(&cfg, solver, &root2, seat, &buckets, &hands, table, &mut rng, r);
+                    let av =
+                        avg_value(&cfg, solver, &root2, seat, &buckets, &hands, &deck, table, &mut rng, r);
                     br - av
                 })
                 .collect()
@@ -1336,13 +1509,13 @@ pub fn exploitability_seq(
     let mut sum = vec![0.0f64; cfg.seats];
     for d in 0..deals {
         let mut rng = SplitMix64::new(seed ^ (d as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
-        let hands = deal_stratified_any(&mut rng, cfg.seats, table);
+        let (hands, deck) = deal_random(&mut rng, cfg.seats);
         let buckets: Vec<u8> = hands.iter().map(|h| table.bucket_of(h)).collect();
         for seat in 0..cfg.seats {
             let root = State::root(&cfg);
-            let br = br_value(&cfg, solver, &root, seat, &buckets, &hands, table, &mut rng, r);
+            let br = br_value(&cfg, solver, &root, seat, &buckets, &hands, &deck, table, &mut rng, r);
             let root2 = State::root(&cfg);
-            let av = avg_value(&cfg, solver, &root2, seat, &buckets, &hands, table, &mut rng, r);
+            let av = avg_value(&cfg, solver, &root2, seat, &buckets, &hands, &deck, table, &mut rng, r);
             sum[seat] += br - av;
         }
     }
@@ -1351,20 +1524,23 @@ pub fn exploitability_seq(
     (max, per)
 }
 
-/// Deal 6 random hands (no stratification), for unbiased exploitability sampling.
-fn deal_stratified_any(rng: &mut SplitMix64, seats: usize, _table: &BucketTable) -> Vec<[Card; 5]> {
+/// Deal `seats` random hands (no stratification) plus the remaining shuffled
+/// stock (the post-draw draw deck), for unbiased exploitability sampling. The
+/// WHOLE deck is shuffled so the stock is uniform, not the ordered tail.
+fn deal_random(rng: &mut SplitMix64, seats: usize) -> (Vec<[Card; 5]>, Vec<Card>) {
     let mut deck: Vec<Card> = (0..52u8).map(Card::from_index).collect();
-    let need = seats * 5;
-    for i in 0..need {
+    for i in 0..deck.len() - 1 {
         let j = i + rng.below(deck.len() - i);
         deck.swap(i, j);
     }
-    (0..seats)
+    let hands = (0..seats)
         .map(|s| {
             let o = s * 5;
             [deck[o], deck[o + 1], deck[o + 2], deck[o + 3], deck[o + 4]]
         })
-        .collect()
+        .collect();
+    let rest: Vec<Card> = deck[seats * 5..].to_vec();
+    (hands, rest)
 }
 
 /// Deal `seats` hands: the traverser's hand is forced to be a random member of

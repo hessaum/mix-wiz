@@ -55,8 +55,10 @@ Behind a single `Game` trait; pick from the web selector:
 - **Badacey** (A-5 low / badugi split pot)
 - **Archie 66** (six-or-better low / pair-of-66+ high split pot, with qualifier roll-over)
 
-Single-winner variants solve to ≤0.02 mbb exploitability; split-pot games use a coarser joint
-abstraction (see `docs/ADR/0006-variant-suite.md`). Badeucy/Badacey factorize into two independent
+Every exported heads-up spot carries its own ε certificate in the JSON (`exploitability_mbb`,
+abstract-game NashConv/2 of the raw average mix): across the shipped suite most spots are
+≤0.02 mbb, worst case 0.07 mbb (deep-stack spots at the fixed iteration budget). Split-pot games
+use a coarser joint abstraction (see `docs/ADR/0006-variant-suite.md`). Badeucy/Badacey factorize into two independent
 half-tables; Archie's qualifier roll-over does **not** factorize, so its heads-up equity table is
 built exactly over the ≤7462 `high_strength` outcome classes (`docs/ADR/0018-archie-66-split-variant.md`).
 

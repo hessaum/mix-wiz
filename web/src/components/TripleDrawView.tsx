@@ -99,7 +99,7 @@ export function TripleDrawView({ summary }: Props) {
         <span className="td-num">{summary.depth_bb}bb</span>.
         Small bets pre-draw &amp; after draw 1; <strong>big bets after draws 2 &amp; 3</strong>;
         capped at <span className="td-num">{summary.cap}</span> raises/street. Solved to{" "}
-        <span className="td-num">{summary.exploitability_mbb} mbb</span>
+        <span className="td-num">{summary.purified_exploitability_mbb ?? summary.exploitability_mbb} mbb</span>
         {" "}(opener EV{" "}
         <span className="td-num">
           {summary.opener_ev_bb >= 0 ? "+" : ""}

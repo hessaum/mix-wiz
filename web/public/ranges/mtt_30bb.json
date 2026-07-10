@@ -4,6 +4,7 @@
   "iterations": 60000,
   "opener_ev_bb": 0.7177,
   "exploitability_mbb": 0.0006,
+  "purified_exploitability_mbb": 0.0037,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -98,9 +99,9 @@
         "open": 1.0
       },
       "draw3_plus": {
-        "fold": 0.9999,
+        "fold": 1.0,
         "limp": 0.0,
-        "open": 0.0001
+        "open": 0.0
       },
       "pat10": {
         "fold": 0.0,
@@ -212,9 +213,9 @@
         "fold": 0.6197
       },
       "draw3_plus": {
-        "4bet": 0.0005,
+        "4bet": 0.0,
         "call": 0.0106,
-        "fold": 0.9889
+        "fold": 0.9894
       },
       "pat10": {
         "4bet": 0.9689,

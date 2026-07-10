@@ -5,7 +5,7 @@
   "depth_bb": 50,
   "iterations": 30000000,
   "opener_ev_bb": 0.8948,
-  "abstract_exploit_mbb": 233.1276,
+  "abstract_exploit_mbb": 466.2552,
   "post_draw_betting": true,
   "classes": [
     {
