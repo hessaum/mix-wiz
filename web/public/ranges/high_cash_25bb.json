@@ -4,6 +4,7 @@
   "iterations": 60000,
   "opener_ev_bb": 0.3742,
   "exploitability_mbb": 0.0001,
+  "purified_exploitability_mbb": 0.0001,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -241,10 +242,10 @@
   "draws": {
     "oop": {
       "flush_draw": {
-        "draw1": 0.9875,
+        "draw1": 0.9877,
         "draw2": 0.0058,
         "draw3": 0.0066,
-        "pat": 0.0002
+        "pat": 0.0
       },
       "gutshot": {
         "draw1": 0.0333,
@@ -265,10 +266,10 @@
         "pat": 0.0
       },
       "oesd": {
-        "draw1": 0.9618,
+        "draw1": 0.9624,
         "draw2": 0.0115,
-        "draw3": 0.026,
-        "pat": 0.0006
+        "draw3": 0.0261,
+        "pat": 0.0
       },
       "pat_flush_straight": {
         "draw1": 0.1942,
@@ -315,7 +316,7 @@
         "pat": 0.0
       },
       "gutshot": {
-        "draw1": 0.0391,
+        "draw1": 0.039,
         "draw2": 0.1421,
         "draw3": 0.8048,
         "pat": 0.0141
@@ -333,9 +334,9 @@
         "pat": 0.0
       },
       "oesd": {
-        "draw1": 0.6825,
+        "draw1": 0.6824,
         "draw2": 0.035,
-        "draw3": 0.2764,
+        "draw3": 0.2765,
         "pat": 0.006
       },
       "pat_flush_straight": {

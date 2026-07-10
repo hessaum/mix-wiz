@@ -6,4 +6,4 @@
 
 pub mod cfr;
 
-pub use cfr::{action_values, solve, Cfr, NodeActionEv, NodeReach, Solution};
+pub use cfr::{action_values, exploitability_of, solve, Cfr, NodeActionEv, NodeReach, Solution};

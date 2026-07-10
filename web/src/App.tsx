@@ -647,8 +647,12 @@ export default function App() {
         <section className="badges">
           <Badge label="Opener EV" value={`${range.opener_ev_bb >= 0 ? "+" : ""}${range.opener_ev_bb.toFixed(3)} bb`} />
           <Badge
-            label="Nash gap (exploitability)"
-            value={`${range.exploitability_mbb.toFixed(2)} mbb`}
+            label={
+              range.purified_exploitability_mbb != null
+                ? "Exploitability (displayed strategy)"
+                : "Nash gap (exploitability)"
+            }
+            value={`${(range.purified_exploitability_mbb ?? range.exploitability_mbb).toFixed(2)} mbb`}
           />
           <Badge label="Post-draw" value={range.post_draw_betting ? "modeled" : "check-down"} />
           <Badge label="CFR+ iters" value={range.iterations.toLocaleString()} />

@@ -4,6 +4,7 @@
   "iterations": 60000,
   "opener_ev_bb": 0.3071,
   "exploitability_mbb": 0.0001,
+  "purified_exploitability_mbb": 0.0,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -267,10 +268,10 @@
         "pat": 0.0013
       },
       "draw1_7": {
-        "draw1": 0.9997,
-        "draw2": 0.0001,
-        "draw3": 0.0001,
-        "pat": 0.0001
+        "draw1": 1.0,
+        "draw2": 0.0,
+        "draw3": 0.0,
+        "pat": 0.0
       },
       "draw1_8": {
         "draw1": 1.0,

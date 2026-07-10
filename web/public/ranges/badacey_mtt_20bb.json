@@ -4,6 +4,7 @@
   "iterations": 60000,
   "opener_ev_bb": 0.7192,
   "exploitability_mbb": 0.0005,
+  "purified_exploitability_mbb": 0.0004,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [

@@ -4,11 +4,12 @@
 
 use crate::export::{
     ClassInfo, ClassTable, DrawSolution, DrawSubBucket, RangeFile, SpotRanges, SubTable,
+    PURIFY_THRESHOLD,
 };
 use deuce_game::precompute::NUM_DRAW_ACTIONS;
 use deuce_game::tree::NodeBody;
 use deuce_game::{build_tree, CardModel, Game, Spot};
-use deuce_solver::{solve, Solution};
+use deuce_solver::{exploitability_of, solve, Solution};
 use std::collections::BTreeMap;
 
 const DRAW_LABELS: [&str; NUM_DRAW_ACTIONS] = ["pat", "draw1", "draw2", "draw3"];
@@ -141,6 +142,10 @@ pub fn export_variant_spot(
 ) -> RangeFile {
     let tree = build_tree(spot, model);
     let sol = solve(&tree, iters);
+    // Serialize the display-purified profile and certify THAT profile, exactly
+    // as in `export::export_spot` (`sol` keeps the raw certificate + EV).
+    let pure = sol.purified(PURIFY_THRESHOLD);
+    let purified_exploitability_mbb = exploitability_of(&tree, &pure);
 
     let root = tree.root;
     let bb = match &tree.nodes[root].body {
@@ -170,30 +175,30 @@ pub fn export_variant_spot(
         None => None,
     };
 
-    let rfi = aggregate(game, &sol, model, root, &["fold", "open", "limp"]);
-    let bb_3bet = aggregate(game, &sol, model, bb, &["fold", "call", "3bet"]);
+    let rfi = aggregate(game, &pure, model, root, &["fold", "open", "limp"]);
+    let bb_3bet = aggregate(game, &pure, model, bb, &["fold", "call", "3bet"]);
     let opener_vs_3bet = match o3 {
-        Some(n) => aggregate(game, &sol, model, n, &["fold", "call", "4bet"]),
+        Some(n) => aggregate(game, &pure, model, n, &["fold", "call", "4bet"]),
         None => ClassTable::new(),
     };
     let bb_vs_limp = match limp_node {
-        Some(n) => aggregate(game, &sol, model, n, &["check", "raise"]),
+        Some(n) => aggregate(game, &pure, model, n, &["check", "raise"]),
         None => ClassTable::new(),
     };
     let opener_vs_iso = match opener_iso_node {
-        Some(n) => aggregate(game, &sol, model, n, &["fold", "call", "3bet"]),
+        Some(n) => aggregate(game, &pure, model, n, &["fold", "call", "3bet"]),
         None => ClassTable::new(),
     };
 
     // draws: OOP = BB draw node; IP = opener draw, weighted by BB's draw mix
-    let oop = aggregate(game, &sol, model, bb_draw, &DRAW_LABELS);
-    let na = sol.nactions(bb_draw);
+    let oop = aggregate(game, &pure, model, bb_draw, &DRAW_LABELS);
+    let na = pure.nactions(bb_draw);
     let mut pa = [0.0f64; NUM_DRAW_ACTIONS];
     let mut wsum = 0.0;
     for p in 0..n_solve(model) {
         let w = model.pre_prior[p];
         wsum += w;
-        let s = sol.strategy(bb_draw, p);
+        let s = pure.strategy(bb_draw, p);
         for a in 0..na {
             pa[a] += w * s[a];
         }
@@ -213,7 +218,7 @@ pub fn export_variant_spot(
             NodeBody::Transition { child, .. } => *child,
             _ => continue,
         };
-        let t = aggregate(game, &sol, model, opener_draw, &DRAW_LABELS);
+        let t = aggregate(game, &pure, model, opener_draw, &DRAW_LABELS);
         for (slug, acts) in &t {
             let row = ip_acc.entry(slug.clone()).or_default();
             for (act, v) in acts {
@@ -240,11 +245,11 @@ pub fn export_variant_spot(
             _ => None,
         })
         .collect();
-    let oop_sub = sub_table(game, model, |s| strat_arr(&sol, bb_draw, s));
+    let oop_sub = sub_table(game, model, |s| strat_arr(&pure, bb_draw, s));
     let ip_sub = sub_table(game, model, |s| {
         let mut acc = [0.0f64; NUM_DRAW_ACTIONS];
         for &(node, w) in &ip_nodes {
-            let st = strat_arr(&sol, node, s);
+            let st = strat_arr(&pure, node, s);
             for a in 0..NUM_DRAW_ACTIONS {
                 acc[a] += w * st[a];
             }
@@ -273,6 +278,7 @@ pub fn export_variant_spot(
         iterations: iters,
         opener_ev_bb: round4(sol.opener_ev_bb),
         exploitability_mbb: round4(sol.exploitability_mbb),
+        purified_exploitability_mbb: round4(purified_exploitability_mbb),
         post_draw_betting: spot.has_post_draw_betting(),
         abstraction_version: model.abstraction_version,
         classes,

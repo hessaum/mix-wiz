@@ -77,6 +77,46 @@ impl Solution {
     pub fn acting_space(&self, node: NodeId) -> usize {
         self.space[node]
     }
+
+    /// Display-purified copy: per (node, bucket) row, snap actions with
+    /// probability < `thresh` to 0 and renormalize the survivors. This is the
+    /// exact transform the web UI applies before display, so evaluating this
+    /// profile with [`exploitability_of`] certifies the strategy users actually
+    /// see (the raw `exploitability_mbb` only covers the un-purified mix).
+    /// Degenerate rows (nothing survives the threshold) are left unchanged.
+    pub fn purified(&self, thresh: f64) -> Solution {
+        let mut out = self.clone();
+        for node in 0..self.nactions.len() {
+            let na = self.nactions[node];
+            if na == 0 {
+                continue;
+            }
+            for b in 0..self.space[node] {
+                let off = self.offset[node] + b * na;
+                let row = &mut out.avg[off..off + na];
+                let kept: f64 = row.iter().copied().filter(|&v| v >= thresh).sum();
+                if kept <= 0.0 {
+                    continue;
+                }
+                for v in row.iter_mut() {
+                    *v = if *v >= thresh { *v / kept } else { 0.0 };
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Abstract-game exploitability (NashConv/2, in mbb) of an arbitrary profile
+/// `sol` on `tree` — used to re-certify a transformed (e.g. display-purified)
+/// strategy. Exact tree walk, no sampling.
+pub fn exploitability_of(tree: &Tree, sol: &Solution) -> f64 {
+    let (v0, v1) = avg_values(tree, sol);
+    let avg0 = dot(&tree.priors[0], &v0);
+    let avg1 = dot(&tree.priors[1], &v1);
+    let br0 = best_response(tree, sol, 0);
+    let br1 = best_response(tree, sol, 1);
+    (((br0 - avg0) + (br1 - avg1)) / 2.0) * 1000.0
 }
 
 /// The CFR+ solver state.

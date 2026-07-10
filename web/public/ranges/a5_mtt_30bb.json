@@ -4,6 +4,7 @@
   "iterations": 60000,
   "opener_ev_bb": 0.7391,
   "exploitability_mbb": 0.0022,
+  "purified_exploitability_mbb": 0.002,
   "post_draw_betting": false,
   "abstraction_version": 2,
   "classes": [
@@ -222,9 +223,9 @@
         "fold": 0.0
       },
       "draw2_weak": {
-        "4bet": 0.0003,
+        "4bet": 0.0,
         "call": 0.0859,
-        "fold": 0.9138
+        "fold": 0.9141
       },
       "draw3_plus": {
         "4bet": 0.0056,
@@ -365,10 +366,10 @@
         "pat": 0.0
       },
       "draw2_weak": {
-        "draw1": 0.0002,
-        "draw2": 0.0002,
-        "draw3": 0.9993,
-        "pat": 0.0002
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "draw3_plus": {
         "draw1": 0.0042,

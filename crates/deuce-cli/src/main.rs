@@ -891,7 +891,9 @@ fn open_sizing(args: &[String]) {
     }
 }
 
-/// Solve a spot, then certify it with the per-seat best-response ε-Nash gap.
+/// Solve a spot, then ESTIMATE the per-seat real-game best-response gap by
+/// Monte-Carlo sampling. This is an estimate subject to MC noise, not an
+/// a-priori certificate (the printed output says so explicitly).
 /// Usage: deuce sixmax-exploit <game> <cash|mtt> <depth> <seats> [iters]
 fn sixmax_exploit(args: &[String]) {
     use deuce_sixmax::{exploitability, position_names, BucketTable, SixMaxConfig, SixMaxSolver};
@@ -909,16 +911,21 @@ fn sixmax_exploit(args: &[String]) {
 
     let pos = position_names(seats);
     println!(
-        "\n{slug} {seats}-max {} {depth}bb — ε-Nash certificate (per-seat best-response gain, ≤3 in pot)",
+        "\n{slug} {seats}-max {} {depth}bb — Monte-Carlo best-response ESTIMATE \
+         (per-seat gain vs the average profile, ≤3 in pot; sampled, NOT a certificate)",
         format.slug()
     );
     println!("infosets solved: {}\n", solver.num_infosets());
-    let (max_eps, per) = exploitability(&solver, &table, 500, 1, 0xE9_5152 ^ depth as u64);
+    // 16 reps per BR decision de-biases the max-over-noisy-estimates upward bias
+    // (a single rep is biased high); matches the export path's estimator.
+    let (max_eps, per) = exploitability(&solver, &table, 500, 16, 0xE9_5152 ^ depth as u64);
     for (i, &e) in per.iter().enumerate() {
         println!("  {:<5} best-response gain: {:+.4} bb", pos[i], e);
     }
     println!(
-        "\nmax ε = {:.4} bb ({:.2} mbb): no seat can unilaterally gain more than this.",
+        "\nmax ε̂ = {:.4} bb ({:.2} mbb) — sampled best-response estimate (500 deals, 16 reps). \
+         Subject to Monte-Carlo noise and abstraction blindness; it is an estimate, not an \
+         a-priori bound.",
         max_eps,
         max_eps * 1000.0
     );
@@ -974,7 +981,13 @@ fn sixmax_one(args: &[String]) {
         serde_json::to_string_pretty(&serde_json::json!({ "spots": spots })).unwrap(),
     )
     .unwrap();
-    println!("wrote ranges/sixmax_{key}.json (ε={:.3} bb, {} infosets)", f.nash_gap_bb, f.preflop_infosets);
+    println!(
+        "wrote ranges/sixmax_{key}.json (abstract-game gap {:.3} bb — NOT a real-game ε; \
+         real-game mc-BR {} bb, {} infosets)",
+        f.nash_gap_bb,
+        f.mc_br_bb.map(|x| format!("{x:.3}")).unwrap_or_else(|| "n/a".into()),
+        f.preflop_infosets
+    );
 }
 
 const SIXMAX_DEFAULT_ITERS: u64 = 20_000_000;
@@ -1068,7 +1081,8 @@ fn sixmax_multi(iters_arg: u64, seat_counts: &[usize], game_filter: Option<&str>
     // A partial re-solve (game or format filtered) must not clobber the manifest.
     let filtered = filtered || format_filter.is_some_and(|f| f != "all");
     // Build each game's bucket table once (cheap), then solve all (game,seat,depth)
-    // spots in parallel — each solve is single-threaded, certificate is sequential.
+    // spots in parallel — each solve is single-threaded; the MC best-response
+    // estimate inside export_sixmax runs sequentially per spot.
     let tables: Vec<(&str, BucketTable)> = games
         .iter()
         .map(|&slug| {
@@ -1101,9 +1115,11 @@ fn sixmax_multi(iters_arg: u64, seat_counts: &[usize], game_filter: Option<&str>
             )
             .unwrap();
             println!(
-                "{slug} {seats}-max {} {depth}bb: ε={:.3} bb, {} infosets",
+                "{slug} {seats}-max {} {depth}bb: abstract-gap={:.3} bb (not real-game ε), \
+                 mc-BR={} bb, {} infosets",
                 fmt.slug(),
                 f.nash_gap_bb,
+                f.mc_br_bb.map(|x| format!("{x:.3}")).unwrap_or_else(|| "n/a".into()),
                 f.preflop_infosets
             );
             key

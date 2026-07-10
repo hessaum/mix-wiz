@@ -1,19 +1,42 @@
 //! Solve a spot and serialize its ranges to deterministic JSON.
 //!
 //! The 13 solve-buckets are aggregated to the 11 public display classes by
-//! prior-weighted averaging, so the trainer shows the familiar class set while
-//! the solve uses the finer smooth/rough granularity.
+//! REACH-weighted averaging (prior × own-strategy probability of arriving at the
+//! node under the solved profile), so downstream tables (e.g. opener-vs-3bet)
+//! reflect the holdings that actually get there — prior-weighting counted
+//! never-arriving sub-buckets at full weight and distorted every node below the
+//! root. At the root, reach = prior, so RFI is unchanged.
 
 use deuce_abstract::HandClass;
 use deuce_game::abstraction::PreBucket;
 use deuce_game::precompute::NUM_PRE;
 use deuce_game::tree::NodeBody;
 use deuce_game::{build_tree, CardModel, Spot};
-use deuce_solver::{solve, Solution};
+use deuce_solver::{action_values, exploitability_of, solve, NodeReach, Solution};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
 const DRAW_LABELS: [&str; 4] = ["pat", "draw1", "draw2", "draw3"];
+
+/// Display purification threshold: per (node, bucket) row, actions mixed below
+/// this probability are snapped to 0 and the row renormalized BEFORE any
+/// aggregation or serialization. Must match `PURIFY_THRESHOLD` in
+/// `web/src/lib/ranges.ts` — the web no longer re-purifies, it renders these
+/// frequencies as-is, so the exported `purified_exploitability_mbb` certifies
+/// exactly the strategy users see.
+///
+/// Set to strip only CFR numerical dust (dominated actions the solver left at a
+/// fraction of a percent), NOT genuine equilibrium mixing. A `purify_sweep`
+/// (cash 100bb, 60k iters) measured the exploitability cost of purification —
+/// dominated by the post-draw betting street, where thin value / bluff-catch
+/// nodes carry real 1–15% mixes:
+///   0.001 → 0.48 mbb   0.005 → 5.3 mbb   0.01 → 21 mbb   0.03 → 86 mbb
+/// The old 0.03 was chosen cosmetically and destroyed real mixed strategies
+/// (turning a 0.0128 mbb solve into an 0.086 bb displayed strategy). 0.001 keeps
+/// the displayed profile within ~0.5 mbb of the true equilibrium — negligible in
+/// poker terms — while still removing sub-0.1% noise. Shallow (check-down) spots
+/// have no post-draw tree and purify essentially for free either way.
+pub const PURIFY_THRESHOLD: f64 = 0.001;
 
 /// One display class entry (for ordered UI rendering).
 #[derive(Serialize)]
@@ -70,7 +93,12 @@ pub struct RangeFile {
     pub depth_bb: u32,
     pub iterations: u64,
     pub opener_ev_bb: f64,
+    /// Certificate for the RAW average strategy (what the solver converged to).
     pub exploitability_mbb: f64,
+    /// Certificate for the PURIFIED profile actually serialized below (rows
+    /// snapped at [`PURIFY_THRESHOLD`] and renormalized). This is the number
+    /// the UI must surface next to displayed frequencies.
+    pub purified_exploitability_mbb: f64,
     pub post_draw_betting: bool,
     pub abstraction_version: u32,
     pub classes: Vec<ClassInfo>,
@@ -85,31 +113,45 @@ fn round4(x: f64) -> f64 {
     (x * 10_000.0).round() / 10_000.0
 }
 
-/// Prior-weighted aggregation of a decision node's strategy into display classes.
-/// `action_labels[a]` names action index `a`; missing actions default to 0.
+/// Reach-weighted aggregation of a decision node's strategy into display classes.
+/// Each pre-bucket contributes by the probability it actually REACHES this node
+/// under the solved profile (prior × the acting player's own strategy along the
+/// path), so a class's displayed mix reflects the holdings that get here — not
+/// the population at large. Classes with ~zero reach at the node fall back to
+/// prior weights (their row is then a range-agnostic readout, not an in-play
+/// mix). `action_labels[a]` names action index `a`; missing actions default to 0.
 fn aggregate(
     sol: &Solution,
     model: &CardModel,
+    reach: &NodeReach,
     node: usize,
     action_labels: &[&str],
 ) -> ClassTable {
     let na_present = sol.nactions(node);
+    let rv = reach.get(&node);
     let mut out: ClassTable = BTreeMap::new();
     for hc in HandClass::ALL {
-        // pre-buckets mapping to this display class, weighted by prior.
+        // pre-buckets mapping to this display class, weighted by reach.
         let subs: Vec<PreBucket> = PreBucket::ALL
             .iter()
             .copied()
             .filter(|b| b.display_class() == hc)
             .collect();
-        let wsum: f64 = subs.iter().map(|b| model.pre_prior[b.index()]).sum();
+        let mut w: Vec<f64> = subs
+            .iter()
+            .map(|b| rv.and_then(|r| r.get(b.index())).copied().unwrap_or(0.0))
+            .collect();
+        let mut wsum: f64 = w.iter().sum();
+        if wsum <= 1e-12 {
+            w = subs.iter().map(|b| model.pre_prior[b.index()]).collect();
+            wsum = w.iter().sum();
+        }
         let mut freqs = BTreeMap::new();
         for (a, label) in action_labels.iter().enumerate() {
             let mut acc = 0.0;
             if a < na_present && wsum > 0.0 {
-                for b in &subs {
-                    let w = model.pre_prior[b.index()];
-                    acc += w * sol.strategy(node, b.index())[a];
+                for (i, b) in subs.iter().enumerate() {
+                    acc += w[i] * sol.strategy(node, b.index())[a];
                 }
                 acc /= wsum;
             }
@@ -124,6 +166,15 @@ fn aggregate(
 pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
     let tree = build_tree(spot, model);
     let sol = solve(&tree, iters);
+    // Everything serialized below comes from the display-purified profile, and
+    // that exact profile is re-certified with an exact tree walk — so the JSON's
+    // frequencies and its `purified_exploitability_mbb` describe the SAME
+    // strategy. (`sol` is still used for the raw certificate + opener EV.)
+    let pure = sol.purified(PURIFY_THRESHOLD);
+    let purified_exploitability_mbb = exploitability_of(&tree, &pure);
+    // Per-node own-reach under the purified (displayed) profile: the aggregation
+    // weights for every table below (at the root this equals the prior).
+    let (_evs, reach) = action_values(&tree, &pure);
 
     let root = tree.root;
     let bb = match &tree.nodes[root].body {
@@ -151,18 +202,18 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
     };
 
     // RFI now carries the limp action when offered (0 elsewhere).
-    let rfi = aggregate(&sol, model, root, &["fold", "open", "limp"]);
-    let bb_3bet = aggregate(&sol, model, bb, &["fold", "call", "3bet"]);
+    let rfi = aggregate(&pure, model, &reach, root, &["fold", "open", "limp"]);
+    let bb_3bet = aggregate(&pure, model, &reach, bb, &["fold", "call", "3bet"]);
     let opener_vs_3bet = match o3 {
-        Some(n) => aggregate(&sol, model, n, &["fold", "call", "4bet"]),
+        Some(n) => aggregate(&pure, model, &reach, n, &["fold", "call", "4bet"]),
         None => ClassTable::new(),
     };
     let bb_vs_limp = match limp_node {
-        Some(n) => aggregate(&sol, model, n, &["check", "raise"]),
+        Some(n) => aggregate(&pure, model, &reach, n, &["check", "raise"]),
         None => ClassTable::new(),
     };
     let opener_vs_iso = match opener_iso_node {
-        Some(n) => aggregate(&sol, model, n, &["fold", "call", "3bet"]),
+        Some(n) => aggregate(&pure, model, &reach, n, &["fold", "call", "3bet"]),
         None => ClassTable::new(),
     };
 
@@ -171,7 +222,7 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
         NodeBody::Decision { children, .. } => children[1],
         _ => unreachable!(),
     };
-    let draws = extract_draws(&sol, model, &tree, bb_draw);
+    let draws = extract_draws(&pure, model, &reach, &tree, bb_draw);
 
     let classes = HandClass::ALL
         .iter()
@@ -198,6 +249,7 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
         iterations: iters,
         opener_ev_bb: round4(sol.opener_ev_bb),
         exploitability_mbb: round4(sol.exploitability_mbb),
+        purified_exploitability_mbb: round4(purified_exploitability_mbb),
         post_draw_betting: spot.has_post_draw_betting(),
         abstraction_version: model.abstraction_version,
         classes,
@@ -219,17 +271,23 @@ pub fn export_spot(spot: Spot, model: &CardModel, iters: u64) -> RangeFile {
 fn extract_draws(
     sol: &Solution,
     model: &CardModel,
+    reach: &NodeReach,
     tree: &deuce_game::Tree,
     bb_draw: usize,
 ) -> DrawSolution {
-    let oop = aggregate(sol, model, bb_draw, &DRAW_LABELS);
+    let oop = aggregate(sol, model, reach, bb_draw, &DRAW_LABELS);
 
-    // BB's marginal probability of each draw action (prior-weighted over buckets).
+    // BB's marginal probability of each draw action, weighted by BB's actual
+    // reach at the draw node (falls back to prior if the node was never visited).
+    let wv: Vec<f64> = match reach.get(&bb_draw) {
+        Some(r) => (0..NUM_PRE).map(|b| r.get(b).copied().unwrap_or(0.0)).collect(),
+        None => (0..NUM_PRE).map(|b| model.pre_prior[b]).collect(),
+    };
     let na = sol.nactions(bb_draw);
     let mut pa = [0.0f64; 4];
     let mut wsum = 0.0;
     for b in 0..NUM_PRE {
-        let w = model.pre_prior[b];
+        let w = wv[b];
         wsum += w;
         let s = sol.strategy(bb_draw, b);
         for a in 0..na {
@@ -255,7 +313,7 @@ fn extract_draws(
             NodeBody::Transition { child, .. } => *child,
             _ => continue,
         };
-        let t = aggregate(sol, model, opener_draw, &DRAW_LABELS);
+        let t = aggregate(sol, model, reach, opener_draw, &DRAW_LABELS);
         for (slug, acts) in &t {
             let row = ip_acc.entry(slug.clone()).or_default();
             for (act, v) in acts {
