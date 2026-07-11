@@ -310,33 +310,33 @@
     },
     "ip": {
       "flush_draw": {
-        "draw1": 0.039,
-        "draw2": 0.0218,
-        "draw3": 0.9392,
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "gutshot": {
-        "draw1": 0.0391,
-        "draw2": 0.0553,
-        "draw3": 0.8957,
+        "draw1": 0.0098,
+        "draw2": 0.0375,
+        "draw3": 0.943,
         "pat": 0.0098
       },
       "high_pair": {
         "draw1": 0.0,
-        "draw2": 0.0292,
-        "draw3": 0.9708,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "low_pair": {
         "draw1": 0.0,
-        "draw2": 0.0279,
-        "draw3": 0.9721,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "oesd": {
-        "draw1": 0.0519,
-        "draw2": 0.0088,
-        "draw3": 0.9393,
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "pat_flush_straight": {
@@ -347,33 +347,33 @@
       },
       "quads_fh": {
         "draw1": 0.0,
-        "draw2": 0.0136,
+        "draw2": 0.0,
         "draw3": 0.0,
-        "pat": 0.9864
+        "pat": 1.0
       },
       "trash": {
         "draw1": 0.0612,
-        "draw2": 0.1704,
-        "draw3": 0.7072,
+        "draw2": 0.1525,
+        "draw3": 0.7251,
         "pat": 0.0612
       },
       "trips": {
-        "draw1": 0.0332,
-        "draw2": 0.9388,
+        "draw1": 0.0,
+        "draw2": 1.0,
         "draw3": 0.0,
-        "pat": 0.028
+        "pat": 0.0
       },
       "two_broadway": {
         "draw1": 0.0018,
-        "draw2": 0.0439,
-        "draw3": 0.9524,
+        "draw2": 0.0099,
+        "draw3": 0.9865,
         "pat": 0.0018
       },
       "two_pair": {
-        "draw1": 0.9608,
+        "draw1": 1.0,
         "draw2": 0.0,
         "draw3": 0.0,
-        "pat": 0.0392
+        "pat": 0.0
       }
     }
   }

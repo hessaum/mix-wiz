@@ -17,8 +17,9 @@ maximum (ace-high straight flush). `LowballRank` is a packed `u32` where smaller
   Draw1To7/8/9/Rough, Draw2 Strong/Weak, Draw3Plus`. The smooth/rough split (does the made hand
   contain the card just below its top) is the strategically decisive axis. These 13 are
   aggregated (reach-weighted — each bucket by its probability of actually arriving at the node
-  under the solved profile) to **11 display classes** for the 2-7 trainer; the variant and 6-max
-  summaries still aggregate prior-weighted (a documented follow-up).
+  under the solved profile) to **11 display classes** for the trainer. The heads-up 2-7 and all
+  single-winner/split variants use this reach weighting; the 6-max (`sixmax`) display summaries
+  still aggregate prior-weighted (a documented follow-up — its MCCFR engine has no reach vector).
 - **Post-draw buckets (10):** made-strength bins (`wheel, 7-low, smooth/rough 8, 9, 10, jack-high,
   queen+ high, one pair, two-pair-or-worse`).
 

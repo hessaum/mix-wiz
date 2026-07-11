@@ -310,33 +310,33 @@
     },
     "ip": {
       "flush_draw": {
-        "draw1": 0.0204,
+        "draw1": 0.0,
         "draw2": 0.0,
-        "draw3": 0.9796,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "gutshot": {
-        "draw1": 0.0152,
-        "draw2": 0.0075,
-        "draw3": 0.976,
+        "draw1": 0.0012,
+        "draw2": 0.0012,
+        "draw3": 0.9963,
         "pat": 0.0012
       },
       "high_pair": {
         "draw1": 0.0,
-        "draw2": 0.0058,
-        "draw3": 0.9942,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "low_pair": {
         "draw1": 0.0,
-        "draw2": 0.0068,
-        "draw3": 0.9932,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "oesd": {
-        "draw1": 0.0204,
+        "draw1": 0.0,
         "draw2": 0.0,
-        "draw3": 0.9796,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "pat_flush_straight": {
@@ -353,20 +353,20 @@
       },
       "trash": {
         "draw1": 0.003,
-        "draw2": 0.0186,
-        "draw3": 0.9753,
+        "draw2": 0.003,
+        "draw3": 0.9909,
         "pat": 0.003
       },
       "trips": {
-        "draw1": 0.015,
-        "draw2": 0.985,
+        "draw1": 0.0,
+        "draw2": 1.0,
         "draw3": 0.0,
         "pat": 0.0
       },
       "two_broadway": {
         "draw1": 0.0,
-        "draw2": 0.0156,
-        "draw3": 0.9844,
+        "draw2": 0.0,
+        "draw3": 1.0,
         "pat": 0.0
       },
       "two_pair": {
