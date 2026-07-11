@@ -419,28 +419,28 @@
         "pat": 0.0
       },
       "gutshot": {
-        "draw1": 0.5804,
-        "draw2": 0.0568,
-        "draw3": 0.0609,
-        "pat": 0.3018
+        "draw1": 0.6413,
+        "draw2": 0.0,
+        "draw3": 0.0,
+        "pat": 0.3587
       },
       "high_pair": {
-        "draw1": 0.0416,
-        "draw2": 0.0629,
-        "draw3": 0.8908,
-        "pat": 0.0048
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "low_pair": {
-        "draw1": 0.035,
-        "draw2": 0.0641,
-        "draw3": 0.8985,
-        "pat": 0.0025
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
       },
       "oesd": {
-        "draw1": 0.9917,
-        "draw2": 0.0013,
-        "draw3": 0.0069,
-        "pat": 0.0001
+        "draw1": 1.0,
+        "draw2": 0.0,
+        "draw3": 0.0,
+        "pat": 0.0
       },
       "pat_flush_straight": {
         "draw1": 0.0,
@@ -450,33 +450,33 @@
       },
       "quads_fh": {
         "draw1": 0.0,
-        "draw2": 0.0006,
-        "draw3": 0.0,
-        "pat": 0.9994
-      },
-      "trash": {
-        "draw1": 0.0039,
-        "draw2": 0.0711,
-        "draw3": 0.0863,
-        "pat": 0.8387
-      },
-      "trips": {
-        "draw1": 0.8375,
-        "draw2": 0.1589,
-        "draw3": 0.0,
-        "pat": 0.0036
-      },
-      "two_broadway": {
-        "draw1": 0.0041,
-        "draw2": 0.0855,
-        "draw3": 0.9053,
-        "pat": 0.0051
-      },
-      "two_pair": {
-        "draw1": 0.9934,
         "draw2": 0.0,
         "draw3": 0.0,
-        "pat": 0.0066
+        "pat": 1.0
+      },
+      "trash": {
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 0.0105,
+        "pat": 0.9895
+      },
+      "trips": {
+        "draw1": 1.0,
+        "draw2": 0.0,
+        "draw3": 0.0,
+        "pat": 0.0
+      },
+      "two_broadway": {
+        "draw1": 0.0,
+        "draw2": 0.0,
+        "draw3": 1.0,
+        "pat": 0.0
+      },
+      "two_pair": {
+        "draw1": 1.0,
+        "draw2": 0.0,
+        "draw3": 0.0,
+        "pat": 0.0
       }
     }
   }

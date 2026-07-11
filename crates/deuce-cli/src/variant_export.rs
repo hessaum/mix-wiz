@@ -9,7 +9,7 @@ use crate::export::{
 use deuce_game::precompute::NUM_DRAW_ACTIONS;
 use deuce_game::tree::NodeBody;
 use deuce_game::{build_tree, CardModel, Game, Spot};
-use deuce_solver::{exploitability_of, solve, Solution};
+use deuce_solver::{action_values, exploitability_of, solve, NodeReach, Solution};
 use std::collections::BTreeMap;
 
 const DRAW_LABELS: [&str; NUM_DRAW_ACTIONS] = ["pat", "draw1", "draw2", "draw3"];
@@ -31,17 +31,23 @@ fn solve_disp(game: &dyn Game, model: &CardModel, s: usize) -> usize {
     }
 }
 
-/// Prior-weighted aggregation of a node's strategy from solve-buckets to the
-/// game's display classes.
+/// Reach-weighted aggregation of a node's strategy from solve-buckets to the
+/// game's display classes: each solve bucket contributes by its probability of
+/// actually reaching `node` under the solved profile (prior only as a fallback
+/// for classes that essentially never arrive). Mirrors `export::aggregate` so
+/// variant display tables match the holdings that actually reach filtered nodes
+/// (opener-vs-3bet etc.), not the dealt population. At the root, reach = prior.
 fn aggregate(
     game: &dyn Game,
     sol: &Solution,
     model: &CardModel,
+    reach: &NodeReach,
     node: usize,
     labels: &[&str],
 ) -> ClassTable {
     let ndisp = game.display_classes().len();
     let na_present = sol.nactions(node);
+    let rv = reach.get(&node);
     // group solve buckets by display class
     let mut groups: Vec<Vec<usize>> = vec![Vec::new(); ndisp];
     for s in 0..n_solve(model) {
@@ -51,13 +57,23 @@ fn aggregate(
     let mut out: ClassTable = BTreeMap::new();
     for (d, (slug, _)) in classes.iter().enumerate() {
         let subs = &groups[d];
-        let wsum: f64 = subs.iter().map(|&p| model.pre_prior[p]).sum();
+        // reach weight per solve bucket; fall back to prior if this class never
+        // reaches the node (reach mass ~0).
+        let mut w: Vec<f64> = subs
+            .iter()
+            .map(|&p| rv.and_then(|r| r.get(p)).copied().unwrap_or(0.0))
+            .collect();
+        let mut wsum: f64 = w.iter().sum();
+        if wsum <= 1e-12 {
+            w = subs.iter().map(|&p| model.pre_prior[p]).collect();
+            wsum = w.iter().sum();
+        }
         let mut row = BTreeMap::new();
         for (a, label) in labels.iter().enumerate() {
             let mut acc = 0.0;
             if a < na_present && wsum > 0.0 {
-                for &p in subs {
-                    acc += model.pre_prior[p] * sol.strategy(node, p)[a];
+                for (i, &p) in subs.iter().enumerate() {
+                    acc += w[i] * sol.strategy(node, p)[a];
                 }
                 acc /= wsum;
             }
@@ -146,6 +162,9 @@ pub fn export_variant_spot(
     // as in `export::export_spot` (`sol` keeps the raw certificate + EV).
     let pure = sol.purified(PURIFY_THRESHOLD);
     let purified_exploitability_mbb = exploitability_of(&tree, &pure);
+    // Per-node own-reach under the purified (displayed) profile — the aggregation
+    // weights for every display table below (at the root this equals the prior).
+    let (_evs, reach) = action_values(&tree, &pure);
 
     let root = tree.root;
     let bb = match &tree.nodes[root].body {
@@ -175,28 +194,34 @@ pub fn export_variant_spot(
         None => None,
     };
 
-    let rfi = aggregate(game, &pure, model, root, &["fold", "open", "limp"]);
-    let bb_3bet = aggregate(game, &pure, model, bb, &["fold", "call", "3bet"]);
+    let rfi = aggregate(game, &pure, model, &reach, root, &["fold", "open", "limp"]);
+    let bb_3bet = aggregate(game, &pure, model, &reach, bb, &["fold", "call", "3bet"]);
     let opener_vs_3bet = match o3 {
-        Some(n) => aggregate(game, &pure, model, n, &["fold", "call", "4bet"]),
+        Some(n) => aggregate(game, &pure, model, &reach, n, &["fold", "call", "4bet"]),
         None => ClassTable::new(),
     };
     let bb_vs_limp = match limp_node {
-        Some(n) => aggregate(game, &pure, model, n, &["check", "raise"]),
+        Some(n) => aggregate(game, &pure, model, &reach, n, &["check", "raise"]),
         None => ClassTable::new(),
     };
     let opener_vs_iso = match opener_iso_node {
-        Some(n) => aggregate(game, &pure, model, n, &["fold", "call", "3bet"]),
+        Some(n) => aggregate(game, &pure, model, &reach, n, &["fold", "call", "3bet"]),
         None => ClassTable::new(),
     };
 
-    // draws: OOP = BB draw node; IP = opener draw, weighted by BB's draw mix
-    let oop = aggregate(game, &pure, model, bb_draw, &DRAW_LABELS);
+    // draws: OOP = BB draw node; IP = opener draw, weighted by BB's draw mix.
+    // BB's draw marginal is reach-weighted (BB only reaches bb_draw after calling),
+    // falling back to prior if the node was unreached.
+    let oop = aggregate(game, &pure, model, &reach, bb_draw, &DRAW_LABELS);
     let na = pure.nactions(bb_draw);
+    let rv_draw = reach.get(&bb_draw);
     let mut pa = [0.0f64; NUM_DRAW_ACTIONS];
     let mut wsum = 0.0;
     for p in 0..n_solve(model) {
-        let w = model.pre_prior[p];
+        let w = rv_draw
+            .and_then(|r| r.get(p))
+            .copied()
+            .unwrap_or(model.pre_prior[p]);
         wsum += w;
         let s = pure.strategy(bb_draw, p);
         for a in 0..na {
@@ -218,7 +243,7 @@ pub fn export_variant_spot(
             NodeBody::Transition { child, .. } => *child,
             _ => continue,
         };
-        let t = aggregate(game, &pure, model, opener_draw, &DRAW_LABELS);
+        let t = aggregate(game, &pure, model, &reach, opener_draw, &DRAW_LABELS);
         for (slug, acts) in &t {
             let row = ip_acc.entry(slug.clone()).or_default();
             for (act, v) in acts {
