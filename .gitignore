@@ -6,3 +6,4 @@ web/dist
 .DS_Store
 *.log
 ranges/td_*_card_model.json
+web/public/ranges/td_*_card_model.json
