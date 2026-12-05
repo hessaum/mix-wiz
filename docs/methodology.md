@@ -18,7 +18,8 @@ maximum (ace-high straight flush). `LowballRank` is a packed `u32` where smaller
   contain the card just below its top) is the strategically decisive axis. These 13 are
   aggregated (reach-weighted — each bucket by its probability of actually arriving at the node
   under the solved profile) to **11 display classes** for the trainer. The heads-up 2-7 and all
-  single-winner/split variants use this reach weighting; the 6-max (`sixmax`) display summaries
+  single-winner/split variants (range tables and the full-hand walker) use this reach weighting;
+  the 6-max (`sixmax`) display summaries
   still aggregate prior-weighted (a documented follow-up — its MCCFR engine has no reach vector).
 - **Post-draw buckets (10):** made-strength bins (`wheel, 7-low, smooth/rough 8, 9, 10, jack-high,
   queen+ high, one pair, two-pair-or-worse`).
@@ -73,7 +74,12 @@ spot carries its own certificate (`exploitability_mbb` in the JSON): most shippe
 ≤0.02 mbb, worst case 0.07 mbb at the deepest stacks (see per-file values; the deeper the tree,
 the more iterations the fixed budget must stretch across). This ε certifies the **raw average
 mix** of the abstracted game; the web display purifies rows (< threshold snapped to 0), so the
-exporter also re-certifies that purified profile (`purified_exploitability_mbb`). The
+exporter also re-certifies that purified profile (`purified_exploitability_mbb`). The full-hand
+walker files (`fullhand_*.json`) follow the same contract: strategies and reach weights come from
+the purified profile and carry their own `purified_exploitability_mbb` (all six games' deep spots
+at 200k iters: 0.03–2.6 mbb, vs ≤0.01 mbb raw; per-game table in ADR-0017). Their per-action EVs are computed under the purified
+profile too, except at nodes the opponent never reaches once dust actions are snapped away — there
+the raw profile's conditional EV is kept (see ADR-0017 errata). The
 *abstraction* error (deterministic-discard within a draw count, coarse buckets, dropped card
 removal, single post-draw street) is a separate, disclosed quantity that neither gap captures.
 
