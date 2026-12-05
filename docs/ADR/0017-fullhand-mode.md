@@ -62,7 +62,25 @@ and only certified that; the walker purified client-side, so the shipped
   ≤ 0.05 bb; changes > 1 bb are confined to 14–33 rarely-reached post-draw nodes per
   spot where the opponent's range is now only its non-dust holdings.
 
-Re-solved 2-7 deep spots @ 200k: purified ε 0.38–0.76 mbb (raw 0.001–0.005 mbb, opener
-EV unchanged); displayed frequencies moved ≤ 0.3 pp. The other games' `fullhand_*`
-files and the triple-draw walker (`tdwalk_*`, `purified_exploitability_mbb` omitted)
-still ship the raw mix and are purified client-side until re-exported.
+Re-solved all 42 deep spots (6 games × 7) @ 200k. Purified ε by game (raw ε 0.0002–0.01
+mbb throughout; opener EV unchanged; displayed frequencies moved ≤ 0.34 pp everywhere;
+node/action structure identical):
+
+| game    | purified ε (mbb) | on-path EV Δ p99 (bb) |
+|---------|------------------|-----------------------|
+| 2-7     | 0.38–0.76        | ≤ 0.05                |
+| A-5     | 0.24–1.15; 2.57 at MTT 100bb | ≤ 0.17; 4.6 at MTT 100bb |
+| high    | 0.30–2.00        | ≤ 0.012               |
+| badeucy | 0.03–0.18        | ≤ 0.017               |
+| badacey | 0.07–0.32        | ≤ 0.031               |
+| archie  | 0.04–0.99        | 0.11–6.5              |
+
+Large EV shifts (≫1 bb) are confined to thinly-reached lines whose opponent range was
+mostly dust — post-draw raises/jams, and in Archie/Badacey a few preflop lines (e.g.
+Archie MTT 100bb open-limp, taken by one class at ≤3.4%; Badacey cash 50bb jam-over-4bet,
+≤1.3%). There the conditional EV is now vs the opponent's non-dust holdings only. A-5 MTT
+100bb and Archie are the least-converged spots (highest raw ε), hence the most dust; more
+iterations would tighten them. Nodes with in-range classes but all-zero EVs (opponent
+reach exactly 0 even in the raw mix: up to 85/spot in Badeucy) pre-date this change and
+are unchanged. The triple-draw walker (`tdwalk_*`, `purified_exploitability_mbb`
+omitted) still ships the raw mix and is purified client-side.

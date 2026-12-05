@@ -76,8 +76,8 @@ the more iterations the fixed budget must stretch across). This ε certifies the
 mix** of the abstracted game; the web display purifies rows (< threshold snapped to 0), so the
 exporter also re-certifies that purified profile (`purified_exploitability_mbb`). The full-hand
 walker files (`fullhand_*.json`) follow the same contract: strategies and reach weights come from
-the purified profile and carry their own `purified_exploitability_mbb` (2-7 deep spots: 0.38–0.76
-mbb at 200k iters, vs 0.001–0.005 mbb raw). Their per-action EVs are computed under the purified
+the purified profile and carry their own `purified_exploitability_mbb` (all six games' deep spots
+at 200k iters: 0.03–2.6 mbb, vs ≤0.01 mbb raw; per-game table in ADR-0017). Their per-action EVs are computed under the purified
 profile too, except at nodes the opponent never reaches once dust actions are snapped away — there
 the raw profile's conditional EV is kept (see ADR-0017 errata). The
 *abstraction* error (deterministic-discard within a draw count, coarse buckets, dropped card
