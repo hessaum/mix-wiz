@@ -6,13 +6,20 @@
 //! Action kinds/sizes are re-derived from the node labels + the same betting
 //! formulas `tree_build` uses (open/3-bet/4-bet sizes, `bet_tos`, raise mults), so
 //! the export matches the solved tree exactly; a root-EV check validates it.
+//!
+//! Same display contract as the HU range export (`export::export_spot`, Nash-loss
+//! audit): every strategy, EV and reach weight serialized here comes from the
+//! display-purified profile (rows snapped at [`PURIFY_THRESHOLD`] and
+//! renormalized), and that exact profile is re-certified as
+//! `purified_exploitability_mbb` — so the walker renders the file as-is and the
+//! certificate describes the strategy users actually see.
 
-use crate::export::ClassInfo;
+use crate::export::{ClassInfo, PURIFY_THRESHOLD};
 use deuce_game::config::{BB_ANTE, BIG_BLIND, SMALL_BLIND};
 use deuce_game::precompute::NUM_DRAW_ACTIONS;
 use deuce_game::tree::{NodeBody, Tree};
 use deuce_game::{build_tree, BetSizes, CardModel, Format, Game, Spot};
-use deuce_solver::{action_values, solve};
+use deuce_solver::{action_values, exploitability_of, solve};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -95,7 +102,14 @@ pub struct FullHandFile {
     pub depth_bb: u32,
     pub iterations: u64,
     pub opener_ev_bb: f64,
+    /// Certificate for the RAW average strategy (what the solver converged to).
     pub exploitability_mbb: f64,
+    /// Certificate for the PURIFIED profile actually serialized in `nodes` — the
+    /// number the UI surfaces next to displayed frequencies. `None` (omitted) for
+    /// exporters that still serialize the raw mix (the triple-draw walker), which
+    /// the web then purifies client-side as a legacy file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub purified_exploitability_mbb: Option<f64>,
     pub pre_classes: Vec<ClassInfo>,
     pub post_classes: Vec<ClassInfo>,
     pub root: i64,
@@ -118,6 +132,9 @@ struct Walker<'a> {
 impl<'a> Walker<'a> {
     /// Reach-weighted aggregation of strategy + EV from solve-buckets to display
     /// classes. `pre` selects the bucket space (pre display classes vs post tiers).
+    /// Classes that (essentially) never reach the node get an all-zero row — the
+    /// walker uses that as its "not in range here" signal, so unlike the HU range
+    /// tables there is deliberately no prior-weighted fallback.
     fn aggregate(&self, id: usize, na: usize, pre: bool) -> (Vec<Vec<f64>>, Vec<Vec<f64>>) {
         let reach = self.reach.get(&id);
         let evs = self.evs.get(&id);
@@ -139,10 +156,14 @@ impl<'a> Walker<'a> {
             wsum[cls] += w;
         }
         for c in 0..nclass {
-            if wsum[c] > EPS {
-                for a in 0..na {
+            for a in 0..na {
+                if wsum[c] > EPS {
                     strat[c][a] = r4(strat[c][a] / wsum[c]);
                     ev[c][a] = r4(ev[c][a] / wsum[c]);
+                } else {
+                    // unreached: emit exact zeros, not un-normalized float dust
+                    strat[c][a] = 0.0;
+                    ev[c][a] = 0.0;
                 }
             }
         }
@@ -373,7 +394,27 @@ impl<'a> Walker<'a> {
 pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u64) -> FullHandFile {
     let tree = build_tree(spot, model);
     let sol = solve(&tree, iters);
-    let (evs, reach) = action_values(&tree, &sol);
+    // Serialize the display-purified profile and certify THAT profile, exactly as
+    // in `export::export_spot` (`sol` keeps the raw certificate + opener EV).
+    // Reach weights and on-path EVs are computed under `pure`, so every number in
+    // a node is consistent with the frequencies shown beside it.
+    let pure = sol.purified(PURIFY_THRESHOLD);
+    let purified_exploitability_mbb = exploitability_of(&tree, &pure);
+    let (mut evs, reach) = action_values(&tree, &pure);
+    // Off-path fallback: purification zeroes the dust actions that led into many
+    // post-draw subtrees, so under `pure` the OPPONENT never reaches them and
+    // `action_values` reports every EV there as exactly 0 (it normalizes by
+    // opponent reach mass). The walker still lets users click into those lines,
+    // so for such nodes keep the raw profile's conditional EVs (vs the opponent's
+    // residual range) — what this file showed before server-side purification.
+    let (evs_raw, _) = action_values(&tree, &sol);
+    for (id, ev) in evs.iter_mut() {
+        if ev.iter().all(|row| row.iter().all(|&x| x == 0.0)) {
+            if let Some(raw) = evs_raw.get(id) {
+                *ev = raw.clone();
+            }
+        }
+    }
 
     let num_pre = model.pre_prior.len();
     let num_post = model.equity.share.len();
@@ -399,7 +440,7 @@ pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u
 
     let mut w = Walker {
         tree: &tree,
-        sol: &sol,
+        sol: &pure,
         evs,
         reach,
         game,
@@ -437,6 +478,7 @@ pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u
         iterations: iters,
         opener_ev_bb: r4(sol.opener_ev_bb),
         exploitability_mbb: r4(sol.exploitability_mbb),
+        purified_exploitability_mbb: Some(r4(purified_exploitability_mbb)),
         pre_classes,
         post_classes,
         root: tree.root as i64,

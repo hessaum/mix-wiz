@@ -91,7 +91,20 @@ export function FullHandWalker({ file }: Props) {
           </div>
           <div className="fh-sub">
             Walk the hand: click an action to advance the line. Each cell shows the GTO frequency and
-            its EV (bb) for that hand class.
+            its EV (bb) for that hand class.{" "}
+            <span
+              title={
+                file.purified_exploitability_mbb != null
+                  ? "Exploitability of the displayed (purified) strategy"
+                  : "Nash gap of the raw solver mix"
+              }
+            >
+              Solved to{" "}
+              <span className="fh-num">
+                {(file.purified_exploitability_mbb ?? file.exploitability_mbb).toFixed(2)} mbb
+              </span>
+              .
+            </span>
           </div>
         </div>
         <div className="fh-controls">

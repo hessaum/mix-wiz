@@ -325,6 +325,7 @@ pub fn export_triple_draw_limit(
         iterations: iters,
         opener_ev_bb: r4(sol.opener_ev_bb),
         exploitability_mbb: r4(sol.exploitability_mbb),
+        purified_exploitability_mbb: None, // raw mix; not yet server-purified
         pre_classes,
         post_classes,
         root: tree.root as i64,
