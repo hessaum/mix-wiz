@@ -1,0 +1,176 @@
+/* MixWiz design tokens (SPEC §3.1; values are normative). The ONLY global stylesheet besides reset.css.
+   No hex literals anywhere else except src/ds/actionColors.ts (SPEC D20, §4.1 rule 3). Owner: WP0a. */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin-var.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-latin-var.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* §3.1.1 surfaces, text, lines */
+  --surface-0: #0b0e15;
+  --surface-1: #10141d;
+  --surface-2: #151a26;
+  --surface-3: #1c2331;
+  --surface-4: #232b3c;
+  --scrim: rgba(5, 7, 12, 0.72);
+  --line: #222939;
+  --line-strong: #2e3749;
+  --focus: #62e0b5;
+  --text: #e9edf5;
+  --text-dim: #98a3b8;
+  --text-faint: #66718a;
+  --text-inverse: #0b0f16;
+  --brand: #22c993;
+  --brand-hi: #62e0b5;
+  --on-brand: #062018;
+  --info: #5c9dff;
+  --warn: #e8b04a;
+  --danger: #ef6a6a;
+  --ok: #3fd29b;
+  --felt: #17251f;
+  --felt-line: #2c4237;
+  --felt-hi: #1e3329;
+  --cell-off: #05070b;
+  --hatch: rgba(255, 255, 255, 0.06);
+  --card-face: #f4f6fa;
+  --white: #ffffff;
+
+  /* §3.1.2 type scale */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --fs-2xs: 10px;  --lh-2xs: 12px;
+  --fs-xs: 11px;   --lh-xs: 14px;
+  --fs-sm: 12px;   --lh-sm: 16px;
+  --fs-md: 13px;   --lh-md: 18px;
+  --fs-lg: 15px;   --lh-lg: 20px;
+  --fs-xl: 18px;   --lh-xl: 24px;
+  --fs-2xl: 24px;  --lh-2xl: 30px;
+  --fs-card: 22px; --lh-card: 22px;
+
+  /* §3.1.3 spacing, radii, elevation, z, motion */
+  --sp-1: 2px; --sp-2: 4px; --sp-3: 6px; --sp-4: 8px; --sp-5: 12px;
+  --sp-6: 16px; --sp-7: 20px; --sp-8: 24px; --sp-9: 32px; --sp-10: 40px;
+  --r-xs: 3px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-full: 999px;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --z-sticky: 10; --z-dropdown: 30; --z-popover: 40; --z-sheet: 50; --z-modal: 60; --z-toast: 70; --z-tooltip: 80;
+  --dur-1: 90ms; --dur-2: 160ms; --dur-3: 240ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --row-h-compact: 24px; --row-h: 30px; --row-h-touch: 44px;
+  --topbar-h: 48px; --bottombar-h: 56px; --statusbar-h: 24px;
+  --row-h-density: var(--row-h-compact);
+
+  /* §3.1.4 action colors (betting family) */
+  --act-fold: #5b8fd9;
+  --act-check: #4fae68;
+  --act-call: #5fc27a;
+  --act-limp: #8fd49c;
+  --act-agg-1: #f6b2a6;
+  --act-agg-2: #f2907f;
+  --act-agg-3: #ef6a5e;
+  --act-agg-4: #d9503f;
+  --act-agg-5: #b83c2f;
+  --act-agg-6: #922c22;
+  --act-allin: #6e1d18;
+  --ink-dark: #0b0f16;
+  --ink-light: #ffffff;
+  /* draw family (never reuses betting hues) */
+  --draw-0: #e9b949;
+  --draw-1: #c3a6f7;
+  --draw-2: #9a74ea;
+  --draw-3: #6a45c8;
+  --snow-hatch: rgba(11, 15, 22, 0.35);
+  --break-outline: #e9edf5;
+  /* status fills */
+  --fallback-a: #3a4152;
+  --fallback-b: #2b3140;
+  /* data scales */
+  --ev-neg: #e87660;
+  --ev-zero: #2a3142;
+  --ev-pos: #3fbf8a;
+  --seq-1: #1b2238; --seq-2: #213a63; --seq-3: #245a86; --seq-4: #277b96; --seq-5: #2f9a95;
+  --seq-6: #4db68a; --seq-7: #86cd7a; --seq-8: #c6dd6c; --seq-9: #f0e56a;
+  --leak-high: #ef6a5e;
+  --leak-low: #5c9dff;
+
+  /* §3.1.5 grades */
+  --grade-best: #3fd29b;
+  --grade-good: #9ad9ae;
+  --grade-slip: #e8c55a;
+  --grade-miss: #f09a4a;
+  --grade-blunder: #ef5a5a;
+  --grade-off: #d98a5a;
+
+  /* suits (cards read only these vars) */
+  --suit-c: #35c98f;
+  --suit-d: #4f9df7;
+  --suit-h: #f0655f;
+  --suit-s: #e9edf5;
+}
+
+/* 2-colour deck (root class name and localStorage key `deckColors` kept from v1) */
+html.deck-2color {
+  --suit-c: #e9edf5;
+  --suit-s: #e9edf5;
+  --suit-d: #f0655f;
+  --suit-h: #f0655f;
+}
+
+/* CVD preset: same token names, swapped values (§3.1.4) */
+html.theme-cvd {
+  --act-fold: #7aa6e8;
+  --act-check: #46c1d6;
+  --act-call: #46c1d6;
+  --act-limp: #46c1d6;
+  --act-agg-1: #ffd1a1;
+  --act-agg-2: #ffb26b;
+  --act-agg-3: #ff9233;
+  --act-agg-4: #e9741a;
+  --act-agg-5: #bd560b;
+  --act-agg-6: #93430a;
+  --act-allin: #5e2a06;
+  --draw-0: #f5e17a;
+  --draw-1: #e3a5e0;
+  --draw-2: #c06fc0;
+  --draw-3: #8b3f8f;
+  --ev-neg: #ff9233;
+  --ev-pos: #5c9dff;
+  --leak-high: #ff9233;
+  --leak-low: #5c9dff;
+}
+
+/* §3.1.6 density */
+html.density-compact { --row-h-density: var(--row-h-compact); }
+html.density-comfortable { --row-h-density: var(--row-h); }
+
+/* Reduced motion / freeze=1: every duration is 0 (§3.1.3, D17) */
+html.reduce-motion {
+  --dur-1: 0ms;
+  --dur-2: 0ms;
+  --dur-3: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-on) {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}
+
+/* Touch: ≥ 44 px hit areas (§2.13) */
+@media (pointer: coarse) {
+  :root { --row-h-density: var(--row-h-touch); }
+}

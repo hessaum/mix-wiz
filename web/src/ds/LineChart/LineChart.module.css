@@ -1,0 +1,29 @@
+.chart { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; width: 100%; }
+.plot { position: relative; width: 100%; min-width: 0; border-radius: var(--r-sm); outline: none; }
+.plot:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.svg { display: block; overflow: visible; touch-action: pan-y; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.zero { stroke: var(--line-strong); stroke-width: 1; }
+.axis { stroke: var(--line-strong); stroke-width: 1; }
+.tick { fill: var(--text-faint); font-size: 10px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.title { fill: var(--text-dim); font-size: 11px; font-weight: 600; }
+.line { stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.dot { stroke: var(--surface-1); stroke-width: 1; }
+.cross { stroke: var(--text-faint); stroke-dasharray: 3 3; }
+.focusDot { stroke: var(--surface-0); stroke-width: 2; }
+.tip {
+  position: absolute; top: 8px; z-index: var(--z-tooltip); pointer-events: none; min-width: 120px;
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-sm); background: var(--surface-4); border: 1px solid var(--line-strong); box-shadow: var(--shadow-pop);
+  font-size: var(--fs-xs); line-height: var(--lh-xs);
+}
+.tipHead { color: var(--text-dim); font-weight: 600; margin-bottom: var(--sp-2); }
+.tipRow { display: flex; align-items: center; gap: var(--sp-3); white-space: nowrap; }
+.tipRow b { margin-left: auto; padding-left: var(--sp-4); font-family: var(--font-mono); color: var(--text); }
+.tipLabel { color: var(--text-dim); }
+.sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+.empty {
+  display: flex; align-items: center; justify-content: center; width: 100%; padding: var(--sp-6);
+  border: 1px dashed var(--line-strong); border-radius: var(--r-sm);
+  color: var(--text-dim); font-size: var(--fs-sm); line-height: var(--lh-sm); text-align: center;
+}

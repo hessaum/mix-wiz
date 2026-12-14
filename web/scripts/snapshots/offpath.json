@@ -1,0 +1,299 @@
+{
+  "note": "Off-path class counts per full-hand tree (scripts/verify-reach.ts, SPEC §4.5.2).",
+  "files": {
+    "a5:cash:50": {
+      "decision": 6555,
+      "A": 3382,
+      "B": 2758,
+      "C": 59,
+      "firstC": "4616"
+    },
+    "a5:cash:100": {
+      "decision": 7899,
+      "A": 4034,
+      "B": 3370,
+      "C": 24,
+      "firstC": "6308"
+    },
+    "a5:cash:150": {
+      "decision": 8315,
+      "A": 4050,
+      "B": 3516,
+      "C": 43,
+      "firstC": "6740"
+    },
+    "a5:cash:200": {
+      "decision": 8379,
+      "A": 4014,
+      "B": 3579,
+      "C": 47,
+      "firstC": "6740"
+    },
+    "a5:mtt:50": {
+      "decision": 5307,
+      "A": 2318,
+      "B": 2202,
+      "C": 78,
+      "firstC": "3965"
+    },
+    "a5:mtt:75": {
+      "decision": 6459,
+      "A": 2930,
+      "B": 2554,
+      "C": 67,
+      "firstC": "4871"
+    },
+    "a5:mtt:100": {
+      "decision": 7195,
+      "A": 2899,
+      "B": 2986,
+      "C": 19,
+      "firstC": "5651"
+    },
+    "archie:cash:50": {
+      "decision": 6811,
+      "A": 4079,
+      "B": 2142,
+      "C": 20,
+      "firstC": "4618"
+    },
+    "archie:cash:100": {
+      "decision": 8091,
+      "A": 4221,
+      "B": 3208,
+      "C": 8,
+      "firstC": "5233"
+    },
+    "archie:cash:150": {
+      "decision": 8347,
+      "A": 4514,
+      "B": 3155,
+      "C": 5,
+      "firstC": "5269"
+    },
+    "archie:cash:200": {
+      "decision": 8411,
+      "A": 4547,
+      "B": 3052,
+      "C": 3,
+      "firstC": "10723"
+    },
+    "archie:mtt:50": {
+      "decision": 5371,
+      "A": 2697,
+      "B": 2183,
+      "C": 14,
+      "firstC": "2499"
+    },
+    "archie:mtt:75": {
+      "decision": 6683,
+      "A": 3417,
+      "B": 2636,
+      "C": 12,
+      "firstC": "4746"
+    },
+    "archie:mtt:100": {
+      "decision": 7323,
+      "A": 3716,
+      "B": 2920,
+      "C": 125,
+      "firstC": "2484"
+    },
+    "badacey:cash:50": {
+      "decision": 6139,
+      "A": 3581,
+      "B": 2395,
+      "C": 107,
+      "firstC": "16"
+    },
+    "badacey:cash:100": {
+      "decision": 7611,
+      "A": 4562,
+      "B": 2848,
+      "C": 149,
+      "firstC": "318"
+    },
+    "badacey:cash:150": {
+      "decision": 8027,
+      "A": 4707,
+      "B": 3123,
+      "C": 109,
+      "firstC": "339"
+    },
+    "badacey:cash:200": {
+      "decision": 8251,
+      "A": 4807,
+      "B": 3249,
+      "C": 79,
+      "firstC": "70"
+    },
+    "badacey:mtt:50": {
+      "decision": 4667,
+      "A": 2330,
+      "B": 1717,
+      "C": 41,
+      "firstC": "366"
+    },
+    "badacey:mtt:75": {
+      "decision": 6267,
+      "A": 3216,
+      "B": 2270,
+      "C": 108,
+      "firstC": "318"
+    },
+    "badacey:mtt:100": {
+      "decision": 6523,
+      "A": 3200,
+      "B": 2492,
+      "C": 127,
+      "firstC": "115"
+    },
+    "badeucy:cash:50": {
+      "decision": 5819,
+      "A": 3680,
+      "B": 2050,
+      "C": 85,
+      "firstC": "3101"
+    },
+    "badeucy:cash:100": {
+      "decision": 7707,
+      "A": 4359,
+      "B": 3175,
+      "C": 239,
+      "firstC": "209"
+    },
+    "badeucy:cash:150": {
+      "decision": 8027,
+      "A": 4485,
+      "B": 3241,
+      "C": 137,
+      "firstC": "70"
+    },
+    "badeucy:cash:200": {
+      "decision": 8251,
+      "A": 4744,
+      "B": 3231,
+      "C": 136,
+      "firstC": "4353"
+    },
+    "badeucy:mtt:50": {
+      "decision": 4443,
+      "A": 2270,
+      "B": 1669,
+      "C": 76,
+      "firstC": "55"
+    },
+    "badeucy:mtt:75": {
+      "decision": 5819,
+      "A": 3304,
+      "B": 2032,
+      "C": 106,
+      "firstC": "472"
+    },
+    "badeucy:mtt:100": {
+      "decision": 6523,
+      "A": 3629,
+      "B": 2236,
+      "C": 108,
+      "firstC": "10"
+    },
+    "deuce:cash:50": {
+      "decision": 6267,
+      "A": 3917,
+      "B": 2163,
+      "C": 37,
+      "firstC": "245"
+    },
+    "deuce:cash:100": {
+      "decision": 7867,
+      "A": 4424,
+      "B": 3135,
+      "C": 7,
+      "firstC": "6227"
+    },
+    "deuce:cash:150": {
+      "decision": 8219,
+      "A": 4495,
+      "B": 3352,
+      "C": 3,
+      "firstC": "6086"
+    },
+    "deuce:cash:200": {
+      "decision": 8379,
+      "A": 4551,
+      "B": 3418,
+      "C": 1,
+      "firstC": "6800"
+    },
+    "deuce:mtt:50": {
+      "decision": 4827,
+      "A": 2214,
+      "B": 2008,
+      "C": 4,
+      "firstC": "218"
+    },
+    "deuce:mtt:75": {
+      "decision": 5531,
+      "A": 2486,
+      "B": 2156,
+      "C": 22,
+      "firstC": "3965"
+    },
+    "deuce:mtt:100": {
+      "decision": 6587,
+      "A": 3081,
+      "B": 2682,
+      "C": 44,
+      "firstC": "5348"
+    },
+    "high:cash:50": {
+      "decision": 7035,
+      "A": 3931,
+      "B": 2978,
+      "C": 5,
+      "firstC": "10154"
+    },
+    "high:cash:100": {
+      "decision": 8091,
+      "A": 4366,
+      "B": 3517,
+      "C": 6,
+      "firstC": "6608"
+    },
+    "high:cash:150": {
+      "decision": 8347,
+      "A": 4427,
+      "B": 3671,
+      "C": 2,
+      "firstC": "9960"
+    },
+    "high:cash:200": {
+      "decision": 8411,
+      "A": 4485,
+      "B": 3734,
+      "C": 0,
+      "firstC": null
+    },
+    "high:mtt:50": {
+      "decision": 6043,
+      "A": 3375,
+      "B": 2560,
+      "C": 1,
+      "firstC": "5992"
+    },
+    "high:mtt:75": {
+      "decision": 7131,
+      "A": 4054,
+      "B": 2936,
+      "C": 0,
+      "firstC": null
+    },
+    "high:mtt:100": {
+      "decision": 7739,
+      "A": 4387,
+      "B": 3151,
+      "C": 0,
+      "firstC": null
+    }
+  }
+}

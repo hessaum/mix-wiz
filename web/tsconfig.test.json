@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Aliases (SPEC §4.1) for `import type` in pure modules; Node erases type-only imports at run time. */
+    "paths": {
+      "@app": ["./src/app/api/index.ts"],
+      "@contracts": ["./src/contracts/index.ts"],
+      "@ds": ["./src/ds/index.ts"],
+      "@domain": ["./src/domain/index.ts"],
+      "@data": ["./src/data/index.ts"],
+      "@kit/honest": ["./src/kit/honest/index.ts"],
+      "@kit/nav": ["./src/kit/index-nav.ts"],
+      "@kit/read": ["./src/kit/index-read.ts"],
+      "@kit/draw": ["./src/kit/draw/index.ts"],
+      "@kit/family": ["./src/kit/family/index.ts"],
+      "@kit/practice": ["./src/kit/practice/index.ts"],
+      "@kit/review": ["./src/kit/review/index.ts"],
+      "@kit/reports": ["./src/kit/reports/index.ts"],
+      "@kit/lab": ["./src/kit/lab/index.ts"]
+    },
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/**/*.test.ts", "scripts/**/*.ts"]
+}

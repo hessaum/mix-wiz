@@ -16,7 +16,10 @@
 //! results are directly comparable to the production vector-CFR ranges.
 
 use deuce_eval::Card;
-use deuce_game::config::{BetSizes, Format, Spot, BB_ANTE, BIG_BLIND, SMALL_BLIND};
+use deuce_game::config::{
+    recommended_limp_for, recommended_sizes_for, BetSizes, Format, Spot, BB_ANTE, BIG_BLIND,
+    OPEN_JAM_MAX_DEPTH, SMALL_BLIND,
+};
 use deuce_game::game::Game;
 use rand::Rng;
 use rand::SeedableRng;
@@ -31,6 +34,9 @@ const BB: usize = 1;
 const EPS: f64 = 1e-6;
 /// Draw actions: pat(0), draw1, draw2, draw3.
 const NUM_DRAW: usize = 4;
+/// Most actions at any decision node (stack buffers of the hot loop): 4 draw
+/// options, or fold / call / up to 4 BB 3-bet sizes over the open.
+const MAX_ACT: usize = 6;
 /// Blocker tiers (0..=4, the last meaning "4 or more").
 pub const NBLK: usize = 5;
 
@@ -87,11 +93,120 @@ enum Node {
     Fold { net: [f64; 2] },
 }
 
+/// Tree shape. `Default` is the pre-ADR-0020 ("legacy") tree, bit-identical to
+/// the engine before the options existed (open 2.5 / 3-bet 8.5 / 4-bet 19, no
+/// limp, no open-jam, post-draw betting only at >=50bb).
+/// [`HumcOptions::production`] is the ADR-0020 production tree, the mirror of
+/// `deuce_game::config::TreeConfig::recommended_for`.
+#[derive(Clone, Copy, Debug)]
+pub struct HumcOptions {
+    /// Full pre-draw lattice (open / 3-bet / 4-bet / iso ladder). `None` =
+    /// `BetSizes::for_spot` (the legacy lattice with its single 4.5 / 13 iso).
+    /// `open_to` / `three_bet_to` below override on top of it.
+    pub sizes: Option<BetSizes>,
+    /// Override the opener's raise-to (bb). `None` = the lattice's open.
+    pub open_to: Option<f64>,
+    /// Override the BB's 3-bet raise-to (bb). `None` = lattice (8.5). Lets an
+    /// open-size study keep the 3-bet proportional to the open.
+    pub three_bet_to: Option<f64>,
+    /// Offer the open-limp line at the root (mirrors `deuce-game::tree_build`):
+    /// BB checks (limped pot → draw → post-draw) or iso-raises to one of the
+    /// sizes in the lattice's iso ladder; the limper then folds / calls /
+    /// re-raises (to that iso's re-raise size); BB folds / calls / jams.
+    pub allow_limp: bool,
+    /// Offer an open-jam at the root when `eff <= open_jam_max_depth` (0 = never).
+    pub open_jam_max_depth: f64,
+    /// Post-draw betting exists when `eff >= post_betting_min_depth`
+    /// (50 = production / ADR-0004 gate; 0 = every depth).
+    pub post_betting_min_depth: f64,
+}
+
+impl Default for HumcOptions {
+    fn default() -> Self {
+        HumcOptions {
+            sizes: None,
+            open_to: None,
+            three_bet_to: None,
+            allow_limp: false,
+            open_jam_max_depth: 0.0,
+            post_betting_min_depth: 50.0,
+        }
+    }
+}
+
+/// Whether the real-card production tree offers the open-limp for `game` at
+/// `spot`: the vector engine's switch ([`recommended_limp_for`], which already
+/// drops Archie MTT 10bb) minus Archie at every MTT depth. In humc the Archie MTT
+/// limp (8-15% at 20-100bb) has zero value (+4.1±5.8 / +3.2±7.0 / -2.3±7.4 /
+/// +0.9±12 mbb at 20/30/50/100bb, same-seed limp-on vs limp-off) and its
+/// strong-class component collapses 2-4x once the BB may also iso to 3.5bb
+/// (pre2 73->19% at 20bb, 33->8% at 30bb; pre0 30->13% at 50bb) — the lattice
+/// artifact that removed Archie MTT 10 from the vector tree (ADR-0020); the
+/// vector engine limps 0% there. 40/75bb were not probed and follow the rule.
+pub fn humc_limp_for(game: &str, spot: Spot) -> bool {
+    recommended_limp_for(game, spot) && !(game == "archie" && spot.format == Format::Mtt)
+}
+
+impl HumcOptions {
+    /// The production (ADR-0020) tree for `game` (its `Game::slug()`) at `spot`,
+    /// identical in shape to the vector engine's `TreeConfig::recommended_for`:
+    /// the swept per-game open size with the 3-bet / 4-bet scaled to it, the
+    /// limp line with the two-size iso lattice (each iso with its own limper
+    /// re-raise), an open-jam at <=25bb and post-draw betting at every depth.
+    /// The one difference is the limp switch ([`humc_limp_for`]: no Archie MTT
+    /// limp).
+    pub fn production(game: &str, spot: Spot) -> HumcOptions {
+        HumcOptions {
+            sizes: Some(recommended_sizes_for(game, spot)),
+            open_to: None,
+            three_bet_to: None,
+            allow_limp: humc_limp_for(game, spot),
+            open_jam_max_depth: OPEN_JAM_MAX_DEPTH,
+            post_betting_min_depth: 0.0,
+        }
+    }
+
+    /// This tree with the opener's size moved to `open_to` and the 3-bet /
+    /// 4-bet rescaled with it (ADR-0020 ladder); the iso lattice is unchanged.
+    pub fn with_scaled_open(mut self, spot: Spot, open_to: f64) -> HumcOptions {
+        let base = self.sizes.unwrap_or_else(|| BetSizes::for_spot(spot));
+        self.sizes = Some(base.with_scaled_ladder(open_to));
+        self.open_to = None;
+        self.three_bet_to = None;
+        self
+    }
+
+    /// Whether this is the untouched legacy tree (no lattice, no overrides).
+    pub fn is_legacy(&self) -> bool {
+        self.sizes.is_none()
+            && self.open_to.is_none()
+            && self.three_bet_to.is_none()
+            && !self.allow_limp
+            && self.open_jam_max_depth == 0.0
+            && self.post_betting_min_depth == 50.0
+    }
+
+    /// The effective pre-draw lattice at `spot` (overrides applied, uncapped).
+    pub fn resolved_sizes(&self, spot: Spot) -> BetSizes {
+        let mut s = self.sizes.unwrap_or_else(|| BetSizes::for_spot(spot));
+        if let Some(o) = self.open_to {
+            s.open_to = o;
+        }
+        if let Some(t) = self.three_bet_to {
+            s.three_bet_to = t;
+        }
+        s
+    }
+}
+
 struct Ctx {
     sizes: BetSizes,
     dead: f64,    // external dead money (folded SB)
     bb_ante: f64, // BB ante (MTT): dead money posted BY the BB, charged to it at terminals
     eff: f64,
+    allow_limp: bool,
+    open_jam: bool,
+    post_min: f64,
 }
 
 /// The built public tree plus the marks needed to report/extract strategies.
@@ -100,15 +215,50 @@ pub struct Tree {
     pub root: usize,
     /// BB's draw node in the single-raised (open-called) pot.
     pub bb_draw_called: usize,
+    /// Root action labels, in child order: `fold, open, [limp], [jam]`.
+    pub root_labels: Vec<&'static str>,
+    /// BB-facing-a-limp node (check / iso [/ iso_big]), if the limp line is offered.
+    pub bb_vs_limp: Option<usize>,
+    /// The limper's decision facing each iso the BB-vs-limp node offers, in
+    /// child order, as `(iso-ladder index, node)`: index 0 = `iso` (exported as
+    /// `opener_vs_iso`), 1 = `iso_big` (`opener_vs_iso_big`). Sizes that cap to
+    /// the same all-in collapse into the first, as in `deuce-game::tree_build`.
+    pub opener_vs_iso: Vec<(usize, usize)>,
+    /// BB-facing-an-open-jam node (fold / call), if the open-jam is offered.
+    pub bb_vs_jam: Option<usize>,
+    /// BB-vs-open action labels in child order: `fold`, `call`, `3bet`, then
+    /// one `3bet_small` / `3bet_big` / `3bet_jam` per extra BB 3-bet size
+    /// (`BetSizes::extra_three_bets`), classified as in `deuce-game::tree_build`.
+    pub bb_vs_open_labels: Vec<&'static str>,
+    /// The opener's decision facing each extra 3-bet, as `(bb_3bet key, node)`.
+    pub opener_vs_3bet_x: Vec<(&'static str, usize)>,
+    /// The nominal (uncapped) pre-draw lattice the tree was built from.
+    pub sizes: BetSizes,
+    /// Whether this tree has a post-draw betting round.
+    pub post_betting: bool,
+    /// The opener's raise-to actually used (capped to the stack).
+    pub open_to: f64,
+    /// The options this tree was built with.
+    pub opts: HumcOptions,
 }
 
 struct Builder {
     nodes: Vec<Node>,
     ctx: Ctx,
+    /// `(iso-ladder index, opener-vs-iso node)` of the root limp line.
+    iso_nodes: Vec<(usize, usize)>,
+    /// BB-vs-open labels and `(key, opener-vs-3bet node)` of the extra 3-bets
+    /// (recorded for the first, i.e. the root, BB-vs-open node).
+    bb_vs_open_labels: Vec<&'static str>,
+    x3_nodes: Vec<(&'static str, usize)>,
 }
 
 impl Builder {
     fn push(&mut self, n: Node) -> usize {
+        if let Node::Decision { children, .. } | Node::Draw { children, .. } = &n {
+            // The hot loop keeps per-node strategies in `[f64; MAX_ACT]` buffers.
+            assert!(children.len() <= MAX_ACT, "node has more than {MAX_ACT} actions");
+        }
         let id = self.nodes.len();
         self.nodes.push(n);
         id
@@ -141,7 +291,7 @@ impl Builder {
     }
 
     fn post_betting_enabled(&self) -> bool {
-        self.ctx.eff >= 50.0
+        self.ctx.eff >= self.ctx.post_min
     }
 
     fn bet_to(&self, inv: [f64; 2], player: usize) -> Option<f64> {
@@ -157,17 +307,129 @@ impl Builder {
 
     // ---- pre-draw betting (mirrors deuce-game::tree_build) ----
 
-    fn opener_open(&mut self, inv: [f64; 2]) -> usize {
+    /// Opener root, children `[fold, open, (limp), (jam)]`. Returns
+    /// (root, labels, bb_vs_limp, bb_vs_jam).
+    fn opener_open(
+        &mut self,
+        inv: [f64; 2],
+    ) -> (usize, Vec<&'static str>, Option<usize>, Option<usize>) {
         let fold = self.fold_node(inv, OPENER); // opener folds pre = gives up nothing it owns; net 0/dead
         let open_to = self.ctx.sizes.open_to.min(self.ctx.eff);
         let mut o = inv;
         o[OPENER] = open_to;
         let after = self.bb_vs_open(o);
+        let mut children = vec![fold, after];
+        let mut labels = vec!["fold", "open"];
+        let mut limp_node = None;
+        let mut jam_node = None;
+        if self.ctx.allow_limp {
+            // Limp = the opener completes to the BB's live blind.
+            let mut l = inv;
+            l[OPENER] = BIG_BLIND;
+            let n = self.bb_vs_limp(l);
+            children.push(n);
+            labels.push("limp");
+            limp_node = Some(n);
+        }
+        if self.ctx.open_jam && self.ctx.eff > open_to + EPS {
+            let mut j = inv;
+            j[OPENER] = self.ctx.eff;
+            let n = self.bb_vs_open_jam(j);
+            children.push(n);
+            labels.push("jam");
+            jam_node = Some(n);
+        }
+        let root = self.push(Node::Decision {
+            player: OPENER as u8,
+            post: false,
+            blk: false,
+            children,
+        });
+        (root, labels, limp_node, jam_node)
+    }
+
+    // ---- open-limp line (mirrors deuce-game::tree_build) ----
+
+    /// BB facing a limp (both in for 1bb): check (→ limped pot) or one
+    /// iso-raise per size of the iso ladder (smallest first); sizes that cap to
+    /// the same all-in collapse into the first (mirrors `build_bb_vs_limp`).
+    fn bb_vs_limp(&mut self, inv: [f64; 2]) -> usize {
+        let (draw, _) = self.draw_phase(inv);
+        let mut children = vec![draw];
+        let mut seen: Vec<f64> = Vec::new();
+        for (k, (iso, iso3)) in self.ctx.sizes.iso_ladder().into_iter().enumerate() {
+            if let Some(iso_to) = self.raise_to(iso, inv[OPENER]) {
+                if seen.iter().any(|&x| (x - iso_to).abs() < 1e-9) {
+                    continue;
+                }
+                seen.push(iso_to);
+                let mut i = inv;
+                i[BB] = iso_to;
+                let n = self.opener_vs_iso(i, iso3);
+                self.iso_nodes.push((k, n));
+                children.push(n);
+            }
+        }
+        self.push(Node::Decision {
+            player: BB as u8,
+            post: false,
+            blk: false,
+            children,
+        })
+    }
+
+    /// Limper facing BB's iso-raise: fold, call, re-raise to `iso_3bet_to`
+    /// (capped at all-in; absent when the iso already is all-in).
+    fn opener_vs_iso(&mut self, inv: [f64; 2], iso_3bet_to: f64) -> usize {
+        let mut children = vec![self.fold_node(inv, OPENER)];
+        let mut call = inv;
+        call[OPENER] = inv[BB];
+        let (draw, _) = self.draw_phase(call);
+        children.push(draw);
+        if let Some(three) = self.raise_to(iso_3bet_to, inv[BB]) {
+            let mut i = inv;
+            i[OPENER] = three;
+            children.push(self.bb_vs_iso3bet(i));
+        }
         self.push(Node::Decision {
             player: OPENER as u8,
             post: false,
             blk: false,
-            children: vec![fold, after],
+            children,
+        })
+    }
+
+    /// BB facing the limper's re-raise over the iso: fold, call, jam.
+    fn bb_vs_iso3bet(&mut self, inv: [f64; 2]) -> usize {
+        let mut children = vec![self.fold_node(inv, BB)];
+        let mut call = inv;
+        call[BB] = inv[OPENER];
+        let (draw, _) = self.draw_phase(call);
+        children.push(draw);
+        if self.ctx.eff > inv[OPENER] + EPS {
+            let mut i = inv;
+            i[BB] = self.ctx.eff;
+            children.push(self.opener_vs_jam(i));
+        }
+        self.push(Node::Decision {
+            player: BB as u8,
+            post: false,
+            blk: false,
+            children,
+        })
+    }
+
+    /// BB facing an open-jam: fold or call (→ all-in draw + showdown).
+    fn bb_vs_open_jam(&mut self, inv: [f64; 2]) -> usize {
+        let fold = self.fold_node(inv, BB);
+        let mut call = inv;
+        call[BB] = inv[OPENER];
+        let (draw, _) = self.draw_phase(call);
+        self.push(Node::Decision {
+            player: BB as u8,
+            post: false,
+            blk: false,
+            children: vec![fold, draw],
         })
     }
 
@@ -178,10 +440,40 @@ impl Builder {
         call[BB] = inv[OPENER];
         let (draw, _mark) = self.draw_phase(call);
         children.push(draw);
-        if let Some(three) = self.raise_to(self.ctx.sizes.three_bet_to, inv[OPENER]) {
-            let mut i = inv;
-            i[BB] = three;
-            children.push(self.opener_vs_3bet(i));
+        // Primary 3-bet, then the extra sizes (mirrors deuce-game::tree_build:
+        // sizes capping to the same amount collapse into the first).
+        let mut labels = vec!["fold", "call"];
+        let mut x3 = Vec::new();
+        let mut seen: Vec<f64> = Vec::new();
+        let mut primary_to = f64::INFINITY;
+        for (k, (three_t, four_t)) in self.ctx.sizes.three_bet_ladder().into_iter().enumerate() {
+            if let Some(three) = self.raise_to(three_t, inv[OPENER]) {
+                if seen.iter().any(|&x| (x - three).abs() < 1e-9) {
+                    continue;
+                }
+                seen.push(three);
+                if k == 0 {
+                    primary_to = three;
+                }
+                let key = match deuce_game::opener_vs_3bet_label(k == 0, three, primary_to, self.ctx.eff) {
+                    "opener-vs-3bet" => "3bet",
+                    "opener-vs-3bet-small" => "3bet_small",
+                    "opener-vs-3bet-big" => "3bet_big",
+                    _ => "3bet_jam",
+                };
+                let mut i = inv;
+                i[BB] = three;
+                let n = self.opener_vs_3bet(i, four_t);
+                children.push(n);
+                labels.push(key);
+                if k > 0 {
+                    x3.push((key, n));
+                }
+            }
+        }
+        if self.bb_vs_open_labels.is_empty() {
+            self.bb_vs_open_labels = labels;
+            self.x3_nodes = x3;
         }
         self.push(Node::Decision {
             player: BB as u8,
@@ -191,14 +483,14 @@ impl Builder {
         })
     }
 
-    fn opener_vs_3bet(&mut self, inv: [f64; 2]) -> usize {
+    fn opener_vs_3bet(&mut self, inv: [f64; 2], four_bet_to: f64) -> usize {
         let mut children = Vec::new();
         children.push(self.fold_node(inv, OPENER));
         let mut call = inv;
         call[OPENER] = inv[BB];
         let (draw, _) = self.draw_phase(call);
         children.push(draw);
-        if let Some(four) = self.raise_to(self.ctx.sizes.four_bet_to, inv[BB]) {
+        if let Some(four) = self.raise_to(four_bet_to, inv[BB]) {
             let mut i = inv;
             i[OPENER] = four;
             children.push(self.bb_vs_4bet(i));
@@ -352,23 +644,39 @@ impl Builder {
 
 /// Build the heads-up tree for `spot`, mirroring the production betting ladder.
 pub fn build_tree(spot: Spot) -> Tree {
+    build_tree_with(spot, HumcOptions::default())
+}
+
+/// [`build_tree`] with optional extensions (limp line, open size, open-jam,
+/// post-draw betting depth gate).
+pub fn build_tree_with(spot: Spot, opts: HumcOptions) -> Tree {
     let dead = SMALL_BLIND; // external dead money (folded SB)
     let bb_ante = match spot.format {
         Format::Mtt => BB_ANTE, // BB ante: dead, charged to the BB at terminals
         Format::Cash => 0.0,
     };
     let bb_init = BIG_BLIND; // LIVE blind only
+    let sizes = opts.resolved_sizes(spot);
+    let eff = spot.depth_bb;
     let ctx = Ctx {
-        sizes: BetSizes::for_spot(spot),
+        sizes,
         dead,
         bb_ante,
-        eff: spot.depth_bb,
+        eff,
+        allow_limp: opts.allow_limp,
+        open_jam: eff <= opts.open_jam_max_depth,
+        post_min: opts.post_betting_min_depth,
     };
+    let post_betting = eff >= opts.post_betting_min_depth;
+    let open_to = sizes.open_to.min(eff);
     let mut b = Builder {
         nodes: Vec::new(),
         ctx,
+        iso_nodes: Vec::new(),
+        bb_vs_open_labels: Vec::new(),
+        x3_nodes: Vec::new(),
     };
-    let root = b.opener_open([0.0, bb_init]);
+    let (root, root_labels, bb_vs_limp, bb_vs_jam) = b.opener_open([0.0, bb_init]);
     // locate the single-raised-pot BB draw node: root -> open -> bb_vs_open -> call child.
     let bb_vs_open = match &b.nodes[root] {
         Node::Decision { children, .. } => children[1],
@@ -382,6 +690,16 @@ pub fn build_tree(spot: Spot) -> Tree {
         nodes: b.nodes,
         root,
         bb_draw_called,
+        root_labels,
+        bb_vs_limp,
+        opener_vs_iso: b.iso_nodes,
+        bb_vs_jam,
+        bb_vs_open_labels: if b.bb_vs_open_labels.is_empty() { vec!["fold", "call"] } else { b.bb_vs_open_labels },
+        opener_vs_3bet_x: b.x3_nodes,
+        sizes,
+        post_betting,
+        open_to,
+        opts,
     }
 }
 
@@ -566,7 +884,20 @@ impl<'a> Solver<'a> {
         spot: Spot,
         seed: u64,
     ) -> Solver<'a> {
-        let tree = build_tree(spot);
+        Solver::with_options(game, tables, blk, split, spot, seed, HumcOptions::default())
+    }
+
+    /// [`Solver::with_tables`] on a tree built with [`HumcOptions`].
+    pub fn with_options(
+        game: &'a dyn Game,
+        tables: Arc<BucketTables>,
+        blk: BlkKind,
+        split: bool,
+        spot: Spot,
+        seed: u64,
+        opts: HumcOptions,
+    ) -> Solver<'a> {
+        let tree = build_tree_with(spot, opts);
         let layout = Layout::build(&tree, game.num_pre(), game.num_post());
         let regret = vec![0.0; layout.total];
         let strat = vec![0.0; layout.total];
@@ -616,7 +947,7 @@ impl<'a> Solver<'a> {
     }
 
     /// Regret-matching strategy into a stack buffer (no allocation).
-    fn strat_into(&self, off: usize, idx: usize, na: usize, out: &mut [f64; NUM_DRAW]) {
+    fn strat_into(&self, off: usize, idx: usize, na: usize, out: &mut [f64; MAX_ACT]) {
         let base = off + idx * na;
         let mut sum = 0.0;
         for a in 0..na {
@@ -637,7 +968,7 @@ impl<'a> Solver<'a> {
     }
 
     /// Average strategy into a stack buffer (no allocation).
-    fn avg_into(&self, id: usize, idx: usize, out: &mut [f64; NUM_DRAW]) -> usize {
+    fn avg_into(&self, id: usize, idx: usize, out: &mut [f64; MAX_ACT]) -> usize {
         let off = self.layout.offset[id];
         let na = self.layout.na[id];
         let base = off + idx * na;
@@ -710,7 +1041,7 @@ impl<'a> Solver<'a> {
         t: f64,
         reach: f64,
     ) -> f64 {
-        let mut ch = [0usize; NUM_DRAW];
+        let mut ch = [0usize; MAX_ACT];
         let (is_draw, player, nch) = match &self.tree.nodes[id] {
             Node::Fold { net } => return net[upd],
             Node::Showdown { invested } => {
@@ -733,11 +1064,11 @@ impl<'a> Solver<'a> {
         let idx = self.iset(id, hand);
         let off = self.layout.offset[id];
         let na = self.layout.na[id];
-        let mut sigma = [0.0f64; NUM_DRAW];
+        let mut sigma = [0.0f64; MAX_ACT];
         self.strat_into(off, idx, na, &mut sigma);
 
         if player == upd {
-            let mut util = [0.0f64; NUM_DRAW];
+            let mut util = [0.0f64; MAX_ACT];
             let mut node_util = 0.0;
             for a in 0..nch {
                 let v = if is_draw {
@@ -842,6 +1173,23 @@ impl<'a> Solver<'a> {
         (sum / self.t as f64) * 1000.0
     }
 
+    /// (public tree nodes, abstract info-sets, regret-table entries).
+    pub fn size(&self) -> (usize, usize, usize) {
+        let isets = self
+            .layout
+            .offset
+            .iter()
+            .zip(&self.layout.dim)
+            .filter(|(o, _)| **o != usize::MAX)
+            .map(|(_, d)| *d)
+            .sum();
+        (self.tree.nodes.len(), isets, self.layout.total)
+    }
+
+    pub fn iterations(&self) -> u64 {
+        self.t
+    }
+
     pub fn num_actions(&self, id: usize) -> usize {
         self.layout.na[id]
     }
@@ -873,6 +1221,22 @@ impl<'a> Solver<'a> {
         acc / samples as f64
     }
 
+    /// [`Solver::game_value`] plus its Monte-Carlo standard error (bb).
+    pub fn game_value_se(&self, samples: usize, seed: u64) -> (f64, f64) {
+        let mut rng = ChaCha8Rng::seed_from_u64(seed);
+        let (mut s1, mut s2) = (0.0, 0.0);
+        for _ in 0..samples {
+            let (ip, oop, src) = deal(&mut rng);
+            let v = self.play_avg(self.tree.root, ip, oop, &src, &mut rng);
+            s1 += v;
+            s2 += v * v;
+        }
+        let n = samples as f64;
+        let mean = s1 / n;
+        let var = (s2 / n - mean * mean).max(0.0);
+        (mean, (var / n).sqrt())
+    }
+
     fn play_avg(&self, id: usize, ip: [Card; 5], oop: [Card; 5], src: &[Card], rng: &mut ChaCha8Rng) -> f64 {
         match &self.tree.nodes[id] {
             Node::Fold { net } => net[OPENER],
@@ -881,18 +1245,18 @@ impl<'a> Solver<'a> {
                 let player = *player as usize;
                 let hand = if player == OPENER { ip } else { oop };
                 let idx = self.iset(id, hand);
-                let mut s = [0.0f64; NUM_DRAW];
-                self.avg_into(id, idx, &mut s);
-                let a = sample(&s, rng);
+                let mut s = [0.0f64; MAX_ACT];
+                let na = self.avg_into(id, idx, &mut s);
+                let a = sample(&s[..na], rng);
                 self.play_avg(children[a], ip, oop, src, rng)
             }
             Node::Draw { player, children } => {
                 let player = *player as usize;
                 let hand = if player == OPENER { ip } else { oop };
                 let idx = self.iset(id, hand);
-                let mut s = [0.0f64; NUM_DRAW];
-                self.avg_into(id, idx, &mut s);
-                let k = sample(&s, rng);
+                let mut s = [0.0f64; MAX_ACT];
+                let na = self.avg_into(id, idx, &mut s);
+                let k = sample(&s[..na], rng);
                 let nh = self.do_draw(hand, k, src);
                 let (nip, noop) = if player == OPENER { (nh, oop) } else { (ip, nh) };
                 self.play_avg(children[k], nip, noop, &src[k..], rng)
@@ -940,7 +1304,7 @@ impl<'a> Solver<'a> {
                 } else {
                     let hand = if player == OPENER { ip } else { oop };
                     let idx = self.iset(id, hand);
-                    let mut s = [0.0f64; NUM_DRAW];
+                    let mut s = [0.0f64; MAX_ACT];
                     let na = self.avg_into(id, idx, &mut s);
                     let mut v = 0.0;
                     for a in 0..na {
@@ -989,7 +1353,7 @@ impl<'a> Solver<'a> {
                     assess(self, best_k, half, reps)
                 } else {
                     let idx = self.iset(id, hand);
-                    let mut s = [0.0f64; NUM_DRAW];
+                    let mut s = [0.0f64; MAX_ACT];
                     let na = self.avg_into(id, idx, &mut s);
                     let mut v = 0.0;
                     for k in 0..na {
@@ -1032,9 +1396,110 @@ pub struct ClassInfo {
 
 #[derive(Serialize)]
 pub struct SpotRanges {
+    /// Opener root: `fold`, `open`, and `limp` / `jam` when those lines exist.
     pub rfi: ClassTable,
     pub bb_3bet: ClassTable,
     pub opener_vs_3bet: ClassTable,
+    /// Opener facing the BB's extra 3-bets (`bb_3bet` keys `3bet_small` /
+    /// `3bet_big` / `3bet_jam`): `fold` / `call` / `4bet` (`4bet` 0 facing the
+    /// jam). Present only when the lattice has them.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub opener_vs_3bet_small: ClassTable,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub opener_vs_3bet_big: ClassTable,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub opener_vs_3bet_jam: ClassTable,
+    /// BB facing a limp: `check` / `iso` / `iso_big` (`iso_big` only with a
+    /// second iso size; present only with the limp line).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub bb_vs_limp: ClassTable,
+    /// Limper facing the small iso (`sizes.iso_to[0]`): `fold` / `call` / `3bet`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub opener_vs_iso: ClassTable,
+    /// Limper facing the big iso (`sizes.iso_to[1]`): `fold` / `call` / `3bet`
+    /// (`3bet` is 0 when the big iso is the all-in).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub opener_vs_iso_big: ClassTable,
+    /// BB facing an open-jam: `fold` / `call` (present only with the open-jam).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub bb_vs_openjam: ClassTable,
+}
+
+/// The `sizes` object of data contract A (identical in shape to the vector
+/// exporter's `deuce_cli::export::SizesOut`): nominal, uncapped "to" amounts in
+/// bb; the web caps them at `depth_bb`.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct SizesOut {
+    pub open_to: f64,
+    pub three_bet_to: f64,
+    pub four_bet_to: f64,
+    /// Extra BB 3-bets (as the vector exporter): small / big 3-bet "to" with
+    /// the opener's 4-bet "to" over it, and whether the BB may 3-bet jam.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub three_bet_small_to: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub four_bet_small_to: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub three_bet_big_to: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub four_bet_big_to: Option<f64>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub three_bet_jam: bool,
+    /// BB iso-raise sizes over a limp, ascending: `[iso]` or `[iso, iso_big]`
+    /// (`iso_big` = `depth_bb` when it is the jam). Nominal: present even where
+    /// the limp is not offered (then `ranges.bb_vs_limp` is absent).
+    pub iso_to: Vec<f64>,
+    /// Limper's re-raise over the small iso (`iso_to[0]`).
+    pub iso_3bet_to: f64,
+    /// Limper's re-raise over the big iso (`iso_to[1]`): the `3bet` "to" of
+    /// `ranges.opener_vs_iso_big` (nominal). Omitted with one iso and when the
+    /// big iso is the all-in (`iso_to[1] >= depth_bb`: no re-raise exists).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub iso_big_3bet_to: Option<f64>,
+    pub open_jam: bool,
+}
+
+impl SizesOut {
+    /// `sizes` for a built tree at `spot`.
+    pub fn of_tree(tree: &Tree, spot_depth: f64) -> SizesOut {
+        let s = &tree.sizes;
+        let ladder = s.iso_ladder();
+        // nominal (three, four) of each extra 3-bet, by its exported key: the
+        // ladder entries that survived the builder's cap-dedupe, in order.
+        let x3: Vec<(&str, (f64, f64))> = {
+            let extras = &s.three_bet_ladder()[1..];
+            let mut out = Vec::new();
+            let mut it = extras.iter();
+            for &(key, _) in &tree.opener_vs_3bet_x {
+                // advance to the next extra whose capped size is distinct
+                for &(t, f) in it.by_ref() {
+                    let capped = t.min(spot_depth);
+                    let dup = (capped - s.three_bet_to.min(spot_depth)).abs() < 1e-9
+                        || out.iter().any(|&(_, (pt, _)): &(&str, (f64, f64))| (pt.min(spot_depth) - capped).abs() < 1e-9);
+                    if !dup {
+                        out.push((key, (t, f)));
+                        break;
+                    }
+                }
+            }
+            out
+        };
+        let x3_get = |k: &str| x3.iter().find(|e| e.0 == k).map(|e| (round4(e.1 .0), round4(e.1 .1)));
+        SizesOut {
+            open_to: round4(s.open_to),
+            three_bet_to: round4(s.three_bet_to),
+            four_bet_to: round4(s.four_bet_to),
+            three_bet_small_to: x3_get("3bet_small").map(|p| p.0),
+            four_bet_small_to: x3_get("3bet_small").map(|p| p.1),
+            three_bet_big_to: x3_get("3bet_big").map(|p| p.0),
+            four_bet_big_to: x3_get("3bet_big").map(|p| p.1),
+            three_bet_jam: x3_get("3bet_jam").is_some(),
+            iso_to: ladder.iter().take(2).map(|&(t, _)| round4(t)).collect(),
+            iso_3bet_to: round4(s.iso_3bet_to),
+            iso_big_3bet_to: ladder.get(1).filter(|&&(t, _)| t < spot_depth - EPS).map(|&(_, t)| round4(t)),
+            open_jam: tree.bb_vs_jam.is_some() && spot_depth > s.open_to.min(spot_depth) + EPS,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -1070,6 +1535,13 @@ pub struct HumcFile {
     /// Bias-free abstract-game exploitability bound (avg-regret), in mbb. →0 = converged.
     pub abstract_exploit_mbb: f64,
     pub post_draw_betting: bool,
+    /// Opener raise-to (bb), emitted only for a legacy tree with an open override
+    /// (study probes); production files carry `sizes` instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_to_bb: Option<f64>,
+    /// Pre-draw lattice (data contract A); absent only for the legacy tree.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<SizesOut>,
     pub classes: Vec<ClassInfo>,
     pub class_weights: BTreeMap<String, f64>,
     pub ranges: SpotRanges,
@@ -1141,12 +1613,53 @@ pub fn export_spot(solver: &Solver, format: &str, depth: u32, iters: u64) -> Hum
     let root = solver.tree().root;
     let bb_vs_open = solver.children_of(root)[1];
     let bb_children = solver.children_of(bb_vs_open);
-    let rfi = agg_pre(root, &["fold", "open"]);
-    let bb_3bet = agg_pre(bb_vs_open, &["fold", "call", "3bet"]);
+    let tree = solver.tree();
+    let production = !tree.opts.is_legacy();
+    let mut rfi = agg_pre(root, &tree.root_labels);
+    if production {
+        // As the vector exporter (`ensure_rfi_keys`): rfi rows always carry
+        // `limp` (0 where the limp is not offered); `jam` only with an open-jam.
+        for row in rfi.values_mut() {
+            row.entry("limp".to_string()).or_insert(0.0);
+        }
+    }
+    let mut bb_3bet_labels = vec!["fold", "call", "3bet"];
+    bb_3bet_labels.extend(tree.opener_vs_3bet_x.iter().map(|e| e.0));
+    let bb_3bet = agg_pre(bb_vs_open, &bb_3bet_labels);
+    let x3_table = |key: &str| match tree.opener_vs_3bet_x.iter().find(|e| e.0 == key) {
+        Some(&(_, n)) => agg_pre(n, &["fold", "call", "4bet"]),
+        None => ClassTable::new(),
+    };
+    let (opener_vs_3bet_small, opener_vs_3bet_big, opener_vs_3bet_jam) = (x3_table("3bet_small"), x3_table("3bet_big"), x3_table("3bet_jam"));
     let opener_vs_3bet = if bb_children.len() >= 3 {
         agg_pre(bb_children[2], &["fold", "call", "4bet"])
     } else {
         ClassTable::new()
+    };
+    let iso_label = |k: usize| match k {
+        0 => "iso",
+        1 => "iso_big",
+        _ => "iso_3",
+    };
+    let mut bb_vs_limp = ClassTable::new();
+    let mut opener_vs_iso = ClassTable::new();
+    let mut opener_vs_iso_big = ClassTable::new();
+    if let Some(n) = tree.bb_vs_limp {
+        let mut labels = vec!["check"];
+        labels.extend(tree.opener_vs_iso.iter().map(|&(k, _)| iso_label(k)));
+        bb_vs_limp = agg_pre(n, &labels);
+        for &(k, node) in &tree.opener_vs_iso {
+            let t = agg_pre(node, &["fold", "call", "3bet"]);
+            match k {
+                0 => opener_vs_iso = t,
+                1 => opener_vs_iso_big = t,
+                _ => {}
+            }
+        }
+    }
+    let bb_vs_openjam = match tree.bb_vs_jam {
+        Some(n) => agg_pre(n, &["fold", "call"]),
+        None => ClassTable::new(),
     };
 
     // --- draw strategies (keyed by pre-bucket × blocker tier) ---
@@ -1322,15 +1835,31 @@ pub fn export_spot(solver: &Solver, format: &str, depth: u32, iters: u64) -> Hum
         format: format.to_string(),
         depth_bb: depth,
         iterations: iters,
-        opener_ev_bb: round4(solver.game_value(20_000, 0x5151)),
+        // Legacy keeps its 20k play-outs (byte-identical re-exports); production
+        // uses 200k (MC standard error ~15 mbb cash / ~27 mbb MTT, vs ~3x that
+        // at 20k); a display figure only — EV comparisons use humc_probe evn=4M.
+        opener_ev_bb: round4(solver.game_value(if production { 200_000 } else { 20_000 }, 0x5151)),
         abstract_exploit_mbb: round4(solver.regret_bound_mbb()),
-        post_draw_betting: depth >= 50,
+        post_draw_betting: solver.tree().post_betting,
+        open_to_bb: if tree.opts.sizes.is_none() {
+            tree.opts.open_to.map(|_| tree.open_to)
+        } else {
+            None
+        },
+        sizes: tree.opts.sizes.map(|_| SizesOut::of_tree(tree, depth as f64)),
         classes,
         class_weights,
         ranges: SpotRanges {
             rfi,
             bb_3bet,
             opener_vs_3bet,
+            opener_vs_3bet_small,
+            opener_vs_3bet_big,
+            opener_vs_3bet_jam,
+            bb_vs_limp,
+            opener_vs_iso,
+            opener_vs_iso_big,
+            bb_vs_openjam,
         },
         draws: DrawSolution {
             oop: oop_draws,
@@ -1420,6 +1949,248 @@ mod tests {
             }
         }
         assert_eq!(bad, 0, "colex bucket-table lookups disagree with classifier");
+    }
+
+    #[test]
+    fn tree_options_shape() {
+        // Default tree is unchanged: [fold, open], no post-draw betting below 50bb.
+        let t = build_tree(Spot::new(Format::Cash, 100));
+        assert_eq!(t.root_labels, vec!["fold", "open"]);
+        assert!(t.bb_vs_limp.is_none() && t.bb_vs_jam.is_none() && t.post_betting);
+        assert_eq!(t.nodes.len(), 766);
+        assert!(!build_tree(Spot::new(Format::Mtt, 40)).post_betting);
+
+        // Limp + open-jam + post-draw betting everywhere + custom open at 20bb.
+        let opts = HumcOptions {
+            sizes: None,
+            open_to: Some(2.0),
+            three_bet_to: None,
+            allow_limp: true,
+            open_jam_max_depth: 25.0,
+            post_betting_min_depth: 0.0,
+        };
+        let t = build_tree_with(Spot::new(Format::Mtt, 20), opts);
+        assert_eq!(t.root_labels, vec!["fold", "open", "limp", "jam"]);
+        assert!(t.post_betting);
+        assert_eq!(t.open_to, 2.0);
+        let root_children = match &t.nodes[t.root] {
+            Node::Decision { children, .. } => children.clone(),
+            _ => unreachable!(),
+        };
+        assert_eq!(root_children.len(), 4);
+        // BB vs limp: [check -> draw, iso -> opener fold/call/3bet].
+        let limp = t.bb_vs_limp.unwrap();
+        let lc = match &t.nodes[limp] {
+            Node::Decision { children, player, .. } => {
+                assert_eq!(*player as usize, BB);
+                children.clone()
+            }
+            _ => unreachable!(),
+        };
+        assert!(matches!(t.nodes[lc[0]], Node::Draw { .. }));
+        match &t.nodes[lc[1]] {
+            Node::Decision { children, player, .. } => {
+                assert_eq!(*player as usize, OPENER);
+                assert_eq!(children.len(), 3);
+            }
+            _ => unreachable!(),
+        }
+        // BB vs jam: fold (opener wins 1bb blind + 0.5 SB + 1.5 ante) or call.
+        let jam = t.bb_vs_jam.unwrap();
+        match &t.nodes[jam] {
+            Node::Decision { children, .. } => {
+                assert_eq!(children.len(), 2);
+                match t.nodes[children[0]] {
+                    Node::Fold { net } => {
+                        assert!((net[OPENER] - 3.0).abs() < 1e-9);
+                        assert!((net[BB] + 2.5).abs() < 1e-9);
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            _ => unreachable!(),
+        }
+        // No open-jam when the open size already is all-in.
+        let t = build_tree_with(
+            Spot::new(Format::Mtt, 10),
+            HumcOptions { open_to: Some(10.0), ..opts },
+        );
+        assert_eq!(t.root_labels, vec!["fold", "open", "limp"]);
+    }
+
+    fn kids(t: &Tree, id: usize) -> Vec<usize> {
+        match &t.nodes[id] {
+            Node::Decision { children, .. } | Node::Draw { children, .. } => children.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Every terminal pays out exactly the external dead money (the folded SB's
+    /// 0.5bb) in total: the BB's MTT ante is charged to it at every terminal
+    /// (no ante refund on any raise-war or limp-line fold). Returns #terminals.
+    fn assert_constant_sum(t: &Tree, what: &str) -> usize {
+        let mut n = 0;
+        for node in &t.nodes {
+            let total = match node {
+                Node::Fold { net } => net[0] + net[1],
+                // showdown: s0*pot - inv0 + s1*pot - inv1 - ante = pot - inv0 - inv1 - ante
+                Node::Showdown { invested } => {
+                    let _ = invested;
+                    SMALL_BLIND
+                }
+                _ => continue,
+            };
+            n += 1;
+            assert!((total - SMALL_BLIND).abs() < 1e-9, "{what}: terminal sum {total}");
+        }
+        n
+    }
+
+    /// The production tree mirrors `TreeConfig::recommended_for`: per-game open
+    /// with the scaled ladder, limp with both isos (each with its own re-raise),
+    /// open-jam iff <=25bb, post-draw betting everywhere; no Archie MTT limp (humc_limp_for).
+    #[test]
+    fn production_tree_mirrors_the_vector_tree() {
+        use deuce_game::config::{TreeConfig, CASH_DEPTHS, MTT_DEPTHS};
+        let vm = deuce_game::CardModel::load("../../ranges/card_model.json")
+            .or_else(|| deuce_game::CardModel::load("ranges/card_model.json"))
+            .expect("vector card model (ranges/card_model.json)");
+        let spots: Vec<Spot> = CASH_DEPTHS
+            .iter()
+            .map(|&d| Spot::new(Format::Cash, d))
+            .chain(MTT_DEPTHS.iter().map(|&d| Spot::new(Format::Mtt, d)))
+            .collect();
+        for g in ["deuce", "a5", "high", "badeucy", "badacey", "archie"] {
+            for &spot in &spots {
+                let what = format!("{g} {} {}", spot.format.slug(), spot.depth_bb);
+                let cfg = TreeConfig::recommended_for(g, spot);
+                let o = HumcOptions::production(g, spot);
+                let t = build_tree_with(spot, o);
+                assert!(t.post_betting, "{what}");
+                assert_eq!(t.sizes.open_to, cfg.sizes.open_to, "{what}");
+                assert_eq!(t.sizes.three_bet_to, cfg.sizes.three_bet_to, "{what}");
+                assert_eq!(t.sizes.four_bet_to, cfg.sizes.four_bet_to, "{what}");
+                assert_eq!(t.sizes.iso_ladder(), cfg.sizes.iso_ladder(), "{what}");
+                // the BB's 3-bet lattice (3.4x + 2.5x [+ jam at MTT <= 40]) mirrors
+                // the vector tree's bb-vs-open children one for one
+                assert_eq!(t.sizes.three_bet_ladder(), cfg.sizes.three_bet_ladder(), "{what}");
+                let vt = deuce_game::build_tree_with(spot, &vm, &cfg);
+                let vb = vt.nodes.iter().position(|n| n.label == "bb-vs-open").unwrap();
+                let deuce_game::NodeBody::Decision { children: vk, .. } = &vt.nodes[vb].body else { unreachable!() };
+                let vkeys: Vec<&str> = vk[2..]
+                    .iter()
+                    .map(|&c| match vt.nodes[c].label.as_str() {
+                        "opener-vs-3bet" => "3bet",
+                        "opener-vs-3bet-small" => "3bet_small",
+                        "opener-vs-3bet-big" => "3bet_big",
+                        _ => "3bet_jam",
+                    })
+                    .collect();
+                assert_eq!(&t.bb_vs_open_labels[2..], &vkeys[..], "{what}");
+                assert!(t.bb_vs_open_labels.contains(&"3bet_small"), "{what}");
+                assert_eq!(t.bb_vs_open_labels.contains(&"3bet_jam"), cfg.sizes.three_bet_to < spot.depth_bb, "{what}");
+                let jam = spot.depth_bb <= 25.0 && spot.depth_bb > cfg.sizes.open_to;
+                let limp = cfg.allow_limp && !(g == "archie" && spot.format == Format::Mtt);
+                assert_eq!(o.allow_limp, limp, "{what}");
+                let mut want = vec!["fold", "open"];
+                if limp {
+                    want.push("limp");
+                }
+                if jam {
+                    want.push("jam");
+                }
+                assert_eq!(t.root_labels, want, "{what}");
+                assert_eq!(cfg.open_jam && jam, t.bb_vs_jam.is_some(), "{what}");
+                assert_constant_sum(&t, &what);
+                let sz = SizesOut::of_tree(&t, spot.depth_bb);
+                assert_eq!(sz.open_jam, jam, "{what}");
+                assert_eq!(sz.iso_to.len(), 2, "{what}");
+                if !limp {
+                    assert!(t.bb_vs_limp.is_none() && t.opener_vs_iso.is_empty(), "{what}");
+                    continue;
+                }
+                // BB vs limp: check + iso + iso_big; small iso fold/call/3bet,
+                // big iso fold/call(/3bet unless it is the all-in).
+                let limp = t.bb_vs_limp.unwrap();
+                assert_eq!(kids(&t, limp).len(), 3, "{what}");
+                assert_eq!(t.opener_vs_iso.iter().map(|x| x.0).collect::<Vec<_>>(), vec![0, 1]);
+                assert_eq!(kids(&t, t.opener_vs_iso[0].1).len(), 3, "{what}");
+                let big_kids = kids(&t, t.opener_vs_iso[1].1).len();
+                assert_eq!(big_kids, if spot.depth_bb <= 25.0 { 2 } else { 3 }, "{what}");
+                // the limper's re-raise over each iso uses that iso's own size
+                for (k, node) in &t.opener_vs_iso {
+                    let c = kids(&t, *node);
+                    if c.len() == 3 {
+                        let ladder = cfg.sizes.iso_ladder();
+                        let bb3 = kids(&t, c[2]); // BB vs the limper's re-raise
+                        let Node::Fold { net } = t.nodes[bb3[0]] else { panic!() };
+                        let dead = SMALL_BLIND + if spot.format == Format::Mtt { BB_ANTE } else { 0.0 };
+                        // BB folds: opener wins BB's iso + dead money
+                        assert!((net[OPENER] - (ladder[*k].0 + dead)).abs() < 1e-9, "{what} iso{k}");
+                        let want_to = ladder[*k].1.min(spot.depth_bb);
+                        if bb3.len() == 3 {
+                            // BB jams, opener folds: opener loses exactly its re-raise
+                            let oj = kids(&t, bb3[2]);
+                            let Node::Fold { net } = t.nodes[oj[0]] else { panic!() };
+                            assert!((net[OPENER] + want_to).abs() < 1e-9, "{what} iso{k} re-raise");
+                        } else {
+                            assert!((want_to - spot.depth_bb).abs() < 1e-9, "{what}");
+                        }
+                    }
+                }
+            }
+        }
+        // Legacy default is untouched by the production options.
+        assert!(HumcOptions::default().is_legacy());
+        assert!(!HumcOptions::production("deuce", Spot::new(Format::Cash, 100)).is_legacy());
+    }
+
+    /// Production export carries data contract A: `sizes`, rfi fold/open/limp
+    /// (+jam iff open_jam), bb_vs_limp check/iso/iso_big, opener_vs_iso(_big),
+    /// bb_vs_openjam iff open_jam, post_draw_betting true.
+    #[test]
+    fn production_export_matches_contract_a() {
+        let g = SevenLow;
+        let t = tables(&g);
+        for (fmt, d) in [(Format::Mtt, 20u32), (Format::Cash, 100)] {
+            let spot = Spot::new(fmt, d);
+            let mut s = Solver::with_options(
+                &g, t.clone(), BlkKind::Deuce, false, spot, 3,
+                HumcOptions::production("deuce", spot),
+            );
+            s.run(20_000);
+            let f = export_spot(&s, fmt.slug(), d, 20_000);
+            let v = serde_json::to_value(&f).unwrap();
+            let sz = &v["sizes"];
+            assert_eq!(sz["open_to"].as_f64().unwrap(), deuce_game::config::recommended_open_to_for("deuce", spot));
+            let jam = sz["open_jam"].as_bool().unwrap();
+            assert_eq!(jam, d <= 25);
+            assert!(v["post_draw_betting"].as_bool().unwrap());
+            let r = &v["ranges"];
+            for row in r["rfi"].as_object().unwrap().values() {
+                let keys: Vec<&str> = row.as_object().unwrap().keys().map(|k| k.as_str()).collect();
+                let want: Vec<&str> = if jam { vec!["fold", "jam", "limp", "open"] } else { vec!["fold", "limp", "open"] };
+                assert_eq!(keys, want);
+            }
+            let row = r["bb_vs_limp"].as_object().unwrap().values().next().unwrap();
+            assert_eq!(row.as_object().unwrap().keys().collect::<Vec<_>>(), ["check", "iso", "iso_big"]);
+            for k in ["opener_vs_iso", "opener_vs_iso_big"] {
+                let row = r[k].as_object().unwrap().values().next().unwrap();
+                assert_eq!(row.as_object().unwrap().keys().collect::<Vec<_>>(), ["3bet", "call", "fold"], "{k}");
+            }
+            assert_eq!(r.get("bb_vs_openjam").is_some(), jam);
+            assert!(r.get("bb_vs_jam").is_none());
+            // BB 3-bet lattice: 3.4x + 2.5x + the jam (3.4x below the stack here)
+            let j3 = true;
+            let row = r["bb_3bet"].as_object().unwrap().values().next().unwrap();
+            let want: Vec<&str> = if j3 { vec!["3bet", "3bet_jam", "3bet_small", "call", "fold"] } else { vec!["3bet", "3bet_small", "call", "fold"] };
+            assert_eq!(row.as_object().unwrap().keys().map(|k| k.as_str()).collect::<Vec<_>>(), want);
+            assert!(sz["three_bet_small_to"].as_f64().is_some() && sz["four_bet_small_to"].as_f64().is_some());
+            assert_eq!(sz.get("three_bet_jam").is_some(), j3);
+            assert_eq!(r.get("opener_vs_3bet_jam").is_some(), j3);
+            let row = r["opener_vs_3bet_small"].as_object().unwrap().values().next().unwrap();
+            assert_eq!(row.as_object().unwrap().keys().collect::<Vec<_>>(), ["4bet", "call", "fold"]);
+        }
     }
 
     #[test]

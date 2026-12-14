@@ -19,3 +19,7 @@ deuce-sixmax = { path = "../deuce-sixmax" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 rayon = { workspace = true }
+
+[dev-dependencies]
+# examples/export_vectors.rs (blk_tier vectors use deuce_humc::BlkKind)
+deuce-humc = { path = "../deuce-humc" }

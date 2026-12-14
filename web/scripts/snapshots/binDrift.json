@@ -1,0 +1,4 @@
+{
+  "note": "Known differences between the shipped .bin bytes and the current Rust Game buckets on the 5,000 vector hands per game (verify-bin). None since high_humc_pre.bin was rebuilt with the post-b1f9955 classifier (low pair + 4-flush / open-ended draw → flush_draw / oesd).",
+  "games": {}
+}

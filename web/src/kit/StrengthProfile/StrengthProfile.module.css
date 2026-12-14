@@ -1,0 +1,26 @@
+.fig { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.plot { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 6px; }
+.yAxis { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-faint); }
+.svg { width: 100%; height: 100%; display: block; background: var(--surface-2); border-radius: var(--r-xs); overflow: visible; }
+.svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.zero { stroke: var(--line-strong); stroke-width: 1; }
+.bar { cursor: pointer; }
+.hit { fill: transparent; }
+.bar:hover .hit { fill: var(--text); fill-opacity: 0.08; }
+.bar[data-focus] .hit, .bar[data-pinned] .hit { stroke: var(--focus); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.eq { fill: var(--brand); opacity: 0.55; }
+.pos { fill: var(--ev-pos); opacity: 0.6; }
+.neg { fill: var(--ev-neg); opacity: 0.6; }
+.na { fill: var(--line-strong); }
+.step { fill: none; stroke: var(--brand-hi); stroke-width: 2; }
+.overlay { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.cum { fill: none; stroke: var(--warn); stroke-width: 2; }
+.cumOv { fill: none; stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.empty { position: absolute; inset: 0 0 0 50px; display: grid; place-items: center; font-size: var(--fs-xs); color: var(--text-dim); pointer-events: none; }
+.cap { display: flex; justify-content: space-between; gap: var(--sp-3); padding-left: 50px; font-size: var(--fs-2xs); color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.05em; }
+.mid { text-transform: none; letter-spacing: 0; color: var(--text-dim); text-align: center; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend { display: flex; gap: var(--sp-5); padding-left: 50px; font-size: var(--fs-xs); color: var(--text-dim); }
+.lgSolid::before, .lgDash::before, .lgCum::before { content: ''; display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 6px; border-top: 2px solid var(--brand-hi); }
+.lgDash::before { border-top: 2px dashed var(--text); }
+.lgCum::before { border-top-color: var(--warn); }

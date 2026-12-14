@@ -1,0 +1,1343 @@
+{
+  "note": "Missing multiway children per file: terminal / closed / pruned (scripts/verify-mw.ts, D26).",
+  "files": {
+    "a5_6max_cash_100bb": {
+      "terminal": 81,
+      "closed": 131,
+      "pruned": 329,
+      "present": 246
+    },
+    "a5_6max_cash_150bb": {
+      "terminal": 81,
+      "closed": 133,
+      "pruned": 325,
+      "present": 250
+    },
+    "a5_6max_cash_200bb": {
+      "terminal": 80,
+      "closed": 134,
+      "pruned": 325,
+      "present": 253
+    },
+    "a5_6max_cash_25bb": {
+      "terminal": 87,
+      "closed": 156,
+      "pruned": 344,
+      "present": 282
+    },
+    "a5_6max_cash_50bb": {
+      "terminal": 82,
+      "closed": 133,
+      "pruned": 330,
+      "present": 248
+    },
+    "a5_6max_mtt_100bb": {
+      "terminal": 106,
+      "closed": 179,
+      "pruned": 400,
+      "present": 375
+    },
+    "a5_6max_mtt_10bb": {
+      "terminal": 88,
+      "closed": 172,
+      "pruned": 333,
+      "present": 343
+    },
+    "a5_6max_mtt_20bb": {
+      "terminal": 120,
+      "closed": 211,
+      "pruned": 411,
+      "present": 425
+    },
+    "a5_6max_mtt_30bb": {
+      "terminal": 121,
+      "closed": 218,
+      "pruned": 419,
+      "present": 435
+    },
+    "a5_6max_mtt_40bb": {
+      "terminal": 117,
+      "closed": 190,
+      "pruned": 418,
+      "present": 405
+    },
+    "a5_6max_mtt_50bb": {
+      "terminal": 114,
+      "closed": 187,
+      "pruned": 414,
+      "present": 399
+    },
+    "a5_6max_mtt_75bb": {
+      "terminal": 110,
+      "closed": 183,
+      "pruned": 410,
+      "present": 392
+    },
+    "a5_7max_cash_100bb": {
+      "terminal": 104,
+      "closed": 173,
+      "pruned": 550,
+      "present": 366
+    },
+    "a5_7max_cash_150bb": {
+      "terminal": 102,
+      "closed": 171,
+      "pruned": 550,
+      "present": 364
+    },
+    "a5_7max_cash_200bb": {
+      "terminal": 102,
+      "closed": 175,
+      "pruned": 546,
+      "present": 370
+    },
+    "a5_7max_cash_25bb": {
+      "terminal": 109,
+      "closed": 204,
+      "pruned": 582,
+      "present": 421
+    },
+    "a5_7max_cash_50bb": {
+      "terminal": 104,
+      "closed": 174,
+      "pruned": 555,
+      "present": 370
+    },
+    "a5_7max_mtt_100bb": {
+      "terminal": 120,
+      "closed": 231,
+      "pruned": 598,
+      "present": 542
+    },
+    "a5_7max_mtt_10bb": {
+      "terminal": 105,
+      "closed": 239,
+      "pruned": 559,
+      "present": 533
+    },
+    "a5_7max_mtt_20bb": {
+      "terminal": 144,
+      "closed": 277,
+      "pruned": 643,
+      "present": 647
+    },
+    "a5_7max_mtt_30bb": {
+      "terminal": 145,
+      "closed": 286,
+      "pruned": 638,
+      "present": 640
+    },
+    "a5_7max_mtt_40bb": {
+      "terminal": 136,
+      "closed": 249,
+      "pruned": 636,
+      "present": 596
+    },
+    "a5_7max_mtt_50bb": {
+      "terminal": 130,
+      "closed": 241,
+      "pruned": 616,
+      "present": 561
+    },
+    "a5_7max_mtt_75bb": {
+      "terminal": 126,
+      "closed": 237,
+      "pruned": 600,
+      "present": 546
+    },
+    "a5_8max_cash_100bb": {
+      "terminal": 129,
+      "closed": 218,
+      "pruned": 858,
+      "present": 523
+    },
+    "a5_8max_cash_150bb": {
+      "terminal": 126,
+      "closed": 216,
+      "pruned": 859,
+      "present": 523
+    },
+    "a5_8max_cash_200bb": {
+      "terminal": 129,
+      "closed": 221,
+      "pruned": 849,
+      "present": 523
+    },
+    "a5_8max_cash_25bb": {
+      "terminal": 135,
+      "closed": 260,
+      "pruned": 905,
+      "present": 603
+    },
+    "a5_8max_cash_50bb": {
+      "terminal": 130,
+      "closed": 218,
+      "pruned": 867,
+      "present": 527
+    },
+    "a5_8max_mtt_100bb": {
+      "terminal": 138,
+      "closed": 297,
+      "pruned": 832,
+      "present": 696
+    },
+    "a5_8max_mtt_10bb": {
+      "terminal": 118,
+      "closed": 297,
+      "pruned": 852,
+      "present": 686
+    },
+    "a5_8max_mtt_20bb": {
+      "terminal": 154,
+      "closed": 343,
+      "pruned": 916,
+      "present": 836
+    },
+    "a5_8max_mtt_30bb": {
+      "terminal": 152,
+      "closed": 352,
+      "pruned": 926,
+      "present": 871
+    },
+    "a5_8max_mtt_40bb": {
+      "terminal": 147,
+      "closed": 303,
+      "pruned": 879,
+      "present": 755
+    },
+    "a5_8max_mtt_50bb": {
+      "terminal": 145,
+      "closed": 303,
+      "pruned": 861,
+      "present": 733
+    },
+    "a5_8max_mtt_75bb": {
+      "terminal": 140,
+      "closed": 297,
+      "pruned": 846,
+      "present": 717
+    },
+    "archie_6max_cash_100bb": {
+      "terminal": 60,
+      "closed": 131,
+      "pruned": 320,
+      "present": 275
+    },
+    "archie_6max_cash_150bb": {
+      "terminal": 601,
+      "closed": 114,
+      "pruned": 841,
+      "present": 932
+    },
+    "archie_6max_cash_200bb": {
+      "terminal": 72,
+      "closed": 179,
+      "pruned": 354,
+      "present": 338
+    },
+    "archie_6max_cash_25bb": {
+      "terminal": 447,
+      "closed": 51,
+      "pruned": 312,
+      "present": 492
+    },
+    "archie_6max_cash_50bb": {
+      "terminal": 60,
+      "closed": 125,
+      "pruned": 324,
+      "present": 270
+    },
+    "archie_6max_mtt_100bb": {
+      "terminal": 73,
+      "closed": 180,
+      "pruned": 342,
+      "present": 334
+    },
+    "archie_6max_mtt_10bb": {
+      "terminal": 64,
+      "closed": 154,
+      "pruned": 285,
+      "present": 280
+    },
+    "archie_6max_mtt_20bb": {
+      "terminal": 71,
+      "closed": 200,
+      "pruned": 324,
+      "present": 339
+    },
+    "archie_6max_mtt_30bb": {
+      "terminal": 57,
+      "closed": 164,
+      "pruned": 278,
+      "present": 273
+    },
+    "archie_6max_mtt_40bb": {
+      "terminal": 68,
+      "closed": 175,
+      "pruned": 352,
+      "present": 337
+    },
+    "archie_6max_mtt_50bb": {
+      "terminal": 71,
+      "closed": 174,
+      "pruned": 338,
+      "present": 328
+    },
+    "archie_6max_mtt_75bb": {
+      "terminal": 70,
+      "closed": 191,
+      "pruned": 348,
+      "present": 353
+    },
+    "archie_7max_cash_100bb": {
+      "terminal": 81,
+      "closed": 202,
+      "pruned": 536,
+      "present": 472
+    },
+    "archie_7max_cash_150bb": {
+      "terminal": 95,
+      "closed": 234,
+      "pruned": 576,
+      "present": 547
+    },
+    "archie_7max_cash_200bb": {
+      "terminal": 105,
+      "closed": 252,
+      "pruned": 616,
+      "present": 617
+    },
+    "archie_7max_cash_25bb": {
+      "terminal": 35,
+      "closed": 164,
+      "pruned": 348,
+      "present": 313
+    },
+    "archie_7max_cash_50bb": {
+      "terminal": 70,
+      "closed": 179,
+      "pruned": 516,
+      "present": 451
+    },
+    "archie_7max_mtt_100bb": {
+      "terminal": 88,
+      "closed": 237,
+      "pruned": 560,
+      "present": 546
+    },
+    "archie_7max_mtt_10bb": {
+      "terminal": 70,
+      "closed": 217,
+      "pruned": 443,
+      "present": 464
+    },
+    "archie_7max_mtt_20bb": {
+      "terminal": 82,
+      "closed": 263,
+      "pruned": 498,
+      "present": 533
+    },
+    "archie_7max_mtt_30bb": {
+      "terminal": 60,
+      "closed": 212,
+      "pruned": 441,
+      "present": 424
+    },
+    "archie_7max_mtt_40bb": {
+      "terminal": 79,
+      "closed": 216,
+      "pruned": 552,
+      "present": 521
+    },
+    "archie_7max_mtt_50bb": {
+      "terminal": 92,
+      "closed": 235,
+      "pruned": 548,
+      "present": 532
+    },
+    "archie_7max_mtt_75bb": {
+      "terminal": 91,
+      "closed": 236,
+      "pruned": 538,
+      "present": 538
+    },
+    "archie_8max_cash_100bb": {
+      "terminal": 94,
+      "closed": 263,
+      "pruned": 822,
+      "present": 744
+    },
+    "archie_8max_cash_150bb": {
+      "terminal": 111,
+      "closed": 290,
+      "pruned": 862,
+      "present": 813
+    },
+    "archie_8max_cash_200bb": {
+      "terminal": 122,
+      "closed": 353,
+      "pruned": 896,
+      "present": 946
+    },
+    "archie_8max_cash_25bb": {
+      "terminal": 41,
+      "closed": 229,
+      "pruned": 467,
+      "present": 461
+    },
+    "archie_8max_cash_50bb": {
+      "terminal": 84,
+      "closed": 245,
+      "pruned": 812,
+      "present": 751
+    },
+    "archie_8max_mtt_100bb": {
+      "terminal": 106,
+      "closed": 335,
+      "pruned": 834,
+      "present": 873
+    },
+    "archie_8max_mtt_10bb": {
+      "terminal": 76,
+      "closed": 288,
+      "pruned": 622,
+      "present": 680
+    },
+    "archie_8max_mtt_20bb": {
+      "terminal": 92,
+      "closed": 340,
+      "pruned": 764,
+      "present": 843
+    },
+    "archie_8max_mtt_30bb": {
+      "terminal": 76,
+      "closed": 295,
+      "pruned": 677,
+      "present": 678
+    },
+    "archie_8max_mtt_40bb": {
+      "terminal": 93,
+      "closed": 282,
+      "pruned": 756,
+      "present": 724
+    },
+    "archie_8max_mtt_50bb": {
+      "terminal": 96,
+      "closed": 299,
+      "pruned": 828,
+      "present": 821
+    },
+    "archie_8max_mtt_75bb": {
+      "terminal": 95,
+      "closed": 310,
+      "pruned": 830,
+      "present": 819
+    },
+    "badacey_6max_cash_100bb": {
+      "terminal": 1257,
+      "closed": 125,
+      "pruned": 494,
+      "present": 1193
+    },
+    "badacey_6max_cash_150bb": {
+      "terminal": 1264,
+      "closed": 123,
+      "pruned": 498,
+      "present": 1201
+    },
+    "badacey_6max_cash_200bb": {
+      "terminal": 1203,
+      "closed": 123,
+      "pruned": 500,
+      "present": 1162
+    },
+    "badacey_6max_cash_25bb": {
+      "terminal": 88,
+      "closed": 167,
+      "pruned": 370,
+      "present": 350
+    },
+    "badacey_6max_cash_50bb": {
+      "terminal": 1240,
+      "closed": 133,
+      "pruned": 521,
+      "present": 1205
+    },
+    "badacey_6max_mtt_100bb": {
+      "terminal": 110,
+      "closed": 265,
+      "pruned": 417,
+      "present": 441
+    },
+    "badacey_6max_mtt_10bb": {
+      "terminal": 42,
+      "closed": 109,
+      "pruned": 209,
+      "present": 211
+    },
+    "badacey_6max_mtt_20bb": {
+      "terminal": 106,
+      "closed": 278,
+      "pruned": 384,
+      "present": 450
+    },
+    "badacey_6max_mtt_30bb": {
+      "terminal": 93,
+      "closed": 282,
+      "pruned": 345,
+      "present": 433
+    },
+    "badacey_6max_mtt_40bb": {
+      "terminal": 119,
+      "closed": 274,
+      "pruned": 450,
+      "present": 480
+    },
+    "badacey_6max_mtt_50bb": {
+      "terminal": 113,
+      "closed": 266,
+      "pruned": 443,
+      "present": 464
+    },
+    "badacey_6max_mtt_75bb": {
+      "terminal": 106,
+      "closed": 277,
+      "pruned": 409,
+      "present": 449
+    },
+    "badacey_7max_cash_100bb": {
+      "terminal": 1204,
+      "closed": 181,
+      "pruned": 701,
+      "present": 1295
+    },
+    "badacey_7max_cash_150bb": {
+      "terminal": 1226,
+      "closed": 183,
+      "pruned": 722,
+      "present": 1328
+    },
+    "badacey_7max_cash_200bb": {
+      "terminal": 1186,
+      "closed": 175,
+      "pruned": 682,
+      "present": 1278
+    },
+    "badacey_7max_cash_25bb": {
+      "terminal": 108,
+      "closed": 237,
+      "pruned": 582,
+      "present": 530
+    },
+    "badacey_7max_cash_50bb": {
+      "terminal": 1220,
+      "closed": 185,
+      "pruned": 726,
+      "present": 1331
+    },
+    "badacey_7max_mtt_100bb": {
+      "terminal": 135,
+      "closed": 318,
+      "pruned": 658,
+      "present": 664
+    },
+    "badacey_7max_mtt_10bb": {
+      "terminal": 48,
+      "closed": 152,
+      "pruned": 365,
+      "present": 354
+    },
+    "badacey_7max_mtt_20bb": {
+      "terminal": 124,
+      "closed": 309,
+      "pruned": 541,
+      "present": 592
+    },
+    "badacey_7max_mtt_30bb": {
+      "terminal": 117,
+      "closed": 352,
+      "pruned": 537,
+      "present": 630
+    },
+    "badacey_7max_mtt_40bb": {
+      "terminal": 151,
+      "closed": 348,
+      "pruned": 705,
+      "present": 742
+    },
+    "badacey_7max_mtt_50bb": {
+      "terminal": 144,
+      "closed": 315,
+      "pruned": 682,
+      "present": 699
+    },
+    "badacey_7max_mtt_75bb": {
+      "terminal": 135,
+      "closed": 328,
+      "pruned": 659,
+      "present": 673
+    },
+    "badacey_8max_cash_100bb": {
+      "terminal": 1210,
+      "closed": 238,
+      "pruned": 990,
+      "present": 1459
+    },
+    "badacey_8max_cash_150bb": {
+      "terminal": 1190,
+      "closed": 236,
+      "pruned": 1001,
+      "present": 1434
+    },
+    "badacey_8max_cash_200bb": {
+      "terminal": 122,
+      "closed": 237,
+      "pruned": 848,
+      "present": 562
+    },
+    "badacey_8max_cash_25bb": {
+      "terminal": 129,
+      "closed": 308,
+      "pruned": 875,
+      "present": 736
+    },
+    "badacey_8max_cash_50bb": {
+      "terminal": 1204,
+      "closed": 251,
+      "pruned": 977,
+      "present": 1499
+    },
+    "badacey_8max_mtt_100bb": {
+      "terminal": 165,
+      "closed": 390,
+      "pruned": 958,
+      "present": 954
+    },
+    "badacey_8max_mtt_10bb": {
+      "terminal": 72,
+      "closed": 235,
+      "pruned": 671,
+      "present": 693
+    },
+    "badacey_8max_mtt_20bb": {
+      "terminal": 138,
+      "closed": 372,
+      "pruned": 782,
+      "present": 816
+    },
+    "badacey_8max_mtt_30bb": {
+      "terminal": 130,
+      "closed": 415,
+      "pruned": 792,
+      "present": 865
+    },
+    "badacey_8max_mtt_40bb": {
+      "terminal": 192,
+      "closed": 421,
+      "pruned": 1031,
+      "present": 1089
+    },
+    "badacey_8max_mtt_50bb": {
+      "terminal": 177,
+      "closed": 406,
+      "pruned": 999,
+      "present": 1030
+    },
+    "badacey_8max_mtt_75bb": {
+      "terminal": 164,
+      "closed": 399,
+      "pruned": 971,
+      "present": 977
+    },
+    "badeucy_6max_cash_100bb": {
+      "terminal": 1328,
+      "closed": 133,
+      "pruned": 493,
+      "present": 1262
+    },
+    "badeucy_6max_cash_150bb": {
+      "terminal": 1313,
+      "closed": 135,
+      "pruned": 500,
+      "present": 1250
+    },
+    "badeucy_6max_cash_200bb": {
+      "terminal": 1241,
+      "closed": 131,
+      "pruned": 489,
+      "present": 1190
+    },
+    "badeucy_6max_cash_25bb": {
+      "terminal": 1098,
+      "closed": 140,
+      "pruned": 483,
+      "present": 1117
+    },
+    "badeucy_6max_cash_50bb": {
+      "terminal": 1288,
+      "closed": 128,
+      "pruned": 488,
+      "present": 1222
+    },
+    "badeucy_6max_mtt_100bb": {
+      "terminal": 101,
+      "closed": 244,
+      "pruned": 406,
+      "present": 409
+    },
+    "badeucy_6max_mtt_10bb": {
+      "terminal": 39,
+      "closed": 99,
+      "pruned": 203,
+      "present": 197
+    },
+    "badeucy_6max_mtt_20bb": {
+      "terminal": 92,
+      "closed": 220,
+      "pruned": 361,
+      "present": 402
+    },
+    "badeucy_6max_mtt_30bb": {
+      "terminal": 108,
+      "closed": 269,
+      "pruned": 406,
+      "present": 443
+    },
+    "badeucy_6max_mtt_40bb": {
+      "terminal": 105,
+      "closed": 232,
+      "pruned": 416,
+      "present": 414
+    },
+    "badeucy_6max_mtt_50bb": {
+      "terminal": 103,
+      "closed": 244,
+      "pruned": 429,
+      "present": 436
+    },
+    "badeucy_6max_mtt_75bb": {
+      "terminal": 100,
+      "closed": 243,
+      "pruned": 408,
+      "present": 411
+    },
+    "badeucy_7max_cash_100bb": {
+      "terminal": 1263,
+      "closed": 194,
+      "pruned": 727,
+      "present": 1396
+    },
+    "badeucy_7max_cash_150bb": {
+      "terminal": 1250,
+      "closed": 200,
+      "pruned": 718,
+      "present": 1387
+    },
+    "badeucy_7max_cash_200bb": {
+      "terminal": 1247,
+      "closed": 199,
+      "pruned": 726,
+      "present": 1389
+    },
+    "badeucy_7max_cash_25bb": {
+      "terminal": 1018,
+      "closed": 205,
+      "pruned": 646,
+      "present": 1225
+    },
+    "badeucy_7max_cash_50bb": {
+      "terminal": 1225,
+      "closed": 197,
+      "pruned": 725,
+      "present": 1383
+    },
+    "badeucy_7max_mtt_100bb": {
+      "terminal": 132,
+      "closed": 321,
+      "pruned": 658,
+      "present": 672
+    },
+    "badeucy_7max_mtt_10bb": {
+      "terminal": 46,
+      "closed": 140,
+      "pruned": 367,
+      "present": 358
+    },
+    "badeucy_7max_mtt_20bb": {
+      "terminal": 109,
+      "closed": 285,
+      "pruned": 584,
+      "present": 604
+    },
+    "badeucy_7max_mtt_30bb": {
+      "terminal": 120,
+      "closed": 332,
+      "pruned": 605,
+      "present": 634
+    },
+    "badeucy_7max_mtt_40bb": {
+      "terminal": 143,
+      "closed": 308,
+      "pruned": 676,
+      "present": 691
+    },
+    "badeucy_7max_mtt_50bb": {
+      "terminal": 138,
+      "closed": 305,
+      "pruned": 688,
+      "present": 702
+    },
+    "badeucy_7max_mtt_75bb": {
+      "terminal": 135,
+      "closed": 300,
+      "pruned": 678,
+      "present": 684
+    },
+    "badeucy_8max_cash_100bb": {
+      "terminal": 1231,
+      "closed": 276,
+      "pruned": 1002,
+      "present": 1595
+    },
+    "badeucy_8max_cash_150bb": {
+      "terminal": 1182,
+      "closed": 276,
+      "pruned": 1011,
+      "present": 1573
+    },
+    "badeucy_8max_cash_200bb": {
+      "terminal": 1172,
+      "closed": 277,
+      "pruned": 998,
+      "present": 1562
+    },
+    "badeucy_8max_cash_25bb": {
+      "terminal": 990,
+      "closed": 272,
+      "pruned": 891,
+      "present": 1428
+    },
+    "badeucy_8max_cash_50bb": {
+      "terminal": 1152,
+      "closed": 273,
+      "pruned": 1004,
+      "present": 1585
+    },
+    "badeucy_8max_mtt_100bb": {
+      "terminal": 154,
+      "closed": 371,
+      "pruned": 964,
+      "present": 955
+    },
+    "badeucy_8max_mtt_10bb": {
+      "terminal": 77,
+      "closed": 252,
+      "pruned": 700,
+      "present": 757
+    },
+    "badeucy_8max_mtt_20bb": {
+      "terminal": 128,
+      "closed": 349,
+      "pruned": 831,
+      "present": 830
+    },
+    "badeucy_8max_mtt_30bb": {
+      "terminal": 137,
+      "closed": 414,
+      "pruned": 863,
+      "present": 914
+    },
+    "badeucy_8max_mtt_40bb": {
+      "terminal": 167,
+      "closed": 388,
+      "pruned": 1002,
+      "present": 1014
+    },
+    "badeucy_8max_mtt_50bb": {
+      "terminal": 169,
+      "closed": 388,
+      "pruned": 1008,
+      "present": 1027
+    },
+    "badeucy_8max_mtt_75bb": {
+      "terminal": 159,
+      "closed": 382,
+      "pruned": 976,
+      "present": 976
+    },
+    "deuce_3max_mtt_10bb": {
+      "terminal": 14,
+      "closed": 19,
+      "pruned": 19,
+      "present": 22
+    },
+    "deuce_3max_mtt_20bb": {
+      "terminal": 30,
+      "closed": 49,
+      "pruned": 41,
+      "present": 56
+    },
+    "deuce_3max_mtt_30bb": {
+      "terminal": 32,
+      "closed": 51,
+      "pruned": 41,
+      "present": 58
+    },
+    "deuce_3max_mtt_40bb": {
+      "terminal": 33,
+      "closed": 50,
+      "pruned": 41,
+      "present": 57
+    },
+    "deuce_4max_mtt_10bb": {
+      "terminal": 20,
+      "closed": 39,
+      "pruned": 61,
+      "present": 54
+    },
+    "deuce_4max_mtt_20bb": {
+      "terminal": 69,
+      "closed": 121,
+      "pruned": 126,
+      "present": 162
+    },
+    "deuce_4max_mtt_30bb": {
+      "terminal": 64,
+      "closed": 119,
+      "pruned": 122,
+      "present": 155
+    },
+    "deuce_4max_mtt_5bb": {
+      "terminal": 17,
+      "closed": 29,
+      "pruned": 21,
+      "present": 44
+    },
+    "deuce_5max_mtt_10bb": {
+      "terminal": 42,
+      "closed": 87,
+      "pruned": 167,
+      "present": 157
+    },
+    "deuce_5max_mtt_20bb": {
+      "terminal": 111,
+      "closed": 213,
+      "pruned": 279,
+      "present": 337
+    },
+    "deuce_5max_mtt_30bb": {
+      "terminal": 98,
+      "closed": 209,
+      "pruned": 271,
+      "present": 326
+    },
+    "deuce_5max_mtt_40bb": {
+      "terminal": 96,
+      "closed": 185,
+      "pruned": 256,
+      "present": 283
+    },
+    "deuce_5max_mtt_50bb": {
+      "terminal": 90,
+      "closed": 181,
+      "pruned": 250,
+      "present": 279
+    },
+    "deuce_5max_mtt_60bb": {
+      "terminal": 93,
+      "closed": 186,
+      "pruned": 246,
+      "present": 280
+    },
+    "deuce_6max_cash_100bb": {
+      "terminal": 1228,
+      "closed": 116,
+      "pruned": 573,
+      "present": 1201
+    },
+    "deuce_6max_cash_150bb": {
+      "terminal": 1179,
+      "closed": 117,
+      "pruned": 518,
+      "present": 1138
+    },
+    "deuce_6max_cash_200bb": {
+      "terminal": 1157,
+      "closed": 118,
+      "pruned": 534,
+      "present": 1130
+    },
+    "deuce_6max_cash_25bb": {
+      "terminal": 1127,
+      "closed": 122,
+      "pruned": 500,
+      "present": 1098
+    },
+    "deuce_6max_cash_50bb": {
+      "terminal": 1242,
+      "closed": 119,
+      "pruned": 488,
+      "present": 1169
+    },
+    "deuce_6max_mtt_100bb": {
+      "terminal": 109,
+      "closed": 214,
+      "pruned": 410,
+      "present": 408
+    },
+    "deuce_6max_mtt_10bb": {
+      "terminal": 52,
+      "closed": 134,
+      "pruned": 288,
+      "present": 250
+    },
+    "deuce_6max_mtt_20bb": {
+      "terminal": 117,
+      "closed": 231,
+      "pruned": 431,
+      "present": 455
+    },
+    "deuce_6max_mtt_30bb": {
+      "terminal": 113,
+      "closed": 252,
+      "pruned": 431,
+      "present": 464
+    },
+    "deuce_6max_mtt_40bb": {
+      "terminal": 113,
+      "closed": 218,
+      "pruned": 414,
+      "present": 417
+    },
+    "deuce_6max_mtt_50bb": {
+      "terminal": 114,
+      "closed": 221,
+      "pruned": 422,
+      "present": 426
+    },
+    "deuce_6max_mtt_75bb": {
+      "terminal": 112,
+      "closed": 223,
+      "pruned": 416,
+      "present": 419
+    },
+    "deuce_7max_cash_100bb": {
+      "terminal": 1177,
+      "closed": 161,
+      "pruned": 728,
+      "present": 1228
+    },
+    "deuce_7max_cash_150bb": {
+      "terminal": 1148,
+      "closed": 162,
+      "pruned": 730,
+      "present": 1211
+    },
+    "deuce_7max_cash_200bb": {
+      "terminal": 1163,
+      "closed": 162,
+      "pruned": 727,
+      "present": 1216
+    },
+    "deuce_7max_cash_25bb": {
+      "terminal": 1108,
+      "closed": 172,
+      "pruned": 654,
+      "present": 1178
+    },
+    "deuce_7max_cash_50bb": {
+      "terminal": 1206,
+      "closed": 170,
+      "pruned": 739,
+      "present": 1276
+    },
+    "deuce_7max_mtt_100bb": {
+      "terminal": 133,
+      "closed": 262,
+      "pruned": 624,
+      "present": 596
+    },
+    "deuce_7max_mtt_10bb": {
+      "terminal": 66,
+      "closed": 200,
+      "pruned": 482,
+      "present": 401
+    },
+    "deuce_7max_mtt_20bb": {
+      "terminal": 139,
+      "closed": 284,
+      "pruned": 648,
+      "present": 653
+    },
+    "deuce_7max_mtt_30bb": {
+      "terminal": 139,
+      "closed": 304,
+      "pruned": 660,
+      "present": 674
+    },
+    "deuce_7max_mtt_40bb": {
+      "terminal": 139,
+      "closed": 270,
+      "pruned": 634,
+      "present": 608
+    },
+    "deuce_7max_mtt_50bb": {
+      "terminal": 141,
+      "closed": 276,
+      "pruned": 638,
+      "present": 621
+    },
+    "deuce_7max_mtt_75bb": {
+      "terminal": 135,
+      "closed": 268,
+      "pruned": 634,
+      "present": 613
+    },
+    "deuce_8max_cash_100bb": {
+      "terminal": 126,
+      "closed": 220,
+      "pruned": 857,
+      "present": 528
+    },
+    "deuce_8max_cash_150bb": {
+      "terminal": 1144,
+      "closed": 214,
+      "pruned": 1034,
+      "present": 1351
+    },
+    "deuce_8max_cash_200bb": {
+      "terminal": 1144,
+      "closed": 215,
+      "pruned": 1026,
+      "present": 1352
+    },
+    "deuce_8max_cash_25bb": {
+      "terminal": 1091,
+      "closed": 218,
+      "pruned": 972,
+      "present": 1307
+    },
+    "deuce_8max_cash_50bb": {
+      "terminal": 1181,
+      "closed": 218,
+      "pruned": 1026,
+      "present": 1386
+    },
+    "high_6max_cash_100bb": {
+      "terminal": 83,
+      "closed": 122,
+      "pruned": 336,
+      "present": 234
+    },
+    "high_6max_cash_150bb": {
+      "terminal": 85,
+      "closed": 124,
+      "pruned": 336,
+      "present": 236
+    },
+    "high_6max_cash_200bb": {
+      "terminal": 84,
+      "closed": 123,
+      "pruned": 332,
+      "present": 233
+    },
+    "high_6max_cash_25bb": {
+      "terminal": 98,
+      "closed": 157,
+      "pruned": 346,
+      "present": 279
+    },
+    "high_6max_cash_50bb": {
+      "terminal": 87,
+      "closed": 126,
+      "pruned": 338,
+      "present": 239
+    },
+    "high_6max_mtt_100bb": {
+      "terminal": 116,
+      "closed": 181,
+      "pruned": 362,
+      "present": 320
+    },
+    "high_6max_mtt_10bb": {
+      "terminal": 136,
+      "closed": 215,
+      "pruned": 358,
+      "present": 409
+    },
+    "high_6max_mtt_20bb": {
+      "terminal": 135,
+      "closed": 221,
+      "pruned": 385,
+      "present": 387
+    },
+    "high_6max_mtt_30bb": {
+      "terminal": 134,
+      "closed": 223,
+      "pruned": 380,
+      "present": 381
+    },
+    "high_6max_mtt_40bb": {
+      "terminal": 126,
+      "closed": 190,
+      "pruned": 369,
+      "present": 332
+    },
+    "high_6max_mtt_50bb": {
+      "terminal": 123,
+      "closed": 187,
+      "pruned": 361,
+      "present": 322
+    },
+    "high_6max_mtt_75bb": {
+      "terminal": 120,
+      "closed": 184,
+      "pruned": 367,
+      "present": 324
+    },
+    "high_7max_cash_100bb": {
+      "terminal": 109,
+      "closed": 168,
+      "pruned": 558,
+      "present": 360
+    },
+    "high_7max_cash_150bb": {
+      "terminal": 107,
+      "closed": 166,
+      "pruned": 556,
+      "present": 357
+    },
+    "high_7max_cash_200bb": {
+      "terminal": 107,
+      "closed": 166,
+      "pruned": 556,
+      "present": 357
+    },
+    "high_7max_cash_25bb": {
+      "terminal": 117,
+      "closed": 206,
+      "pruned": 580,
+      "present": 419
+    },
+    "high_7max_cash_50bb": {
+      "terminal": 108,
+      "closed": 167,
+      "pruned": 558,
+      "present": 359
+    },
+    "high_7max_mtt_100bb": {
+      "terminal": 130,
+      "closed": 215,
+      "pruned": 582,
+      "present": 435
+    },
+    "high_7max_mtt_10bb": {
+      "terminal": 170,
+      "closed": 281,
+      "pruned": 588,
+      "present": 592
+    },
+    "high_7max_mtt_20bb": {
+      "terminal": 155,
+      "closed": 272,
+      "pruned": 608,
+      "present": 526
+    },
+    "high_7max_mtt_30bb": {
+      "terminal": 153,
+      "closed": 271,
+      "pruned": 605,
+      "present": 521
+    },
+    "high_7max_mtt_40bb": {
+      "terminal": 144,
+      "closed": 230,
+      "pruned": 591,
+      "present": 458
+    },
+    "high_7max_mtt_50bb": {
+      "terminal": 143,
+      "closed": 229,
+      "pruned": 585,
+      "present": 453
+    },
+    "high_7max_mtt_75bb": {
+      "terminal": 135,
+      "closed": 221,
+      "pruned": 585,
+      "present": 440
+    },
+    "high_8max_cash_100bb": {
+      "terminal": 135,
+      "closed": 216,
+      "pruned": 865,
+      "present": 523
+    },
+    "high_8max_cash_150bb": {
+      "terminal": 135,
+      "closed": 214,
+      "pruned": 864,
+      "present": 522
+    },
+    "high_8max_cash_200bb": {
+      "terminal": 136,
+      "closed": 217,
+      "pruned": 867,
+      "present": 525
+    },
+    "high_8max_cash_25bb": {
+      "terminal": 144,
+      "closed": 267,
+      "pruned": 902,
+      "present": 610
+    },
+    "high_8max_cash_50bb": {
+      "terminal": 137,
+      "closed": 220,
+      "pruned": 872,
+      "present": 529
+    },
+    "high_8max_mtt_100bb": {
+      "terminal": 151,
+      "closed": 264,
+      "pruned": 878,
+      "present": 591
+    },
+    "high_8max_mtt_10bb": {
+      "terminal": 185,
+      "closed": 330,
+      "pruned": 919,
+      "present": 793
+    },
+    "high_8max_mtt_20bb": {
+      "terminal": 171,
+      "closed": 327,
+      "pruned": 924,
+      "present": 708
+    },
+    "high_8max_mtt_30bb": {
+      "terminal": 173,
+      "closed": 331,
+      "pruned": 922,
+      "present": 707
+    },
+    "high_8max_mtt_40bb": {
+      "terminal": 163,
+      "closed": 275,
+      "pruned": 889,
+      "present": 607
+    },
+    "high_8max_mtt_50bb": {
+      "terminal": 159,
+      "closed": 272,
+      "pruned": 892,
+      "present": 609
+    },
+    "high_8max_mtt_75bb": {
+      "terminal": 151,
+      "closed": 262,
+      "pruned": 882,
+      "present": 594
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "engine": "mccfr-realcard",
-  "iterations": 30000000,
+  "iterations": 120000000,
   "spots": [
     "humc_a5_cash_100bb",
     "humc_a5_cash_150bb",

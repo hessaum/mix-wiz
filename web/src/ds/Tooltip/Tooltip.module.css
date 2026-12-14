@@ -1,0 +1,11 @@
+.anchor { display: inline-flex; max-width: 100%; }
+.tip {
+  position: fixed; z-index: var(--z-tooltip);
+  transform: translate(-50%, -100%);
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-sm);
+  background: var(--surface-4); border: 1px solid var(--line-strong); box-shadow: var(--shadow-pop);
+  color: var(--text); font-size: var(--fs-xs); line-height: var(--lh-xs); font-weight: 500;
+  pointer-events: none;
+}
+.tip[data-below] { transform: translate(-50%, 0); }

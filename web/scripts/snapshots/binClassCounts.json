@@ -1,0 +1,102 @@
+{
+  "deuce": {
+    "pat7": 4080,
+    "pat8": 14280,
+    "pat9": 34680,
+    "pat10": 70380,
+    "draw1_7": 82100,
+    "draw1_8": 119464,
+    "draw1_9": 198280,
+    "draw1_10": 315392,
+    "draw2_strong": 451920,
+    "draw2_weak": 632688,
+    "draw3_plus": 675696
+  },
+  "deuce:post": {
+    "tiers": 10
+  },
+  "a5": {
+    "pat6": 6144,
+    "pat7": 15360,
+    "pat8": 35840,
+    "pat9": 71680,
+    "pat10": 129024,
+    "draw1_6": 69120,
+    "draw1_7": 92160,
+    "draw1_8": 161280,
+    "draw1_rough": 645120,
+    "draw2_strong": 290640,
+    "draw2_weak": 705840,
+    "draw3_plus": 376752
+  },
+  "a5:post": {
+    "tiers": 10
+  },
+  "high": {
+    "quads_fh": 4368,
+    "pat_flush_straight": 15348,
+    "trips": 54912,
+    "two_pair": 123552,
+    "high_pair": 337920,
+    "low_pair": 725400,
+    "flush_draw": 100380,
+    "oesd": 71640,
+    "gutshot": 203520,
+    "two_broadway": 714240,
+    "trash": 247680
+  },
+  "high:post": {
+    "tiers": 10
+  },
+  "badeucy": {
+    "pre0": 4320,
+    "pre1": 10800,
+    "pre2": 3240,
+    "pre3": 69360,
+    "pre4": 183480,
+    "pre5": 53784,
+    "pre6": 331536,
+    "pre7": 997176,
+    "pre8": 269568,
+    "pre9": 109584,
+    "pre10": 455904,
+    "pre11": 110208
+  },
+  "badeucy:post": {
+    "tiers": 20
+  },
+  "badacey": {
+    "pre0": 5040,
+    "pre1": 12600,
+    "pre2": 3864,
+    "pre3": 68880,
+    "pre4": 182280,
+    "pre5": 53480,
+    "pre6": 331296,
+    "pre7": 996576,
+    "pre8": 269248,
+    "pre9": 109584,
+    "pre10": 455904,
+    "pre11": 110208
+  },
+  "badacey:post": {
+    "tiers": 20
+  },
+  "archie": {
+    "pre0": 2064,
+    "pre1": 0,
+    "pre2": 4080,
+    "pre3": 9120,
+    "pre4": 15360,
+    "pre5": 106080,
+    "pre6": 122700,
+    "pre7": 107520,
+    "pre8": 427380,
+    "pre9": 824616,
+    "pre10": 215040,
+    "pre11": 765000
+  },
+  "archie:post": {
+    "tiers": 15
+  }
+}

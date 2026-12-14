@@ -1,0 +1,37 @@
+.bar {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  width: 100%;
+  min-width: 24px;
+  border-radius: var(--r-xs);
+  overflow: hidden;
+  background: var(--surface-0);
+}
+.bar[data-muted] { opacity: 0.55; }
+.empty { flex: 1; background: var(--surface-3); }
+.seg {
+  flex-basis: 0;
+  min-width: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: flex-grow var(--dur-2) var(--ease);
+}
+.seg[data-dim] { opacity: 0.22; }
+.seg[data-pattern='snow'] {
+  background-image: repeating-linear-gradient(45deg, var(--snow-hatch) 0 2px, transparent 2px 6px) !important;
+}
+.seg[data-pattern='break'] { outline: 1px dotted var(--break-outline); outline-offset: -2px; }
+.lab {
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  font-weight: 700;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  padding: 0 2px;
+}
+.probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.probe::before { content: '0000000000'; }
+.swatch { display: inline-block; flex: none; border-radius: 2px; }

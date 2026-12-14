@@ -18,7 +18,7 @@ use crate::export::{ClassInfo, PURIFY_THRESHOLD};
 use deuce_game::config::{BB_ANTE, BIG_BLIND, SMALL_BLIND};
 use deuce_game::precompute::NUM_DRAW_ACTIONS;
 use deuce_game::tree::{NodeBody, Tree};
-use deuce_game::{build_tree, BetSizes, CardModel, Format, Game, Spot};
+use deuce_game::{build_tree_with, BetSizes, CardModel, Format, Game, Spot, TreeConfig};
 use deuce_solver::{action_values, exploitability_of, solve};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -110,6 +110,9 @@ pub struct FullHandFile {
     /// the web then purifies client-side as a legacy file.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub purified_exploitability_mbb: Option<f64>,
+    /// Nominal pre-draw sizes (contract A `sizes`); omitted for the legacy tree.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sizes: Option<crate::export::SizesOut>,
     pub pre_classes: Vec<ClassInfo>,
     pub post_classes: Vec<ClassInfo>,
     pub root: i64,
@@ -168,6 +171,38 @@ impl<'a> Walker<'a> {
             }
         }
         (strat, ev)
+    }
+
+    /// `(iso_to, iso_3bet_to)` of the iso whose limper node carries `label`.
+    /// The BB's 3-bets over an open to `opener_to`, as tree_build builds them:
+    /// `(node label, capped 3-bet "to", nominal 4-bet "to")`, primary first,
+    /// sizes capping onto an earlier one dropped.
+    fn three_bets(&self, opener_to: f64) -> Vec<(&'static str, f64, f64)> {
+        let eff = self.fx.eff;
+        let mut out: Vec<(&'static str, f64, f64)> = Vec::new();
+        if eff <= opener_to + EPS {
+            return out;
+        }
+        let mut primary_to = f64::INFINITY;
+        for (i, (t, f)) in self.fx.sizes.three_bet_ladder().into_iter().enumerate() {
+            let to = t.min(eff).max(opener_to);
+            if out.iter().any(|e| (e.1 - to).abs() < 1e-9) {
+                continue;
+            }
+            if i == 0 {
+                primary_to = to;
+            }
+            out.push((deuce_game::opener_vs_3bet_label(i == 0, to, primary_to, eff), to, f));
+        }
+        out
+    }
+
+    fn iso_for(&self, label: &str) -> (f64, f64) {
+        let ladder = self.fx.sizes.iso_ladder();
+        let i = (0..ladder.len())
+            .find(|&i| deuce_game::opener_vs_iso_label(i) == label)
+            .unwrap_or_else(|| panic!("unknown iso node '{label}'"));
+        ladder[i]
     }
 
     /// The serialized target id for a child: draw children point through their
@@ -256,24 +291,51 @@ impl<'a> Walker<'a> {
                 let open = self.fx.sizes.open_to.min(self.fx.eff);
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
                 push("open", format!("Open to {:.1}", open), open, children[1], [open, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
-                // Open-limp (offered only with a post-draw street, >=50bb): complete to 1bb.
-                if children.len() > 2 {
-                    push("limp", "Limp".into(), BIG_BLIND, children[2], [BIG_BLIND, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
+                // Optional root children, identified by their node label (the
+                // TreeConfig decides which exist): open-limp (complete to 1bb) and
+                // open-jam (all-in).
+                for &c in &children[2..] {
+                    match self.tree.nodes[c].label.as_str() {
+                        "bb-vs-limp" => push("limp", "Limp".into(), BIG_BLIND, c, [BIG_BLIND, bb_to], "preflop", &mut acts, &mut invs, &mut phases),
+                        "bb-vs-openjam" => push("jam", format!("Jam {:.1}", self.fx.eff), self.fx.eff, c, [self.fx.eff, bb_to], "preflop", &mut acts, &mut invs, &mut phases),
+                        other => panic!("unknown opener-open child '{other}'"),
+                    }
                 }
+            }
+            "bb-vs-openjam" => {
+                push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
+                push("call", format!("Call {:.1}", self.fx.eff), self.fx.eff, children[1], [opener_to, self.fx.eff], "draw", &mut acts, &mut invs, &mut phases);
             }
             "bb-vs-open" => {
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
                 push("call", format!("Call {:.1}", opener_to), opener_to, children[1], [opener_to, opener_to], "draw", &mut acts, &mut invs, &mut phases);
-                if children.len() > 2 {
-                    let to = self.fx.sizes.three_bet_to.min(self.fx.eff).max(opener_to);
-                    push("3bet", format!("3-bet to {:.1}", to), to, children[2], [opener_to, to], "preflop", &mut acts, &mut invs, &mut phases);
+                // One child per BB 3-bet (primary, then the extra sizes), in
+                // tree_build's order; kinds = the bb_3bet keys, the all-in = jam.
+                let tb = self.three_bets(opener_to);
+                assert_eq!(children.len() - 2, tb.len(), "bb-vs-open children vs 3-bet ladder");
+                for (k, &(lbl, to, _)) in tb.iter().enumerate() {
+                    let c = children[2 + k];
+                    assert_eq!(self.tree.nodes[c].label, lbl, "bb-vs-open child {k}");
+                    let (kind, text) = match lbl {
+                        "opener-vs-3bet-small" => ("3bet_small", format!("3-bet to {:.1}", to)),
+                        "opener-vs-3bet-big" => ("3bet_big", format!("3-bet to {:.1}", to)),
+                        "opener-vs-3bet-jam" => ("jam", format!("Jam {:.1}", to)),
+                        _ => ("3bet", format!("3-bet to {:.1}", to)),
+                    };
+                    push(kind, text, to, c, [opener_to, to], "preflop", &mut acts, &mut invs, &mut phases);
                 }
             }
-            "opener-vs-3bet" => {
+            "opener-vs-3bet" | "opener-vs-3bet-small" | "opener-vs-3bet-big" | "opener-vs-3bet-jam" => {
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
                 push("call", format!("Call {:.1}", bb_to), bb_to, children[1], [bb_to, bb_to], "draw", &mut acts, &mut invs, &mut phases);
                 if children.len() > 2 {
-                    let to = self.fx.sizes.four_bet_to.min(self.fx.eff).max(bb_to);
+                    let four = self
+                        .three_bets(opener_to)
+                        .into_iter()
+                        .find(|e| e.0 == label)
+                        .map(|e| e.2)
+                        .unwrap_or_else(|| panic!("no 3-bet for node '{label}'"));
+                    let to = four.min(self.fx.eff).max(bb_to);
                     push("4bet", format!("4-bet to {:.1}", to), to, children[2], [to, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
                 }
             }
@@ -290,19 +352,30 @@ impl<'a> Walker<'a> {
             }
             // ---- open-limp line (mirrors tree_build's build_bb_vs_limp etc.) ----
             "bb-vs-limp" => {
-                // Both in for 1bb. Check -> draw, or iso-raise over the limp.
+                // Both in for 1bb. Check -> draw, or one iso-raise per size in the
+                // iso lattice (children labelled opener-vs-iso / -big / -3).
                 push("check", "Check".into(), 0.0, children[0], inv, "draw", &mut acts, &mut invs, &mut phases);
-                if children.len() > 1 {
-                    let iso = self.fx.sizes.iso_to.min(self.fx.eff).max(opener_to);
-                    push("raise", format!("Raise to {:.1}", iso), iso, children[1], [opener_to, iso], "preflop", &mut acts, &mut invs, &mut phases);
+                for &c in &children[1..] {
+                    let (iso, _) = self.iso_for(&self.tree.nodes[c].label);
+                    let iso = iso.min(self.fx.eff).max(opener_to);
+                    // kind stays "raise" (schema unchanged); the label says
+                    // when the big iso is the all-in.
+                    let lbl = if iso >= self.fx.eff - EPS {
+                        format!("Jam {:.1}", iso)
+                    } else {
+                        format!("Raise to {:.1}", iso)
+                    };
+                    push("raise", lbl, iso, c, [opener_to, iso], "preflop", &mut acts, &mut invs, &mut phases);
                 }
             }
-            "opener-vs-iso" => {
-                // Limper facing BB's iso-raise: Fold, Call, 3-bet.
+            "opener-vs-iso" | "opener-vs-iso-big" | "opener-vs-iso-3" => {
+                // Limper facing BB's iso-raise: Fold, Call, 3-bet (to that iso's
+                // own re-raise size, capped at all-in).
                 push("fold", "Fold".into(), 0.0, children[0], inv, "terminal", &mut acts, &mut invs, &mut phases);
                 push("call", format!("Call {:.1}", bb_to), bb_to, children[1], [bb_to, bb_to], "draw", &mut acts, &mut invs, &mut phases);
                 if children.len() > 2 {
-                    let to = self.fx.sizes.iso_3bet_to.min(self.fx.eff).max(bb_to);
+                    let (_, three) = self.iso_for(label);
+                    let to = three.min(self.fx.eff).max(bb_to);
                     push("3bet", format!("3-bet to {:.1}", to), to, children[2], [to, bb_to], "preflop", &mut acts, &mut invs, &mut phases);
                 }
             }
@@ -392,7 +465,19 @@ impl<'a> Walker<'a> {
 /// Solve `spot` for `game` and export the full preflop→draw→post-draw tree with
 /// per-action EVs for the heads-up full-hand trainer.
 pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u64) -> FullHandFile {
-    let tree = build_tree(spot, model);
+    export_full_hand_cfg(game, spot, model, iters, &TreeConfig::for_game_spot(game.slug(), spot))
+}
+
+/// As [`export_full_hand`] with an explicit tree shape.
+pub fn export_full_hand_cfg(
+    game: &dyn Game,
+    spot: Spot,
+    model: &CardModel,
+    iters: u64,
+    cfg: &TreeConfig,
+) -> FullHandFile {
+    let cfg = *cfg;
+    let tree = build_tree_with(spot, model, &cfg);
     let sol = solve(&tree, iters);
     // Serialize the display-purified profile and certify THAT profile, exactly as
     // in `export::export_spot` (`sol` keeps the raw certificate + opener EV).
@@ -433,7 +518,7 @@ pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u
             Format::Mtt => BB_ANTE,
             Format::Cash => 0.0,
         },
-        sizes: BetSizes::for_spot(spot),
+        sizes: cfg.sizes,
         num_pre,
         num_post,
     };
@@ -479,9 +564,81 @@ pub fn export_full_hand(game: &dyn Game, spot: Spot, model: &CardModel, iters: u
         opener_ev_bb: r4(sol.opener_ev_bb),
         exploitability_mbb: r4(sol.exploitability_mbb),
         purified_exploitability_mbb: Some(r4(purified_exploitability_mbb)),
+        sizes: crate::export::sizes_field(spot, &cfg),
         pre_classes,
         post_classes,
         root: tree.root as i64,
         nodes: w.nodes,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A short-stack recommended tree (limp + open-jam + post-draw at 20bb) walks
+    /// cleanly: the root offers fold/open/limp/jam and the jam leads to the BB's
+    /// fold/call node.
+    #[test]
+    fn recommended_short_tree_walks_with_limp_and_jam() {
+        let Some(m) = CardModel::load("../../ranges/card_model.json")
+            .or_else(|| CardModel::load("ranges/card_model.json"))
+        else {
+            eprintln!("skipping: card model not built");
+            return;
+        };
+        let spot = Spot::new(Format::Mtt, 20);
+        let f = export_full_hand_cfg(&deuce_game::SevenLow, spot, &m, 200, &TreeConfig::recommended(spot));
+        let root = &f.nodes[&f.root.to_string()];
+        let kinds: Vec<&str> = root.actions.iter().map(|a| a.kind.as_str()).collect();
+        assert_eq!(kinds, ["fold", "open", "limp", "jam"]);
+        let bb = &f.nodes[&root.actions[3].to.to_string()];
+        let bk: Vec<&str> = bb.actions.iter().map(|a| a.kind.as_str()).collect();
+        assert_eq!(bk, ["fold", "call"]);
+        // contract B: top-level sizes; BB vs limp = check + two isos (big = jam)
+        let sz = f.sizes.as_ref().expect("sizes");
+        assert_eq!(sz.iso_to, vec![5.0, 20.0]);
+        let limp = &f.nodes[&root.actions[2].to.to_string()];
+        let lk: Vec<(&str, f64)> = limp.actions.iter().map(|a| (a.kind.as_str(), a.size_bb)).collect();
+        assert_eq!(lk, [("check", 0.0), ("raise", 5.0), ("raise", 20.0)]);
+        // limper vs small iso re-raises to 14.5; vs the jam iso only fold/call
+        let vs_small = &f.nodes[&limp.actions[1].to.to_string()];
+        assert_eq!(vs_small.actions.iter().map(|a| a.size_bb).collect::<Vec<_>>(), [0.0, 5.0, 14.5]);
+        let vs_big = &f.nodes[&limp.actions[2].to.to_string()];
+        assert_eq!(vs_big.actions.iter().map(|a| a.kind.as_str()).collect::<Vec<_>>(), ["fold", "call"]);
+    }
+
+    /// Deep MTT: both isos are sized raises, each with its own re-raise size.
+    #[test]
+    fn recommended_deep_tree_has_two_sized_isos() {
+        let Some(m) = CardModel::load("../../ranges/card_model.json") else { return };
+        let spot = Spot::new(Format::Mtt, 40);
+        let f = export_full_hand_cfg(&deuce_game::SevenLow, spot, &m, 100, &TreeConfig::recommended(spot));
+        let root = &f.nodes[&f.root.to_string()];
+        let limp = &f.nodes[&root.actions[2].to.to_string()];
+        let sizes: Vec<f64> = limp.actions.iter().map(|a| a.size_bb).collect();
+        assert_eq!(sizes, [0.0, 5.0, 9.0]);
+        let three: Vec<f64> = limp.actions[1..]
+            .iter()
+            .map(|a| f.nodes[&a.to.to_string()].actions[2].size_bb)
+            .collect();
+        assert_eq!(three, [14.5, 26.0]);
+        // BB vs the open: fold / call / 3-bet 3.4x / 3-bet 2.5x / 3-bet jam, and
+        // the opener's 4-bet over each sized 3-bet is 2.235x that 3-bet
+        let open = deuce_game::recommended_open_to_for("deuce", spot);
+        let bb = &f.nodes[&root.actions[1].to.to_string()];
+        let bk: Vec<(&str, f64)> = bb.actions.iter().map(|a| (a.kind.as_str(), a.size_bb)).collect();
+        let r1 = |x: f64| (x * 10.0).round() / 10.0;
+        let (t3, ts) = (r1(3.4 * open), r1(2.5 * open));
+        assert_eq!(bk, [("fold", 0.0), ("call", open), ("3bet", t3), ("3bet_small", ts), ("jam", 40.0)]);
+        for (k, t) in [(2usize, t3), (3, ts)] {
+            let o = &f.nodes[&bb.actions[k].to.to_string()];
+            let ok: Vec<(&str, f64)> = o.actions.iter().map(|a| (a.kind.as_str(), a.size_bb)).collect();
+            assert_eq!(ok, [("fold", 0.0), ("call", t), ("4bet", r1(2.235 * t))]);
+        }
+        let oj = &f.nodes[&bb.actions[4].to.to_string()];
+        assert_eq!(oj.actions.iter().map(|a| a.kind.as_str()).collect::<Vec<_>>(), ["fold", "call"]);
+        let sz = f.sizes.as_ref().expect("sizes");
+        assert_eq!((sz.three_bet_small_to, sz.four_bet_small_to, sz.three_bet_jam), (Some(ts), Some(r1(2.235 * ts)), true));
     }
 }

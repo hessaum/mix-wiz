@@ -1,0 +1,16 @@
+.hand { display: inline-flex; gap: 2px; font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.hand[data-dim] { opacity: 0.6; }
+.card {
+  display: inline-block;
+  min-width: 24px;
+  text-align: center;
+  padding: 1px 3px;
+  border-radius: var(--r-xs);
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  line-height: 14px;
+}
+.card[data-suit='c'] { color: var(--suit-c); }
+.card[data-suit='d'] { color: var(--suit-d); }
+.card[data-suit='h'] { color: var(--suit-h); }
+.card[data-suit='s'] { color: var(--suit-s); }

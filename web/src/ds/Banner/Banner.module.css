@@ -1,0 +1,20 @@
+.banner {
+  display: flex; align-items: flex-start; gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5); border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong); border-left-width: 3px;
+  background: var(--surface-2); font-size: var(--fs-sm); line-height: var(--lh-sm);
+}
+.info { border-left-color: var(--info); }
+.info .icon { color: var(--info); }
+.warn { border-left-color: var(--warn); }
+.warn .icon { color: var(--warn); }
+.error { border-left-color: var(--danger); }
+.error .icon { color: var(--danger); }
+.icon { margin-top: 1px; }
+.content { flex: 1; min-width: 0; }
+.title { font-weight: 600; color: var(--text); }
+.body { color: var(--text-dim); margin-top: var(--sp-1); }
+.action { color: var(--brand-hi); font-weight: 600; padding: 0 var(--sp-3); align-self: center; }
+.action:hover { text-decoration: underline; }
+.dismiss { color: var(--text-faint); align-self: center; display: inline-flex; }
+.dismiss:hover { color: var(--text); }

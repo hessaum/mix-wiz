@@ -1,0 +1,2 @@
+.spark { display: inline-block; vertical-align: middle; overflow: visible; }
+.empty { stroke: var(--line-strong); stroke-dasharray: 2 3; }

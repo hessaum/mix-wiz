@@ -1,0 +1,9 @@
+.kbd { display: inline-flex; gap: 2px; align-items: center; vertical-align: middle; white-space: nowrap; }
+.key {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: var(--r-xs);
+  background: var(--surface-2); color: var(--text-dim);
+  font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1; font-weight: 600;
+  white-space: nowrap; flex-shrink: 0;
+}

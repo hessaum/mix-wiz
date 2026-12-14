@@ -1,0 +1,16 @@
+.bar { display: none; }
+@media (max-width: 599px) {
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sticky);
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    height: calc(var(--bottombar-h) + env(safe-area-inset-bottom));
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--surface-1); border-top: 1px solid var(--line);
+  }
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1);
+  min-height: 44px; color: var(--text-faint); font-size: var(--fs-2xs); font-weight: 600;
+}
+.tab:hover { color: var(--text); text-decoration: none; }
+.tab[aria-current='page'] { color: var(--brand-hi); }

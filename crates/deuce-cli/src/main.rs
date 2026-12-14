@@ -8,7 +8,10 @@
 
 mod export;
 mod fullhand_export;
+mod sixmax_annotate;
 mod sixmax_export;
+mod sixmax_probe;
+mod sixmax_prod;
 mod td_limit_export;
 mod variant_export;
 
@@ -48,6 +51,9 @@ fn main() {
             args.get(4).map(|s| s.as_str()) != Some("preflop"), // 4th arg "preflop" = no post-draw
         ),
         "sixmax-one" => sixmax_one(&args),
+        "sixmax-probe" => sixmax_probe::run(&args),
+        "sixmax-prod" => sixmax_prod::run(&args),
+        "sixmax-annotate" => sixmax_annotate::run(&args),
         "solve-variant" => solve_variant(
             args.get(1).map(|s| s.as_str()).unwrap_or(""),
             parse_iters(args.get(2)),
@@ -69,6 +75,7 @@ fn main() {
             parse_iters(args.get(2)),
         ),
         "solve-td" => solve_td(&args),
+        "hu-probe" => hu_probe(&args),
         _ => {
             eprintln!("{}", USAGE);
             std::process::exit(1);
@@ -99,6 +106,33 @@ fn parse_format(s: &str) -> Format {
     }
 }
 
+/// Output directory for the HU exporters (`solve-all`, `solve-variant`,
+/// `fullhand`): env `MIXWIZ_OUT_DIR` when set (production staging), else the
+/// command's historical default.
+fn out_dir(default: &str) -> String {
+    match std::env::var("MIXWIZ_OUT_DIR") {
+        Ok(d) if !d.is_empty() => d,
+        _ => default.to_string(),
+    }
+}
+
+/// `MIXWIZ_SKIP_RESEARCH=1` skips the (tree-independent, slow) equity-research
+/// side outputs of `solve-all` / `solve-variant`.
+fn skip_research() -> bool {
+    matches!(std::env::var("MIXWIZ_SKIP_RESEARCH").ok().as_deref(), Some("1") | Some("on"))
+}
+
+/// `MIXWIZ_SPOTS=mtt:100,cash:25,...` restricts `solve-all` / `solve-variant` to
+/// those spots (re-export a few files; the manifest is rewritten unchanged).
+fn spot_filter(spots: &mut Vec<Spot>) {
+    if let Ok(only) = std::env::var("MIXWIZ_SPOTS") {
+        let keep: Vec<String> = only.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+        if !keep.is_empty() {
+            spots.retain(|s| keep.contains(&format!("{}:{}", s.format.slug(), s.depth_bb as u32)));
+        }
+    }
+}
+
 fn load_model() -> CardModel {
     CardModel::load(MODEL_PATH).unwrap_or_else(|| {
         eprintln!("card model not found at {MODEL_PATH}; building it (one-time, ~3min)...");
@@ -123,9 +157,11 @@ fn all_spots() -> Vec<Spot> {
 }
 
 fn solve_all(iters: u64, outdir: &str) {
+    let outdir = &out_dir(outdir);
     let model = load_model();
     std::fs::create_dir_all(outdir).expect("create outdir");
-    let spots = all_spots();
+    let mut spots = all_spots();
+    spot_filter(&mut spots);
 
     let t = std::time::Instant::now();
     // Parallelize ACROSS spots; each solve is single-threaded + deterministic.
@@ -153,13 +189,15 @@ fn solve_all(iters: u64, outdir: &str) {
     .expect("write manifest");
 
     // Theoretical equity research: hero class vs K=1..3 opponents on each draw count.
-    eprintln!("computing equity research (multiway, vs draw counts)...");
-    let research = deuce_game::equity_research(EQUITY_SAMPLES, 0xDEC0DE);
-    std::fs::write(
-        format!("{outdir}/equity_research.json"),
-        serde_json::to_string_pretty(&research).unwrap(),
-    )
-    .expect("write equity research");
+    if !skip_research() {
+        eprintln!("computing equity research (multiway, vs draw counts)...");
+        let research = deuce_game::equity_research(EQUITY_SAMPLES, 0xDEC0DE);
+        std::fs::write(
+            format!("{outdir}/equity_research.json"),
+            serde_json::to_string_pretty(&research).unwrap(),
+        )
+        .expect("write equity research");
+    }
 
     for (spot, path, ev, expl) in &results {
         println!(
@@ -248,12 +286,17 @@ fn equity_only(which: &str, outdir: &str) {
     }
 }
 
-/// Full-hand trainer export: solve 2-7 / A-5 at the DEEP depths (>=50bb, which have
-/// a post-draw betting round) and write the whole preflop->draw->post-draw tree with
-/// per-action EVs to `fullhand_<game>_<fmt>_<depth>bb.json`. Heads-up only.
+/// Full-hand trainer export: solve the HU single-draw games and write the whole
+/// preflop->draw->post-draw tree with per-action EVs to
+/// `fullhand_<game>_<fmt>_<depth>bb.json`. Heads-up only.
+///
+/// Spots: every depth whose tree has a post-draw betting round (the recommended
+/// profile has it at all 12). `MIXWIZ_FH_MIN_DEPTH=<bb>` keeps only depths >= bb
+/// (the shipped full-hand set is the deep >=50bb spots). All (game, spot) solves
+/// run in one rayon pool, largest trees first, so the pool stays busy.
 fn fullhand(games: &str, iters: u64) {
     use rayon::prelude::*;
-    let outdir = "web/public/ranges";
+    let outdir = &out_dir("web/public/ranges");
     std::fs::create_dir_all(outdir).ok();
     const ALL_FH: [&str; 6] = ["deuce", "a5", "high", "badeucy", "badacey", "archie"];
     let slugs: Vec<&str> = if games == "all" {
@@ -261,41 +304,72 @@ fn fullhand(games: &str, iters: u64) {
     } else {
         games.split(',').filter(|s| ALL_FH.contains(s)).collect()
     };
-    // deep spots only (post-draw betting needs chips behind: >=50bb)
+    let min_depth: f64 = std::env::var("MIXWIZ_FH_MIN_DEPTH")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.0);
     let mut spots: Vec<Spot> = all_spots();
-    spots.retain(|s| s.has_post_draw_betting());
-    let mut manifest: Vec<String> = Vec::new();
-    for slug in slugs {
-        // game + its card model
-        let (game, model): (Box<dyn deuce_game::Game>, CardModel) = if slug == "deuce" {
-            (Box::new(deuce_game::SevenLow), load_model())
-        } else {
-            let g = game_by_slug(slug).expect("variant");
-            let mp = format!("ranges/{slug}_card_model.json");
-            let m = CardModel::load(&mp).unwrap_or_else(|| {
-                eprintln!("building {slug} card model (one-time)...");
-                let m = deuce_game::build_card_model(g.as_ref());
-                m.save(&mp).ok();
-                m
-            });
-            (g, m)
-        };
-        eprintln!("[fullhand {slug}] solving {} deep spots x {iters} iters...", spots.len());
-        let keys: Vec<String> = spots
-            .par_iter()
-            .map(|&spot| {
-                let f = fullhand_export::export_full_hand(game.as_ref(), spot, &model, iters);
-                let key = format!("fullhand_{slug}_{}_{}bb", spot.format.slug(), spot.depth_bb as u32);
-                std::fs::write(format!("{outdir}/{key}.json"), serde_json::to_string(&f).unwrap()).unwrap();
-                eprintln!(
-                    "  {slug} {} {}bb: {} nodes, ε {:.2} mbb, EV {:+.3}",
-                    spot.format.slug(), spot.depth_bb as u32, f.nodes.len(), f.exploitability_mbb, f.opener_ev_bb
-                );
-                key
-            })
-            .collect();
-        manifest.extend(keys);
+    spots.retain(|&s| deuce_game::TreeConfig::for_spot(s).post_draw_betting && s.depth_bb >= min_depth);
+    // game + its card model
+    let games: Vec<(&str, Box<dyn deuce_game::Game>, CardModel)> = slugs
+        .iter()
+        .map(|&slug| {
+            if slug == "deuce" {
+                (slug, Box::new(deuce_game::SevenLow) as Box<dyn deuce_game::Game>, load_model())
+            } else {
+                let g = game_by_slug(slug).expect("variant");
+                let mp = format!("ranges/{slug}_card_model.json");
+                let m = CardModel::load(&mp).unwrap_or_else(|| {
+                    eprintln!("building {slug} card model (one-time)...");
+                    let m = deuce_game::build_card_model(g.as_ref());
+                    m.save(&mp).ok();
+                    m
+                });
+                (slug, g, m)
+            }
+        })
+        .collect();
+    // (game index, spot), deepest (largest tree) first
+    let mut jobs: Vec<(usize, Spot)> =
+        (0..games.len()).flat_map(|gi| spots.iter().map(move |&s| (gi, s))).collect();
+    // `MIXWIZ_FH_ONLY=<game>_<fmt>_<d>,...` (e.g. `a5_cash_100`) restricts to those spots.
+    if let Ok(only) = std::env::var("MIXWIZ_FH_ONLY") {
+        let keep: Vec<&str> = only.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+        jobs.retain(|&(gi, s)| {
+            keep.contains(&format!("{}_{}_{}", games[gi].0, s.format.slug(), s.depth_bb as u32).as_str())
+        });
     }
+    jobs.sort_by(|a, b| b.1.depth_bb.partial_cmp(&a.1.depth_bb).unwrap().then(a.0.cmp(&b.0)));
+    eprintln!(
+        "[fullhand] solving {} spots ({} games x {} depths, after filters) x {iters} iters...",
+        jobs.len(),
+        games.len(),
+        spots.len()
+    );
+    let t0 = std::time::Instant::now();
+    let manifest: Vec<String> = jobs
+        .par_iter()
+        .with_max_len(1)
+        .map(|&(gi, spot)| {
+            let (slug, game, model) = &games[gi];
+            let t = std::time::Instant::now();
+            let f = fullhand_export::export_full_hand(game.as_ref(), spot, model, iters);
+            let key = format!("fullhand_{slug}_{}_{}bb", spot.format.slug(), spot.depth_bb as u32);
+            std::fs::write(format!("{outdir}/{key}.json"), serde_json::to_string(&f).unwrap()).unwrap();
+            eprintln!(
+                "  {slug} {} {}bb: {} nodes, raw ε {:.4} mbb, purified ε {:.4} mbb, EV {:+.4}  [{:.0}s, total {:.0}s]",
+                spot.format.slug(),
+                spot.depth_bb as u32,
+                f.nodes.len(),
+                f.exploitability_mbb,
+                f.purified_exploitability_mbb.unwrap_or(f64::NAN),
+                f.opener_ev_bb,
+                t.elapsed().as_secs_f64(),
+                t0.elapsed().as_secs_f64()
+            );
+            key
+        })
+        .collect();
     // Merge with any existing manifest entries (so solving a subset of games does
     // not clobber the others' spots).
     let mpath = format!("{outdir}/fullhand_manifest.json");
@@ -560,6 +634,8 @@ fn solve_variant(slug: &str, iters: u64) {
     };
     let game = game.as_ref();
     std::fs::create_dir_all("ranges").ok();
+    let outdir = out_dir("ranges");
+    std::fs::create_dir_all(&outdir).ok();
 
     // load or build the variant's card model
     let model_path = format!("ranges/{slug}_card_model.json");
@@ -580,25 +656,32 @@ fn solve_variant(slug: &str, iters: u64) {
 
     let mut spots = Spot::all_for(Format::Cash);
     spots.extend(Spot::all_for(Format::Mtt));
+    spot_filter(&mut spots);
     let results: Vec<(Spot, f64, f64)> = spots
         .par_iter()
         .map(|&spot| {
             let rf = variant_export::export_variant_spot(game, spot, &model, iters);
-            let path = format!("ranges/{slug}_{}_{}bb.json", spot.format.slug(), spot.depth_bb as u32);
+            let path = format!("{outdir}/{slug}_{}_{}bb.json", spot.format.slug(), spot.depth_bb as u32);
             std::fs::write(&path, serde_json::to_string_pretty(&rf).unwrap()).unwrap();
+            eprintln!(
+                "  {slug} {} {}bb: EV {:+.4} expl {:.4} / purified {:.4} mbb",
+                spot.format.slug(), spot.depth_bb as u32, rf.opener_ev_bb, rf.exploitability_mbb, rf.purified_exploitability_mbb
+            );
             (spot, rf.opener_ev_bb, rf.exploitability_mbb)
         })
         .collect();
 
     // Theoretical equity research (hero class vs K=1..3 opponents on each draw
     // count), via the generic Game-trait path — correct for high/low/split scoring.
-    eprintln!("computing {slug} equity research (vs draw counts)...");
-    let research = deuce_game::equity_research_for(game, EQUITY_SAMPLES, 0xDEC0DE ^ slug_seed(slug));
-    std::fs::write(
-        format!("ranges/{slug}_equity_research.json"),
-        serde_json::to_string_pretty(&research).unwrap(),
-    )
-    .expect("write equity research");
+    if !skip_research() {
+        eprintln!("computing {slug} equity research (vs draw counts)...");
+        let research = deuce_game::equity_research_for(game, EQUITY_SAMPLES, 0xDEC0DE ^ slug_seed(slug));
+        std::fs::write(
+            format!("{outdir}/{slug}_equity_research.json"),
+            serde_json::to_string_pretty(&research).unwrap(),
+        )
+        .expect("write equity research");
+    }
 
     let mani = serde_json::json!({
         "slug": slug,
@@ -608,7 +691,7 @@ fn solve_variant(slug: &str, iters: u64) {
         "mtt_depths": MTT_DEPTHS,
     });
     std::fs::write(
-        format!("ranges/{slug}_manifest.json"),
+        format!("{outdir}/{slug}_manifest.json"),
         serde_json::to_string_pretty(&mani).unwrap(),
     )
     .unwrap();
@@ -622,7 +705,7 @@ fn solve_variant(slug: &str, iters: u64) {
             expl
         );
     }
-    println!("wrote ranges/{slug}_*.json + {slug}_manifest.json");
+    println!("wrote {outdir}/{slug}_*.json + {slug}_manifest.json");
 }
 
 /// Classify a concrete 5-card hand into its solve pre-bucket + display class for a
@@ -1208,4 +1291,236 @@ fn inspect(spot: Spot, model: &CardModel, iters: u64) {
             p3 * 100.0
         );
     }
+}
+
+/// HU limp / open-size study: solve a grid of (game, spot, open size, limp,
+/// post-draw, open-jam, iso lattice, re-raise ladder) tree shapes on a
+/// longest-first worker pool and append one JSON line per solve (summary +
+/// per-class tables) to `out`.
+///
+/// Usage: deuce hu-probe key=value...
+///   games=deuce,a5,high        (deuce | a5 | high | badeucy | badacey | archie)
+///   spots=all | cash:100,mtt:20,...
+///   opens=2.0,2.2,2.5 | rec    open-raise "to" sizes (bb); rec = recommended_open_to_for
+///   profile=rec|legacy         base tree (rec = production: scaled ladder, two isos,
+///                              limp + post-draw everywhere, open-jam <=25bb)
+///   limp=on|off|legacy         (default: profile's)
+///   post=on|off|legacy         post-draw betting (default: profile's)
+///   jam=on|off|auto            open-jam; auto = at <=25bb (default: profile's)
+///   isos=5:14.5,9:26[,..]      BB iso lattice over a limp as to:reraise pairs (<=3);
+///                              "jam" as a size = the effective stack
+///   ladder=scaled|fixed        3-bet/4-bet: scaled (3.4x open, 2.235x) or fixed 8.5/19
+///   x3=rich | 2.5,jam40 | ...  extra BB 3-bets over the open (<=3); default = production (rich):
+///                              a number = that multiple of the open (4-bet 2.235x it),
+///                              jam = the 3-bet jam, jam40 = the jam only at MTT <=40bb;
+///                              rich = 2.5,jam (BetSizes::with_rich_three_bets, the
+///                              production lattice since the ADR-0020 3-bet check);
+///                              rich40 = 2.5,jam40 (the study's first lattice);
+///                              off = the single 3.4x 3-bet (pre-check tree)
+///   tag=label                  free-form label copied into each line
+///   threads=6                  worker threads (default RAYON_NUM_THREADS or 6)
+///   iters=60000  out=probe.jsonl
+fn hu_probe(args: &[String]) {
+    use deuce_game::TreeConfig;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let mut kv = std::collections::HashMap::new();
+    for a in &args[1..] {
+        if let Some((k, v)) = a.split_once('=') {
+            kv.insert(k.to_string(), v.to_string());
+        }
+    }
+    let get = |k: &str, d: &str| kv.get(k).cloned().unwrap_or_else(|| d.to_string());
+    let games: Vec<String> = get("games", "deuce").split(',').map(|s| s.to_string()).collect();
+    let spots: Vec<Spot> = match get("spots", "all").as_str() {
+        "all" => all_spots(),
+        s => s
+            .split(',')
+            .map(|x| {
+                let (f, d) = x.split_once(':').expect("spot must be fmt:depth");
+                Spot::new(parse_format(f), d.parse().expect("depth"))
+            })
+            .collect(),
+    };
+    let opens_s = get("opens", "rec");
+    let profile = get("profile", "rec");
+    let iters: u64 = get("iters", "60000").parse().expect("iters");
+    let out = get("out", "hu_probe.jsonl");
+    let tag = get("tag", "");
+    let threads: usize = kv
+        .get("threads")
+        .cloned()
+        .or_else(|| std::env::var("RAYON_NUM_THREADS").ok())
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(6);
+    let tri = |mode: Option<&String>, dflt: bool, legacy_val: bool| match mode.map(|s| s.as_str()) {
+        Some("on") => true,
+        Some("off") => false,
+        Some("legacy") => legacy_val,
+        Some("auto") => legacy_val,
+        _ => dflt,
+    };
+
+    // Load each game's card model once.
+    let models: Vec<(String, CardModel)> = games
+        .iter()
+        .map(|g| {
+            let m = if g == "deuce" {
+                load_model()
+            } else {
+                CardModel::load(&format!("ranges/{g}_card_model.json"))
+                    .unwrap_or_else(|| panic!("missing ranges/{g}_card_model.json"))
+            };
+            (g.clone(), m)
+        })
+        .collect();
+
+    let mut jobs: Vec<(usize, Spot, TreeConfig)> = Vec::new();
+    for (gi, (slug, _)) in models.iter().enumerate() {
+        for &spot in &spots {
+            let opens: Vec<f64> = if opens_s == "rec" {
+                vec![deuce_game::recommended_open_to_for(slug, spot)]
+            } else {
+                opens_s.split(',').map(|s| s.parse().expect("open size")).collect()
+            };
+            for &o in &opens {
+                let deep = spot.depth_bb >= 50.0;
+                let mut cfg = if profile == "legacy" {
+                    let mut c = TreeConfig::legacy(spot).with_open_to(o);
+                    c.ante_refund_compat = false;
+                    c
+                } else {
+                    TreeConfig::recommended_with_open(slug, spot, o)
+                };
+                cfg.allow_limp = tri(kv.get("limp"), cfg.allow_limp, deep);
+                cfg.post_draw_betting = tri(kv.get("post"), cfg.post_draw_betting, deep);
+                cfg.open_jam = tri(kv.get("jam"), cfg.open_jam, spot.depth_bb <= 25.0);
+                match kv.get("ladder").map(|s| s.as_str()) {
+                    Some("fixed") => {
+                        cfg.sizes.three_bet_to = 8.5;
+                        cfg.sizes.four_bet_to = 19.0;
+                    }
+                    Some("scaled") => cfg.sizes = cfg.sizes.with_scaled_ladder(o),
+                    _ => {}
+                }
+                if let Some(isos) = kv.get("isos") {
+                    let pairs: Vec<(f64, f64)> = isos
+                        .split(',')
+                        .map(|p| {
+                            let (a, b) = p.split_once(':').unwrap_or((p, "0"));
+                            let f = |x: &str| if x == "jam" { spot.depth_bb } else { x.parse().expect("iso size") };
+                            (f(a), f(b))
+                        })
+                        .collect();
+                    assert!(!pairs.is_empty() && pairs.len() <= 3, "1..=3 iso sizes");
+                    cfg.sizes.iso_to = pairs[0].0;
+                    cfg.sizes.iso_3bet_to = pairs[0].1;
+                    cfg.sizes.extra_isos = [(0.0, 0.0); 2];
+                    for (k, &p) in pairs[1..].iter().enumerate() {
+                        cfg.sizes.extra_isos[k] = p;
+                    }
+                }
+                if let Some(x3) = kv.get("x3") {
+                    cfg.sizes.extra_three_bets = [(0.0, 0.0); 3];
+                    if x3 == "rich" {
+                        cfg.sizes = cfg.sizes.with_rich_three_bets(spot);
+                    } else if x3 == "rich40" {
+                        cfg.sizes = cfg.sizes.with_study_three_bets(spot);
+                    } else if x3 == "off" || x3 == "none" {
+                        // the single (3.4x) BB 3-bet of the pre-robustness tree
+                    } else {
+                        for e in x3.split(',') {
+                            match e {
+                                "jam" => cfg.sizes = cfg.sizes.with_extra_three_bet(f64::INFINITY, f64::INFINITY),
+                                "jam40" => {
+                                    if spot.format == deuce_game::Format::Mtt && spot.depth_bb <= 40.0 && cfg.sizes.three_bet_to < spot.depth_bb {
+                                        cfg.sizes = cfg.sizes.with_extra_three_bet(f64::INFINITY, f64::INFINITY);
+                                    }
+                                }
+                                m => cfg.sizes = cfg.sizes.with_scaled_extra_three_bet(m.parse().expect("x3 multiple")),
+                            }
+                        }
+                    }
+                }
+                jobs.push((gi, spot, cfg));
+            }
+        }
+    }
+    // Longest first: deep trees with post-draw betting dominate the wall time.
+    jobs.sort_by(|a, b| {
+        let w = |j: &(usize, Spot, TreeConfig)| j.1.depth_bb * if j.2.post_draw_betting { 1.0 } else { 0.05 };
+        w(b).partial_cmp(&w(a)).unwrap()
+    });
+    eprintln!("hu-probe: {} solves x {iters} iters on {threads} threads -> {out}", jobs.len());
+    let file = std::sync::Mutex::new(
+        std::fs::OpenOptions::new().create(true).append(true).open(&out).expect("open out"),
+    );
+    let t = std::time::Instant::now();
+    let next = AtomicUsize::new(0);
+    let run_one = |(gi, spot, cfg): &(usize, Spot, TreeConfig)| {
+        let (slug, model) = (&models[*gi].0, &models[*gi].1);
+        let (rf, sum) = if slug == "deuce" {
+            export::export_spot_cfg(*spot, model, iters, cfg)
+        } else {
+            let game = game_by_slug(slug).expect("unknown game");
+            variant_export::export_variant_spot_cfg(game.as_ref(), *spot, model, iters, cfg)
+        };
+        let line = serde_json::json!({
+            "game": slug,
+            "format": spot.format.slug(),
+            "depth": spot.depth_bb as u32,
+            "iters": iters,
+            "tag": tag,
+            "summary": sum,
+            "sizes": rf.sizes,
+            "class_weights": rf.class_weights,
+            "rfi": rf.ranges.rfi,
+            "bb_vs_open": rf.ranges.bb_3bet,
+            "opener_vs_3bet": rf.ranges.opener_vs_3bet,
+            "opener_vs_3bet_small": rf.ranges.opener_vs_3bet_small,
+            "opener_vs_3bet_big": rf.ranges.opener_vs_3bet_big,
+            "opener_vs_3bet_jam": rf.ranges.opener_vs_3bet_jam,
+            "three_bet_ladder": cfg.sizes.three_bet_ladder(),
+            "bb_vs_limp": rf.ranges.bb_vs_limp,
+            "opener_vs_iso": rf.ranges.opener_vs_iso,
+            "opener_vs_iso_big": rf.ranges.opener_vs_iso_big,
+            "bb_vs_openjam": rf.ranges.bb_vs_openjam,
+            "iso_ladder": cfg.sizes.iso_ladder(),
+            "three_bet_to": cfg.sizes.three_bet_to,
+            "four_bet_to": cfg.sizes.four_bet_to,
+        });
+        let mut f = file.lock().unwrap();
+        writeln!(f, "{}", line).unwrap();
+        f.flush().ok();
+        eprintln!(
+            "[{:>6.0}s] {slug} {} {}bb open {:.2} limp={} post={} jam={} isos={:?} 3b={:?} | EV {:+.4} expl {:.4}/{:.4} mbb | limp {:.3} jam {:.3} | {:.0}s",
+            t.elapsed().as_secs_f64(),
+            spot.format.slug(),
+            spot.depth_bb as u32,
+            cfg.sizes.open_to,
+            cfg.allow_limp,
+            cfg.post_draw_betting,
+            sum.open_jam,
+            cfg.sizes.iso_ladder(),
+            cfg.sizes.three_bet_ladder(),
+            sum.opener_ev_bb,
+            sum.exploitability_mbb,
+            sum.purified_exploitability_mbb,
+            sum.limp_reach,
+            sum.root.get("jam").copied().unwrap_or(0.0),
+            sum.solve_secs
+        );
+    };
+    std::thread::scope(|sc| {
+        for _ in 0..threads.max(1) {
+            sc.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                if i >= jobs.len() {
+                    break;
+                }
+                run_one(&jobs[i]);
+            });
+        }
+    });
+    eprintln!("hu-probe done in {:.0}s", t.elapsed().as_secs_f64());
 }

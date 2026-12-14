@@ -1,0 +1,23 @@
+.chart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); align-items: end; }
+.col { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2); min-width: 0; }
+.value { font-family: var(--font-mono); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text); text-align: center; font-weight: 600; }
+.track {
+  position: relative; height: 84px; border-radius: var(--r-xs); background: var(--surface-2);
+  border: 1px solid var(--line); overflow: hidden;
+}
+.track::before, .track::after { content: ''; position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line-strong); }
+.track::before { bottom: 50%; }
+.track::after { bottom: 25%; opacity: 0.5; }
+.bar { position: absolute; left: 18%; right: 18%; bottom: 0; background: var(--draw-0); border-radius: 3px 3px 0 0; transition: height var(--dur-2) var(--ease); }
+.col[data-current] .track { border-color: var(--text-dim); box-shadow: 0 0 0 1px var(--text-dim); }
+.col[data-never] .track { background-image: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 7px); }
+.col[data-never] .bar { opacity: 0.45; background-image: repeating-linear-gradient(45deg, var(--snow-hatch) 0 2px, transparent 2px 5px); }
+.col[data-missing] .value { color: var(--text-faint); }
+.label { text-align: center; font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); font-weight: 600; }
+.prob { text-align: center; font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: var(--lh-2xs); color: var(--text-faint); }
+.sentence { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text); margin: 0; }
+.sentence em { font-style: normal; color: var(--draw-0); font-weight: 600; }
+.legend { display: flex; gap: var(--sp-5); flex-wrap: wrap; font-size: var(--fs-2xs); line-height: var(--lh-2xs); color: var(--text-faint); }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: var(--sp-2); vertical-align: -1px; }
+.swPat { background: var(--draw-0); }
+.swNever { background-color: var(--surface-3); background-image: repeating-linear-gradient(45deg, var(--text-faint) 0 1px, transparent 1px 3px); }

@@ -1,0 +1,10 @@
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-sm); color: var(--text-dim);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.btn:hover { background: var(--surface-3); color: var(--text); }
+.btn[data-active] { background: var(--surface-4); color: var(--brand-hi); }
+.sm { width: 26px; height: 26px; }
+.md { width: 32px; height: 32px; }
+@media (pointer: coarse) { .sm, .md { width: 44px; height: 44px; } }

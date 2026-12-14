@@ -1,0 +1,7 @@
+.hand { display: inline-flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.label { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); font-weight: 600; }
+.cards { display: inline-flex; align-items: flex-end; gap: var(--sp-3); }
+.cards[data-lift] { padding-top: 10px; }
+.hand[data-size='xs'] .cards { gap: 2px; }
+.hand[data-size='sm'] .cards { gap: var(--sp-2); }
+.hand[data-size='lg'] .cards { gap: var(--sp-4); }

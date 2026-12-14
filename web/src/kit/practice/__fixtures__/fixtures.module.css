@@ -1,0 +1,5 @@
+.wrap { display: flex; flex-direction: column; gap: var(--sp-5); padding: var(--sp-6); max-width: 1100px; margin: 0 auto; }
+.h { margin: var(--sp-5) 0 0; font-size: var(--fs-md); color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.row { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.table { max-width: 860px; }
+.rail { max-width: 300px; }

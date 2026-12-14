@@ -1,0 +1,50 @@
+/* Shared building blocks of the draw toolkit and family panels (WP4). Tokens only (D20). */
+
+.section { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.section + .section { margin-top: var(--sp-6); }
+.head { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; min-height: 22px; }
+.title {
+  font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-dim); margin: 0;
+}
+.sub { font-size: var(--fs-xs); color: var(--text-faint); font-weight: 500; }
+.spacer { flex: 1 1 auto; }
+.tags { display: inline-flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.caption { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-faint); margin: 0; }
+.caption strong { color: var(--text-dim); font-weight: 600; }
+
+.stale { opacity: 0.6; transition: opacity var(--dur-2) var(--ease); }
+.progress { position: relative; height: 2px; overflow: hidden; background: var(--surface-3); border-radius: var(--r-full); }
+.progress::after {
+  content: ''; position: absolute; inset: 0; width: 30%; background: var(--brand);
+  animation: slide 1.1s var(--ease) infinite;
+}
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+:global(html.reduce-motion) .progress::after { animation: none; width: 100%; opacity: 0.5; }
+
+.skeleton { display: flex; flex-direction: column; gap: var(--sp-3); }
+.skelLine {
+  height: 12px; border-radius: var(--r-xs);
+  background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2));
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+:global(html.reduce-motion) .skelLine { animation: none; }
+
+.note {
+  display: flex; gap: var(--sp-3); align-items: flex-start; font-size: var(--fs-xs); line-height: var(--lh-xs);
+  color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: var(--sp-3) var(--sp-4);
+}
+.note svg { color: var(--text-faint); margin-top: 1px; }
+
+.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 6px);
+}
+
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tag {
+  display: inline-flex; align-items: center; gap: var(--sp-2); height: 18px; padding: 0 var(--sp-3);
+  border-radius: var(--r-full); border: 1px solid var(--line-strong); color: var(--text-dim);
+  font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
+}
