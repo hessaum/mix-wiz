@@ -1,0 +1,18 @@
+.chip {
+  display: inline-flex; align-items: center; height: 26px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-full);
+  background: var(--surface-2); color: var(--text-dim);
+  font-size: var(--fs-xs); font-weight: 600; overflow: hidden;
+}
+@media (pointer: coarse) { .chip { height: 36px; } }
+.chip[data-selected] { background: var(--surface-4); border-color: var(--brand); color: var(--text); }
+.chip[data-disabled] { opacity: 0.45; }
+.main { display: inline-flex; align-items: center; gap: var(--sp-2); height: 100%; padding: 0 var(--sp-4); }
+button.main:hover { background: var(--surface-3); color: var(--text); }
+.chip[data-disabled] button.main { cursor: not-allowed; }
+.swatch { width: 8px; height: 8px; border-radius: 2px; }
+.glyph { font-family: var(--font-mono); }
+.text { white-space: nowrap; }
+.count { color: var(--text-faint); font-family: var(--font-mono); }
+.remove { display: inline-flex; align-items: center; height: 100%; padding: 0 var(--sp-2); color: var(--text-faint); }
+.remove:hover { color: var(--text); background: var(--surface-3); }

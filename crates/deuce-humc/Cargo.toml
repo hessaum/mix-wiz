@@ -14,6 +14,10 @@ path = "src/bin/humc.rs"
 name = "humc_batch"
 path = "src/bin/humc_batch.rs"
 
+[[bin]]
+name = "humc_probe"
+path = "src/bin/humc_probe.rs"
+
 [dependencies]
 deuce-eval = { path = "../deuce-eval" }
 deuce-abstract = { path = "../deuce-abstract" }

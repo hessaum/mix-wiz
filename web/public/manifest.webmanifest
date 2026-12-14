@@ -1,7 +1,7 @@
 {
-  "name": "MixWiz — Draw Poker GTO",
-  "short_name": "MixWiz",
-  "description": "GTO solutions and a hands-on trainer for 2-7, A-5, Badugi, Badeucy, Badacey and Archie draw-poker variants — heads-up and 6/7/8-max.",
+  "name": "Mix Wiz — Draw Poker GTO",
+  "short_name": "Mix Wiz",
+  "description": "Study, practice and review draw poker: solved strategies for 2-7, A-5, Badugi, Badeucy, Badacey and Archie — heads-up and 3- to 8-max.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

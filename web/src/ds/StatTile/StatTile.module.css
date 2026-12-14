@@ -1,0 +1,33 @@
+.tile {
+  position: relative; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0;
+  padding: var(--sp-5) var(--sp-6); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-1);
+}
+.tile[data-tone]::before {
+  content: ''; position: absolute; left: -1px; top: var(--sp-5); bottom: var(--sp-5); width: 3px; border-radius: 0 2px 2px 0;
+}
+.tile[data-tone='good']::before { background: var(--ok); }
+.tile[data-tone='warn']::before { background: var(--warn); }
+.tile[data-tone='bad']::before { background: var(--danger); }
+.label {
+  display: flex; align-items: center; gap: var(--sp-2); min-width: 0;
+  font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim);
+}
+.labelText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info { display: inline-flex; color: var(--text-faint); cursor: help; border-radius: 50%; }
+.info:hover { color: var(--text); }
+.value {
+  display: flex; align-items: baseline; gap: var(--sp-3); min-width: 0; white-space: nowrap;
+  font-size: var(--fs-2xl); line-height: var(--lh-2xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text);
+}
+.num { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a unit after the number ("bb/100", "hands") is set smaller so the value fits on one line */
+.unit { flex: none; font-size: var(--fs-md); line-height: var(--lh-md); font-weight: 600; color: var(--text-dim); }
+.glyph { font-size: var(--fs-sm); line-height: 1; transform: translateY(-3px); }
+.tile[data-tone='good'] .glyph { color: var(--ok); }
+.tile[data-tone='warn'] .glyph { color: var(--warn); }
+.tile[data-tone='bad'] .glyph { color: var(--danger); }
+.sub { font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.tile[data-compact] { padding: var(--sp-4) var(--sp-5); gap: var(--sp-1); }
+.tile[data-compact] .value { font-size: var(--fs-xl); line-height: var(--lh-xl); }
+.tile[data-compact] .unit { font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.tile[data-compact]::before { top: var(--sp-4); bottom: var(--sp-4); }

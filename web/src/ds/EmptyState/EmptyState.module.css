@@ -1,0 +1,10 @@
+.empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4);
+  padding: var(--sp-9) var(--sp-6); text-align: center; color: var(--text-dim);
+}
+.icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: var(--r-full); background: var(--surface-2); color: var(--text-faint);
+}
+.title { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 600; color: var(--text); max-width: 52ch; }
+.body { font-size: var(--fs-md); max-width: 60ch; }

@@ -1,0 +1,30 @@
+.bar { display: flex; align-items: center; gap: var(--sp-5); flex-wrap: wrap; min-width: 0; }
+.group { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.label { font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); margin-right: var(--sp-2); }
+.arrow { display: inline-grid; place-items: center; width: 22px; height: 26px; border-radius: var(--r-xs); color: var(--text-dim); }
+.arrow:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.arrow:disabled { opacity: 0.3; }
+.depths { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.depth {
+  position: relative; min-width: 34px; height: 26px; padding: 0 var(--sp-3);
+  font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-dim);
+}
+.depth + .depth { border-left: 1px solid var(--line); }
+.depth:hover { background: var(--surface-3); color: var(--text); }
+.depth[aria-pressed='true'] { background: var(--surface-4); color: var(--text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--brand); }
+.fullDot { position: absolute; top: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--brand); }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.seg button { height: 26px; padding: 0 var(--sp-5); font-size: var(--fs-sm); color: var(--text-dim); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:hover:not([aria-disabled]) { background: var(--surface-3); color: var(--text); }
+.seg button[aria-pressed='true'] { background: var(--surface-4); color: var(--text); font-weight: 600; }
+.seg button[aria-disabled] { color: var(--text-faint); opacity: 0.55; cursor: not-allowed; text-decoration: line-through; text-decoration-color: var(--text-faint); }
+.games { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.gameSide { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 var(--sp-3); border-radius: var(--r-xs); font-size: var(--fs-xs); color: var(--text-faint); }
+.gameSide:hover { color: var(--text); background: var(--surface-3); }
+.gameCur { height: 26px; display: inline-flex; align-items: center; padding: 0 var(--sp-4); border-radius: var(--r-sm); background: var(--surface-4); font-weight: 700; font-size: var(--fs-sm); }
+.bar[data-compact] { flex-direction: column; align-items: stretch; gap: var(--sp-5); }
+.bar[data-compact] .group { flex-wrap: wrap; }
+.bar[data-compact] .depths { flex-wrap: wrap; }
+.bar[data-compact] .depth, .bar[data-compact] .seg button, .bar[data-compact] .arrow, .bar[data-compact] .gameSide, .bar[data-compact] .gameCur { height: 40px; }
+.bar[data-compact] .depth { min-width: 44px; }

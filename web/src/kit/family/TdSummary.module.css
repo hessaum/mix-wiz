@@ -1,0 +1,65 @@
+.page { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-4) var(--sp-6); }
+.titleBlock { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 100%; min-width: 0; }
+.h { font-size: var(--fs-xl); line-height: var(--lh-xl); font-weight: 700; margin: 0; }
+.intro { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-dim); margin: 0; max-width: 110ch; }
+/* one sentence per line, so the wrap never splits a phrase at wide widths */
+.introLine { display: block; }
+.nowrap { white-space: nowrap; }
+.intro b { color: var(--text); }
+.certs { display: flex; flex-wrap: wrap; gap: var(--sp-3); min-width: 0; max-width: 100%; }
+.tabsRow { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
+.tabsWrap { flex: 1 1 auto; min-width: 0; contain: inline-size; }
+.panel { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--line); min-width: 0; }
+.panelHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-5); }
+.streetTitle { font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; margin: 0; }
+.meta { display: inline-flex; gap: var(--sp-3); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-faint); }
+.meta b { color: var(--text-dim); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); margin-left: auto; font-size: var(--fs-xs); color: var(--text-dim); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--sp-2); vertical-align: -1px; }
+
+.table { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.head, .row {
+  display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(140px, 2.4fr) repeat(var(--n), minmax(52px, 0.5fr)) 20px;
+  gap: var(--sp-4); align-items: center; min-width: 0;
+}
+.head { padding: 0 var(--sp-4) var(--sp-2); border-bottom: 1px solid var(--line); font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-faint); }
+.hNum { text-align: right; display: inline-flex; justify-content: flex-end; align-items: center; gap: var(--sp-2); }
+.row {
+  min-height: 32px; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-sm); text-align: left; color: var(--text);
+  background: transparent; border: 1px solid transparent; width: 100%;
+}
+.row:nth-child(even) { background: var(--surface-0); }
+button.row:hover { background: var(--surface-3); border-color: var(--line-strong); }
+button.row:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.label { font-size: var(--fs-sm); line-height: var(--lh-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.num { text-align: right; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-dim); }
+.num[data-top] { color: var(--text); font-weight: 700; }
+.num[data-zero] { color: var(--text-faint); opacity: 0.6; }
+.go { color: var(--text-faint); display: inline-flex; justify-content: flex-end; }
+button.row:hover .go, button.row:focus-visible .go { color: var(--text); }
+
+.omitted { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-xs); line-height: var(--lh-xs); color: var(--text-dim); }
+.omitted ul { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.omitted li { padding: 1px var(--sp-3); border-radius: var(--r-full); border: 1px dashed var(--line-strong); color: var(--text-faint); }
+.foot { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+@media (max-width: 899px) {
+  .head, .row { grid-template-columns: minmax(96px, 1fr) minmax(110px, 1.6fr) repeat(var(--n), minmax(40px, 0.5fr)) 16px; gap: var(--sp-3); }
+}
+@media (max-width: 599px) {
+  .panel { padding: var(--sp-4) var(--sp-3); }
+  .head, .row { grid-template-columns: minmax(0, 1fr) repeat(var(--n), 42px); gap: var(--sp-2); }
+  .head > :nth-child(2), .row > .barCell, .go { display: none; }
+  .label { white-space: normal; font-size: var(--fs-xs); line-height: var(--lh-xs); }
+  .row { padding: var(--sp-2) var(--sp-3); }
+  .barMobile { grid-column: 1 / -1; }
+  .legend { margin-left: 0; }
+}
+@media (min-width: 600px) { .barMobile, .hShort { display: none; } }
+@media (max-width: 599px) { .hFull { display: none; } }
+
+/* Certificate chips keep their qualifier visible (D16): at xs they wrap instead of overflowing the page. */
+@media (max-width: 599px) {
+  .certs :global([data-cert]) { white-space: normal; height: auto; min-height: 24px; flex-wrap: wrap; row-gap: 0; padding-block: 2px; }
+}

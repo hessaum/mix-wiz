@@ -1,0 +1,37 @@
+.wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-1); }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.table th, .table td { padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.table thead th { background: var(--surface-2); color: var(--text-faint); font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table tbody th { font-weight: 600; white-space: nowrap; }
+.sticky { position: sticky; left: 0; background: var(--surface-1); z-index: 1; }
+.table thead .sticky { background: var(--surface-2); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cell { display: flex; flex-direction: column; gap: var(--sp-2); }
+.fmtRow { display: flex; gap: var(--sp-3); align-items: baseline; }
+.fmt { font-size: var(--fs-2xs); color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; width: 34px; flex: none; }
+.depths { display: flex; flex-wrap: wrap; gap: 3px; }
+.depth { font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 18px; padding: 0 var(--sp-2); border-radius: var(--r-xs); background: var(--surface-3); color: var(--text-dim); text-decoration: none; }
+.depth:hover { color: var(--text); background: var(--surface-4); }
+.depth:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.full { background: color-mix(in srgb, var(--brand) 26%, var(--surface-3)); color: var(--text); }
+.range { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.fullMark { color: var(--brand-hi); }
+.seats { font-size: var(--fs-xs); color: var(--text-faint); }
+.dim { color: var(--text-faint); }
+.tag { margin-left: var(--sp-2); font-size: var(--fs-2xs); color: var(--text-faint); font-weight: 400; }
+
+/* xs: one block per game, one labelled line per family (§2.13 tables → cards) */
+@media (max-width: 599px) {
+  .wrap { overflow: visible; border: 0; background: transparent; }
+  .table, .table tbody, .table tr, .table th, .table td { display: block; width: auto; }
+  .table thead { display: none; }
+  .table tbody { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .table tbody tr { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-1); padding: var(--sp-3) var(--sp-4); }
+  .table tbody th { position: static; padding: 0 0 var(--sp-2); border: 0; background: transparent; font-size: var(--fs-md); }
+  .table td { padding: var(--sp-2) 0; border: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--sp-3); align-items: baseline; }
+  .table td::before { content: attr(data-label); font-size: var(--fs-2xs); color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  .table td[data-empty] { display: none; }
+  .sticky { position: static; }
+  .range { white-space: normal; }
+}

@@ -1,0 +1,10 @@
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-xs); line-height: var(--lh-xs); }
+.item { display: inline-flex; min-width: 0; }
+.btn, .static { display: inline-flex; align-items: center; gap: var(--sp-3); min-width: 0; color: var(--text-dim); }
+.btn { height: 22px; padding: 0 var(--sp-3); margin: 0 calc(-1 * var(--sp-3)); border-radius: var(--r-xs); }
+.btn:hover { background: var(--surface-3); color: var(--text); }
+@media (pointer: coarse) { .btn { height: 36px; } }
+.swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; border: 1.5px solid; }
+.label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.value { font-family: var(--font-mono); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.item[data-off] .label, .item[data-off] .value { color: var(--text-faint); text-decoration: line-through; text-decoration-color: var(--line-strong); }

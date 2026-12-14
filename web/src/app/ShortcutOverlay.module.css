@@ -1,0 +1,10 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-6) var(--sp-8); }
+.group { min-width: 0; }
+.head { margin-bottom: var(--sp-3); color: var(--text-faint); font-size: var(--fs-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.list { display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 28px; border-bottom: 1px solid var(--line); }
+.label { color: var(--text); font-size: var(--fs-sm); }
+.keys { margin: 0; }
+.note { margin-top: var(--sp-6); color: var(--text-dim); font-size: var(--fs-sm); line-height: 1.8; }
+/* the overlay always shows keys, even where hints are hidden (touch, prefs.hotkeyHints off) */
+.grid .keys :global([data-kbd-hint]), .note.note :global([data-kbd-hint]) { display: inline-flex !important; }

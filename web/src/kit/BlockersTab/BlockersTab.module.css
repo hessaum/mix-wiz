@@ -1,0 +1,43 @@
+.wrap { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.title { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); font-weight: 600; }
+.kicker { font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); font-weight: 600; }
+.tools { display: flex; align-items: center; gap: var(--sp-3); }
+.sub { font-size: var(--fs-xs); color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.note { font-size: var(--fs-xs); color: var(--text-dim); }
+.seats { display: flex; align-items: center; gap: var(--sp-4); }
+.scrollWrap { position: relative; min-width: 0; }
+.scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.scroll:focus-visible { outline: 2px solid var(--focus, var(--brand-hi)); outline-offset: 2px; }
+/* Edge fades: shown only while more columns lie beyond that edge (useScrollEdges). The left fade starts after the sticky
+   rank column so the labels stay readable. */
+.scrollWrap::before, .scrollWrap::after { content: ''; position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; opacity: 0; transition: opacity 120ms ease; z-index: 3; }
+.scrollWrap::after { right: 0; background: linear-gradient(to left, var(--surface-1), transparent); }
+.scrollWrap::before { left: 44px; background: linear-gradient(to right, var(--surface-1), transparent); }
+.scrollWrap[data-more-right]::after, .scrollWrap[data-more-left]::before { opacity: 1; }
+.table { border-collapse: collapse; width: 100%; font-size: var(--fs-xs); }
+.table th, .table td { padding: 4px 3px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.table thead th { white-space: nowrap; vertical-align: bottom; font-weight: 600; color: var(--text-faint); font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: 0.04em; background: var(--surface-1); }
+.table thead tr:first-child th { border-bottom: 0; padding-bottom: 0; }
+.table thead tr:last-child th { text-transform: none; letter-spacing: 0; }
+.table thead th[rowspan] { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.band { text-align: center !important; color: var(--text-dim) !important; box-shadow: inset 0 -1px 0 var(--line); }
+.table th[scope='row'] { text-align: left; }
+.table td { font-family: var(--font-mono); }
+.table td[data-sign='-1'] { color: var(--ev-neg); }
+.table td[data-sign='1'] { color: var(--ev-pos); }
+.table td[data-first] { font-weight: 700; }
+.table tr[data-hero] { background: var(--surface-3); }
+.table tr[data-hero] th { font-weight: 700; color: var(--brand-hi); }
+.colHead { display: inline-flex; align-items: center; gap: 4px; }
+.card { font-family: var(--font-mono); font-weight: 700; }
+.rankBtn { font-family: var(--font-mono); font-weight: 700; padding: 0 4px; border-radius: var(--r-xs); }
+.rankBtn:hover { background: var(--surface-3); }
+.index { font-family: var(--font-ui) !important; color: var(--text-faint); text-align: left !important; padding-left: 8px !important; }
+.table th[scope='row'] { position: sticky; left: 0; background: var(--surface-1); z-index: 1; }
+.table thead th:first-child { left: 0; z-index: 2; }
+.table tr[data-hero] th[scope='row'] { background: var(--surface-3); }
+.index[data-index='removes value'] { color: var(--warn); }
+.index[data-index='removes draws'] { color: var(--text-dim); }
+.pending { text-align: left !important; color: var(--text-faint); font-family: var(--font-ui) !important; }
+.foot { font-size: var(--fs-xs); color: var(--text-faint); }

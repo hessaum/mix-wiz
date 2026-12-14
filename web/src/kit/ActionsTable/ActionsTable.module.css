@@ -1,0 +1,84 @@
+.wrap { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; container: actions / inline-size; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); }
+.title {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.ctx { font-size: var(--fs-xs); color: var(--text-dim); }
+.controls { margin-left: auto; display: inline-flex; gap: var(--sp-4); flex-wrap: wrap; }
+.seg {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.seg > :last-child:not(button) { padding: 0 4px; }
+.segBtn { font-size: var(--fs-xs); padding: 2px 8px; color: var(--text-dim); }
+.segBtn + .segBtn { border-left: 1px solid var(--line); }
+.segBtn[aria-checked='true'] { background: var(--surface-4); color: var(--text); }
+
+.table { width: 100%; border-collapse: collapse; }
+.row > td { height: var(--row-h); border-bottom: 1px solid var(--line); padding: 0 6px; }
+.row:last-child > td { border-bottom: 0; }
+.row:hover > td { background: var(--surface-3); }
+.row[data-active] > td { background: var(--surface-4); }
+.row[data-active] .lab { color: var(--text); font-weight: 700; }
+.row[data-zero] .lab, .row[data-zero] .freq { color: var(--text-faint); }
+/* Columns: the action label never truncates (its cell shrink-wraps the full label: min-content = max-content); the
+   frequency and EV cells are nowrap and never clipped; the mini bar takes the slack and is the first to go when the
+   panel is narrow (container query below). Pruned actions carry only the ⌀ marker + tooltip, explained once in the
+   footer, so they never widen the row. */
+.cellMain { white-space: nowrap; }
+.rowBtn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; min-height: 28px; border-radius: var(--r-xs); white-space: nowrap; }
+.sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.lab { white-space: nowrap; flex: none; }
+.sub { flex: none; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-faint); }
+.pruned { flex: none; font-family: var(--font-mono); color: var(--text-dim); cursor: help; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.note { color: var(--text-faint); font-size: var(--fs-xs); white-space: nowrap; }
+.freq { font-family: var(--font-mono); text-align: right; font-weight: 700; width: 1%; white-space: nowrap; padding-left: 10px !important; }
+.mini { width: 100%; min-width: 24px; }
+.miniBar { display: block; height: 6px; border-radius: var(--r-full); min-width: 1px; }
+.ev { font-family: var(--font-mono); font-size: var(--fs-sm); text-align: right; white-space: nowrap; color: var(--text-dim); width: 1%; }
+.ev[data-dim] { opacity: 0.55; box-shadow: inset 2px 0 0 var(--warn); }
+.go { width: 1%; text-align: right; }
+.goBtn { color: var(--text-faint); border-radius: var(--r-xs); padding: 2px; display: inline-flex; }
+.goBtn:hover { color: var(--text); background: var(--surface-4); }
+
+.graph { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: var(--sp-4); align-items: center; }
+.gRow { display: contents; }
+.gRow[data-active] .gLabel { color: var(--text); font-weight: 700; }
+.gLabel { text-align: left; font-size: var(--fs-sm); color: var(--text-dim); display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.gBars { display: flex; flex-direction: column; gap: 3px; }
+.gTrack { display: flex; align-items: center; gap: 6px; height: 14px; }
+.gTrack[data-ev] { height: 8px; }
+.gBar { height: 100%; border-radius: 2px; min-width: 2px; }
+.gEvBar { height: 100%; border-radius: 2px; min-width: 2px; background: var(--ev-pos); opacity: 0.8; }
+.gEvBar[data-neg] { background: var(--ev-neg); }
+.gVal { font-family: var(--font-mono); font-size: var(--fs-xs); white-space: nowrap; }
+.gVal[data-dim] { opacity: 0.55; }
+
+.foot { display: flex; flex-direction: column; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.footText { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-6); font-size: var(--fs-xs); color: var(--text-dim); }
+.footText b { font-family: var(--font-mono); color: var(--text); }
+.footText [data-dim] { opacity: 0.6; }
+.offTag { color: var(--warn); }
+.pruneLegend { color: var(--text-faint); }
+
+/* Narrow panels (phone, 1440 Split infobox): drop the mini bar, then the secondary % pot, before anything else. */
+@container actions (max-width: 400px) {
+  .mini { display: none; }
+  .row > td { padding: 0 4px; }
+}
+@container actions (max-width: 300px) {
+  .sub { display: none; }
+}
+.empty { color: var(--text-dim); font-size: var(--fs-sm); }
+.filtered { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
+.filteredHead { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }

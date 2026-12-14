@@ -1,0 +1,34 @@
+.slider { position: relative; width: 100%; min-width: 120px; padding: 0 8px; }
+.input {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer;
+}
+.input:focus-visible { outline: none; }
+.input::-webkit-slider-runnable-track {
+  height: 4px; border-radius: var(--r-full);
+  background: linear-gradient(to right, var(--brand) var(--fill), var(--surface-4) var(--fill));
+}
+.input::-moz-range-track { height: 4px; border-radius: var(--r-full); background: var(--surface-4); }
+.input::-moz-range-progress { height: 4px; border-radius: var(--r-full); background: var(--brand); }
+.input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+  background: var(--text); border: 3px solid var(--brand); box-shadow: var(--shadow-1);
+}
+.input::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--text); border: 3px solid var(--brand); }
+.input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--focus); }
+.input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--focus); }
+@media (pointer: coarse) {
+  .input { height: 44px; }
+  .input::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; }
+}
+.marks { position: relative; height: 22px; margin: 0 8px; }
+.mark {
+  position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: var(--text-faint); font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-family: var(--font-mono); white-space: nowrap;
+}
+.mark[data-edge='start'] { transform: translateX(-8px); align-items: flex-start; }
+.mark[data-edge='end'] { transform: translateX(calc(-100% + 8px)); align-items: flex-end; }
+.mark:hover, .mark[data-on] { color: var(--text); }
+.tick { width: 1px; height: 4px; background: var(--line-strong); }
+.mark[data-edge='start'] .tick { margin-left: 7px; }
+.mark[data-edge='end'] .tick { margin-right: 7px; }
+.markLabel { padding: 0 1px; }

@@ -1,0 +1,25 @@
+.split { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.split[data-orientation='h'] { flex-direction: row; }
+.split[data-orientation='v'] { flex-direction: column; }
+.pane { flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.pane > * { flex: 1 1 auto; min-height: 0; }
+.divider {
+  position: relative; flex: none; display: flex; align-items: center; justify-content: center;
+  touch-action: none; user-select: none; z-index: 1;
+}
+.split[data-orientation='h'] > .divider { width: 9px; margin: 0 -2px; cursor: col-resize; }
+.split[data-orientation='v'] > .divider { height: 9px; margin: -2px 0; cursor: row-resize; }
+.divider::before { content: ''; position: absolute; background: transparent; transition: background var(--dur-1) var(--ease); }
+.split[data-orientation='h'] > .divider::before { top: 0; bottom: 0; left: 4px; width: 1px; }
+.split[data-orientation='v'] > .divider::before { left: 0; right: 0; top: 4px; height: 1px; }
+.divider:hover::before, .divider:focus-visible::before, .divider:active::before { background: var(--brand); }
+.divider:focus-visible { outline: none; }
+.grip { position: relative; border-radius: var(--r-full); background: var(--line-strong); transition: background var(--dur-1) var(--ease); }
+.split[data-orientation='h'] > .divider .grip { width: 3px; height: 28px; }
+.split[data-orientation='v'] > .divider .grip { width: 28px; height: 3px; }
+.divider:hover .grip, .divider:focus-visible .grip { background: var(--brand); }
+@media (max-width: 599px) {
+  .split[data-orientation='h'] { flex-direction: column; height: auto; }
+  .split[data-orientation='h'] > .pane { flex: none !important; min-width: 0 !important; overflow: visible; }
+  .split[data-orientation='h'] > .divider { display: none; }
+}

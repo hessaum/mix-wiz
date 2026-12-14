@@ -1,0 +1,15 @@
+.wrap { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.field {
+  display: flex; align-items: center; gap: var(--sp-3);
+  height: 32px; padding: 0 var(--sp-4);
+  background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+}
+.field:focus-within { border-color: var(--focus); }
+.field[data-error] { border-color: var(--danger); }
+@media (pointer: coarse) { .field { height: 44px; } }
+.input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; color: var(--text); }
+.input::placeholder { color: var(--text-faint); }
+.field[data-mono] .input { font-family: var(--font-mono); }
+.affix { color: var(--text-faint); display: inline-flex; align-items: center; }
+.error { color: var(--danger); font-size: var(--fs-xs); }
+.caret { color: var(--danger); font-size: var(--fs-sm); line-height: 1.2; }

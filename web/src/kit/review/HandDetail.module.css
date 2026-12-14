@@ -1,0 +1,37 @@
+/* Review › hand sidebar (WP6). */
+.root { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.head { display: flex; flex-direction: column; gap: var(--sp-3); }
+.titleRow { display: flex; align-items: flex-start; gap: var(--sp-4); }
+.title { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; }
+.headActs { display: inline-flex; gap: var(--sp-1); flex: none; }
+.meta { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; font-size: var(--fs-sm); }
+.spacer { flex: 1; }
+.star {
+  height: 26px; padding: 0 var(--sp-4); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface-2);
+  color: var(--text-dim); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.star:hover { color: var(--text); background: var(--surface-3); }
+.star[data-on] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.star:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+@media (pointer: coarse) { .star { height: 44px; } }
+.resultRow { display: flex; align-items: baseline; gap: var(--sp-4); font-size: var(--fs-sm); flex-wrap: wrap; }
+.k { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+.lineRow { overflow-x: auto; padding-bottom: 2px; }
+
+.decisions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.decWrap { display: flex; flex-direction: column; gap: 2px; }
+.street { margin-top: var(--sp-3); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); }
+.dec {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); width: 100%;
+  padding: var(--sp-3) var(--sp-4); border: 1px solid transparent; border-radius: var(--r-sm); background: var(--surface-2);
+  color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer;
+}
+.dec:hover { background: var(--surface-3); }
+.dec[data-active] { border-color: var(--brand); background: var(--surface-3); }
+.dec:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.decGrade { display: inline-flex; }
+.decMain { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.decMain > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decLoss { color: var(--text-dim); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-xs); }
+.decMain > .offEv { white-space: normal; font-size: var(--fs-xs); color: var(--text-faint); }

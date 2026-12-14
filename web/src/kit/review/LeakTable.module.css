@@ -1,0 +1,66 @@
+/* Review › Leak report table (WP6). Red ▲ = too high (--leak-high), blue ▼ = too low (--leak-low). */
+.wrap { min-width: 0; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-1); }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); font-variant-numeric: tabular-nums; }
+.th {
+  position: sticky; top: 0; z-index: 1; height: 30px; padding: 0 var(--sp-5); text-align: left; white-space: nowrap;
+  background: var(--surface-2); border-bottom: 1px solid var(--line-strong);
+  font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim);
+}
+.th[data-align='right'], .td[data-align='right'] { text-align: right; }
+.td { padding: var(--sp-3) var(--sp-5); height: 40px; vertical-align: middle; border-bottom: 1px solid var(--line); background: var(--surface-1); white-space: nowrap; }
+.tr { cursor: pointer; outline: none; }
+.tr:hover .td { background: var(--surface-2); }
+.tr[data-group-start] .td { border-top: 1px solid var(--line-strong); }
+.tr:first-child .td { border-top: 0; }
+.tr[data-selected] .td { background: var(--surface-4); }
+.tr[data-selected] .td:first-child { box-shadow: inset 2px 0 0 var(--brand); }
+.tr:focus-visible .td { box-shadow: inset 0 1px 0 var(--focus), inset 0 -1px 0 var(--focus); }
+.tr:focus-visible .td:first-child { box-shadow: inset 2px 0 0 var(--focus), inset 0 1px 0 var(--focus), inset 0 -1px 0 var(--focus); }
+.tr:last-child .td { border-bottom: 0; }
+.td[data-low] { color: var(--text-faint); }
+
+.colStat { min-width: 200px; }
+.group { display: block; margin-bottom: 2px; font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brand-hi); }
+.statLine { display: inline-flex; align-items: center; gap: var(--sp-3); }
+.statLabel { font-weight: 600; color: var(--text); }
+.low {
+  display: inline-flex; align-items: center; height: 16px; padding: 0 var(--sp-3); border-radius: var(--r-xs);
+  font-size: var(--fs-2xs); line-height: var(--lh-2xs); font-weight: 600; color: var(--text-faint);
+  border: 1px dashed var(--line-strong); white-space: nowrap;
+}
+.subXs { display: none; font-size: var(--fs-xs); color: var(--text-faint); }
+.colAct { width: 1%; }
+.acts { display: inline-flex; gap: var(--sp-2); }
+
+.dev { display: inline-flex; align-items: center; gap: var(--sp-4); color: var(--text-dim); }
+.dev[data-dir='high'] { color: var(--leak-high); }
+.dev[data-dir='low'] { color: var(--leak-low); }
+.devBar { position: relative; width: 72px; height: 6px; border-radius: var(--r-full); background: var(--surface-3); overflow: hidden; }
+.devBar::after { content: ''; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--line-strong); }
+.devFill { position: absolute; top: 0; bottom: 0; background: currentColor; border-radius: var(--r-full); }
+.devText { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 72px; font-family: var(--font-mono); font-weight: 600; }
+.devGlyph { font-size: 10px; }
+
+.strip { display: inline-flex; gap: 2px; vertical-align: middle; }
+.cell {
+  --heat: 0%;
+  width: 12px; height: 16px; border-radius: 2px; background: var(--surface-3);
+}
+.cell[data-dir='high'] { background: color-mix(in srgb, var(--leak-high) var(--heat), var(--surface-3)); }
+.cell[data-dir='low'] { background: color-mix(in srgb, var(--leak-low) var(--heat), var(--surface-3)); }
+.cell[data-low] { opacity: 0.45; background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--hatch) 3px 4px); }
+.strip[data-compact] .cell { width: 8px; height: 12px; }
+
+.empty { padding: var(--sp-8) var(--sp-6); text-align: center; color: var(--text-dim); border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+
+@media (max-width: 899px) { .colHeat { display: none; } }
+@media (max-width: 599px) {
+  .colN, .colSolver { display: none; }
+  .subXs { display: block; }
+  .th, .td { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+  .colStat { min-width: 0; white-space: normal; }
+  .statLine { flex-wrap: wrap; row-gap: 2px; }
+  .devBar { display: none; }
+  .devText { min-width: 0; }
+  .acts { flex-direction: column; }
+}

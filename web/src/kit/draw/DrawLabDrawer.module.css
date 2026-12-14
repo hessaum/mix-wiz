@@ -1,0 +1,52 @@
+.body { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.header { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text-dim); padding: var(--sp-4); border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.header strong { color: var(--text); }
+.handRow { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; }
+.handCards { display: inline-flex; gap: 2px; font-family: var(--font-mono); font-size: var(--fs-lg); font-weight: 700; }
+.cls { font-size: var(--fs-sm); color: var(--text-dim); }
+.cls b { color: var(--text); }
+.controls { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-dim); }
+.targets { display: inline-flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: var(--sp-4); font-size: var(--fs-2xs); line-height: var(--lh-2xs); color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.colModel { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: var(--sp-3); }
+.colSolver { text-align: left; padding-left: var(--sp-4); border-left: 2px solid var(--brand); }
+
+.group { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: var(--sp-4); align-items: stretch; }
+.rows { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gTitle { display: flex; align-items: center; gap: var(--sp-3); font-size: var(--fs-xs); font-weight: 700; color: var(--text); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); }
+.dot { width: 8px; height: 8px; border-radius: 2px; }
+.gSub { font-weight: 500; color: var(--text-faint); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: var(--sp-3); align-items: center; min-height: 28px; padding: 0 var(--sp-3); border-radius: var(--r-xs); }
+.row:nth-child(even) { background: var(--surface-1); }
+.row[data-best] { background: var(--surface-3); box-shadow: inset 3px 0 0 var(--brand); }
+.cards { display: inline-flex; align-items: center; gap: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-sm); min-width: 0; flex-wrap: wrap; }
+.keepCards { color: var(--text); font-weight: 600; }
+.throw { color: var(--text-faint); text-decoration: line-through; text-decoration-color: var(--text-faint); font-size: var(--fs-xs); }
+.star { color: var(--brand-hi); font-size: var(--fs-xs); font-family: var(--font-ui); font-weight: 700; }
+.metric { position: relative; height: 18px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.metricFill { position: absolute; inset: 0 auto 0 0; background: var(--seq-5); opacity: 0.55; }
+.metricV { position: relative; display: block; text-align: right; padding-right: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 18px; color: var(--text); }
+
+.solver {
+  display: flex; flex-direction: column; justify-content: center; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4);
+  background: var(--surface-2); border-left: 2px solid var(--brand); border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.solverF { font-family: var(--font-mono); font-size: var(--fs-lg); line-height: var(--lh-lg); font-weight: 700; color: var(--text); }
+.solverEv { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-dim); }
+.solverNa { font-size: var(--fs-xs); color: var(--text-faint); }
+.solverTop { font-size: var(--fs-2xs); color: var(--brand-hi); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.toggle { align-self: flex-start; font-size: var(--fs-xs); color: var(--brand-hi); }
+.toggle:hover { text-decoration: underline; }
+
+@media (max-width: 599px) {
+  .group, .cols { grid-template-columns: minmax(0, 1fr); }
+  .colSolver { display: none; }
+  .solver { border-left: 0; border-top: 2px solid var(--brand); border-radius: 0 0 var(--r-sm) var(--r-sm); flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4); }
+  .row { grid-template-columns: minmax(0, 1fr) 56px 56px; }
+  .colModel { grid-template-columns: minmax(0, 1fr) 56px 56px; }
+}
+.offPath {
+  font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--text); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--warn, var(--info)) 10%, var(--surface-2)); border: 1px solid var(--line);
+}
