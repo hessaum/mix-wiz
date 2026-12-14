@@ -1,8 +1,8 @@
-// Hand text: the MixWiz text format that "Copy as text" emits (formatHandText) and the Paste-hand parser
+// Hand text: the Mix Wiz text format that "Copy as text" emits (formatHandText) and the Paste-hand parser
 // (parseHandHistory) that reads it back (SPEC §2.10.3). Round trip: parse(format(h)) yields the same solution, seat, cards,
 // line, draws and the recorded grades; re-analysis against the tree (routes/review/analyze.ts) reproduces the decisions.
 // A site hand-history adapter ships only with real sample texts as fixtures (§0.4); none exist, so this module parses the
-// MixWiz format only and reports any other text as unsupported (without naming a site).
+// Mix Wiz format only and reports any other text as unsupported (without naming a site).
 // Pure module: relative `.ts` imports and `import type` only from contracts (SPEC §4.1 rule 2). Owner: WP6.
 import type { Family, GameSlug, SolutionId } from '../contracts/ids.ts';
 import type { Street } from '../contracts/node.ts';
@@ -224,13 +224,13 @@ function optionLabel(d: DecisionRecord, key: string): string {
 
 // ───────────── writer ─────────────
 
-/** "Copy as text" in the MixWiz format (round-trips through parseHandHistory). */
+/** "Copy as text" in the Mix Wiz format (round-trips through parseHandHistory). */
 export function formatHandText(hand: HandRecord): string {
   const sol = hand.sol;
   const labels = seatLabels(sol);
   const heroLabel = labels[hand.heroSeat] ?? `Seat ${hand.heroSeat + 1}`;
   const out: string[] = [];
-  out.push(`MixWiz hand ${hand.id} · ${fmtDate(hand.at)}`);
+  out.push(`Mix Wiz hand ${hand.id} · ${fmtDate(hand.at)}`);
   out.push(`Solution: ${solutionKey(sol)} · ${solDescription(sol)}`);
   const src: string[] = [hand.source];
   if (hand.sessionId) src.push(`session ${hand.sessionId}`);
@@ -308,9 +308,9 @@ export function dealtCards(final: readonly string[], draws: HandRecord['draws'])
 
 // ───────────── parser ─────────────
 
-const HEADER_RE = /^\s*MixWiz hand\b/i;
+const HEADER_RE = /^\s*Mix ?Wiz hand\b/i; // also accepts the pre-rename 'MixWiz hand' header
 
-/** Splits a paste into hand chunks: each `MixWiz hand` header starts one; other text separated by blank lines is its own chunk. */
+/** Splits a paste into hand chunks: each `Mix Wiz hand` header starts one; other text separated by blank lines is its own chunk. */
 function chunks(text: string): { lines: string[]; first: number }[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const out: { lines: string[]; first: number }[] = [];
@@ -426,10 +426,10 @@ function unsupported(reason: string, first: number, extra: Partial<ParsedHandTex
 
 function parseOne(lines: string[], first: number): ParsedHandText {
   if (!HEADER_RE.test(lines[0] ?? '')) {
-    return unsupported('Unrecognized hand format: only the MixWiz text format ("Copy as text" in the replayer) is supported', first);
+    return unsupported('Unrecognized hand format: only the Mix Wiz text format ("Copy as text" in the replayer) is supported', first);
   }
   const header = lines[0];
-  const idMatch = /MixWiz hand\s+([A-Za-z0-9_.:-]+)/i.exec(header);
+  const idMatch = /Mix ?Wiz hand\s+([A-Za-z0-9_.:-]+)/i.exec(header);
   const at = parseDate(header) ?? 0;
   let sol: SolutionId | null = null;
   let source: HandRecord['source'] = 'paste';
@@ -647,7 +647,7 @@ function sameKind(a: string, b: string): boolean {
   return ka === kb && (ka === 'r' || ka === 'b');
 }
 
-/** Parses pasted hand text (one or many hands; MixWiz text format). */
+/** Parses pasted hand text (one or many hands; Mix Wiz text format). */
 export function parseHandHistory(text: string): ParsedHandText[] {
   return chunks(text).map((c) => parseOne(c.lines, c.first));
 }

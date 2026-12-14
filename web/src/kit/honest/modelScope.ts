@@ -167,6 +167,6 @@ export function modelScopeOf(cat: CatalogApi, games: readonly GameSlug[]): Model
       notes.push({ id: 'rc-engines', text: RC_ENGINES_NOTE });
     }
   }
-  notes.push({ id: 'td-complete', text: 'Triple Draw: the small blind’s first-action call is the complete (its limp); MixWiz labels it Complete everywhere and counts it as a limp in the stats.' });
+  notes.push({ id: 'td-complete', text: 'Triple Draw: the small blind’s first-action call is the complete (its limp); Mix Wiz labels it Complete everywhere and counts it as a limp in the stats.' });
   return { caps, sizes, notes };
 }

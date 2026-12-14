@@ -76,7 +76,7 @@ function About() {
     <section className={s.section}>
       <h2 className={s.h2}>About the solutions</h2>
       <p className={s.scope} data-test="honest-scope"><strong>{HONEST_SCOPE_TITLE}</strong> {HONEST_SCOPE}</p>
-      <p className={s.p}>Every number in MixWiz comes from these files. Where a view shows a model or an estimate (card-model reach, class-level card removal, research sweeps) it carries a tag saying so.</p>
+      <p className={s.p}>Every number in Mix Wiz comes from these files. Where a view shows a model or an estimate (card-model reach, class-level card removal, research sweeps) it carries a tag saying so.</p>
       <h2 className={s.h2}>What the files model</h2>
       <p className={s.p}>Read from the shipped files themselves: which depths offer limp lines, post-draw betting and an open-jam, and the pre-draw sizes each heads-up file uses.</p>
       <ModelScope />

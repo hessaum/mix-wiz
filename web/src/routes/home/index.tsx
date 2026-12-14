@@ -31,7 +31,7 @@ export default function HomeRoute() {
   return (
     <div className={s.page} data-test="home">
       <header className={s.hero}>
-        <h1 className={s.h1}>MixWiz</h1>
+        <h1 className={s.h1}>Mix Wiz</h1>
         <p className={s.lead}>Draw-poker solutions you can study, drill and review: heads-up, multiway, real-card and triple draw.</p>
       </header>
 

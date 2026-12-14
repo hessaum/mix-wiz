@@ -1,4 +1,4 @@
-/* MixWiz design tokens (SPEC §3.1; values are normative). The ONLY global stylesheet besides reset.css.
+/* Mix Wiz design tokens (SPEC §3.1; values are normative). The ONLY global stylesheet besides reset.css.
    No hex literals anywhere else except src/ds/actionColors.ts (SPEC D20, §4.1 rule 3). Owner: WP0a. */
 
 @font-face {

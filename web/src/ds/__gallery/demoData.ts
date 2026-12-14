@@ -1,4 +1,4 @@
-// Demo data for the ds gallery. Shaped like real MixWiz solutions (2-7 cash 100) so the components are seen with
+// Demo data for the ds gallery. Shaped like real Mix Wiz solutions (2-7 cash 100) so the components are seen with
 // realistic values; it is illustrative and labelled "demo data" wherever it is shown. Owner: WP1.
 
 export interface DemoClassRow {

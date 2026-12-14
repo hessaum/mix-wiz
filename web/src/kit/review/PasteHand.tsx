@@ -1,5 +1,5 @@
 // Review › Review a hand › Paste hand (SPEC §2.10.3). Owner: WP6.
-// A text area for one or many hands in the MixWiz text format ("Copy as text" in the replayer). A single hand pre-fills
+// A text area for one or many hands in the Mix Wiz text format ("Copy as text" in the replayer). A single hand pre-fills
 // the Wizard (steps 1–4) for the user to confirm; several hands are analysed at once, every analysed hand is saved with
 // `source: 'paste'`, and a summary shows hands, graded decisions, unsupported count, EV loss and the worst 3.
 // Each hand gets a status line: Analyzed / Partially analyzed (reason) / Unsupported (reason).
@@ -27,7 +27,7 @@ export interface PasteHandProps {
 
 interface Row { parsed: ParsedHandText; analysis: ReviewAnalysis | null; error?: string }
 
-const PLACEHOLDER = `MixWiz hand h_… · 2026-12-04 12:00 UTC
+const PLACEHOLDER = `Mix Wiz hand h_… · 2026-12-04 12:00 UTC
 Solution: hu:deuce:cash:100:full · …
 Hero: LP · 9s 7d 5c 4h 2c · class pat9
 --- Pre-draw ---
@@ -80,7 +80,7 @@ export function PasteHand({ engine, onPrefill, onDone, onOpenHand, initial = '' 
   return (
     <div className={s.paste}>
       <p className={s.help}>
-        Paste one or more hands in the MixWiz text format (Copy as text in a hand&rsquo;s replayer). One hand opens the Wizard pre-filled; several are analysed and saved at once.
+        Paste one or more hands in the Mix Wiz text format (Copy as text in a hand&rsquo;s replayer). One hand opens the Wizard pre-filled; several are analysed and saved at once.
       </p>
       <textarea className={s.textarea} value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER} aria-label="Hand histories" spellCheck={false}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) { e.preventDefault(); void run(); } }} data-test="paste-text" />

@@ -48,7 +48,7 @@ function parseImport(json: string): { sessions: SessionRecord[]; hands: HandReco
   const isHand = (x: unknown): x is HandRecord => typeof x === 'object' && x != null && typeof (x as HandRecord).id === 'string' && Array.isArray((x as HandRecord).decisions) && typeof (x as HandRecord).sol === 'object';
   const isSession = (x: unknown): x is SessionRecord => typeof x === 'object' && x != null && typeof (x as SessionRecord).id === 'string' && typeof (x as SessionRecord).startedAt === 'number';
   if (Array.isArray(data)) return { sessions: [], hands: data.filter(isHand) };
-  if (typeof data !== 'object' || data == null) throw new Error('Not a MixWiz history export');
+  if (typeof data !== 'object' || data == null) throw new Error('Not a Mix Wiz history export');
   const o = data as { sessions?: unknown; hands?: unknown };
   return {
     sessions: Array.isArray(o.sessions) ? o.sessions.filter(isSession) : [],

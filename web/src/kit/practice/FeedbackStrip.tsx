@@ -20,7 +20,7 @@ export interface FeedbackDetail {
   kept?: string | null;
   /** Hero row label for the solver line ("Pat 9"). */
   rowLabel?: string;
-  /** Strategy is class-level (always true for MixWiz solutions; "class-level" tag). */
+  /** Strategy is class-level (always true for Mix Wiz solutions; "class-level" tag). */
   classLevel?: boolean;
   /** Heuristic sentence for a close decision. */
   note?: string | null;
@@ -57,7 +57,7 @@ export const UNSCORED_TEXT: Record<Unscored, string> = {
 
 /** §5.4 texts used by the strip. */
 export const FREQ_GRADED_TEXT = 'Graded by frequency: this solution stores no per-class EV.';
-export const DISCARD_CHOICE_TEXT = 'The solver chooses how many cards per class; which cards is a MixWiz card-model ranking.';
+export const DISCARD_CHOICE_TEXT = 'The solver chooses how many cards per class; which cards is a Mix Wiz card-model ranking.';
 export const OFFPATH_EV_TEXT = 'off-path EV (vs raw profile, not an equilibrium value)';
 
 const BASIS_SHORT = { ev: 'Graded by EV (class EV)', freq: 'Graded by frequency', freqInput: 'Graded by distance (frequency input)' } as const;

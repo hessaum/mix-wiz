@@ -11,7 +11,7 @@ export class ErrorBoundary extends Component<Props, State> {
   static getDerivedStateFromError(error: Error): State { return { error }; }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.warn('[MixWiz] view crashed:', error, info.componentStack);
+    console.warn('[Mix Wiz] view crashed:', error, info.componentStack);
   }
 
   render() {

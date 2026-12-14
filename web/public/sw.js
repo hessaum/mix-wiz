@@ -1,4 +1,4 @@
-/* MixWiz service worker (SPEC §7.5, D19). Owner: WP0b.
+/* Mix Wiz service worker (SPEC §7.5, D19). Owner: WP0b.
  * - navigations: network-first → cached /index.html → /
  * - /ranges/: network-first; cache.put only for status 200 (never 206 / opaque); every response returned is re-wrapped
  *   with `x-mixwiz-source: network | cache` (read by the loaders for the status bar)

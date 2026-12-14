@@ -1,8 +1,8 @@
-# MixWiz UI: design and contracts (summary)
+# Mix Wiz UI: design and contracts (summary)
 
 > **Superseded.** The earlier "workbench restyle" spec that lived here (one `App.tsx` shell, `index.css` tokens,
 > `src/components/*` surfaces, data-level action colours in `src/lib/ranges.ts`, `#/hu/<tab>` deep links) is obsolete.
-> That UI was deleted in the MixWiz 2 rebuild. The app is now a set of lazy routes (Study, Reports, Practice, Review,
+> That UI was deleted in the Mix Wiz 2 rebuild. The app is now a set of lazy routes (Study, Reports, Practice, Review,
 > Lab, Hand, Library, Settings) on a typed data layer and a design system. This page summarizes the rules that still
 > bind anyone changing `web/`.
 
@@ -273,11 +273,11 @@ re-purified. Estimated, sampled or borrowed numbers carry an `EstimateTag` (`mod
 
 ## 6. Brand-string rule
 
-The product is **MixWiz**. Do not use other products' names, logos, assets, copy or exact trade dress in the UI.
+The product is **Mix Wiz**. Do not use other products' names, logos, assets, copy or exact trade dress in the UI.
 Do not use their grade glyph set (✓✓ / ?! / ??) or the grade names "Correct / Inaccuracy / Wrong". Coined labels of
-reference products are banned from UI strings. Use the MixWiz names:
+reference products are banned from UI strings. Use the Mix Wiz names:
 
-| banned | MixWiz |
+| banned | Mix Wiz |
 |---|---|
 | Flashback | **Rewind** (`Z`) |
 | Learning mode | **Coach mode** |

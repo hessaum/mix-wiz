@@ -220,7 +220,7 @@ function DataSection() {
   const importFile = async (f: File) => {
     try {
       const data = JSON.parse(await f.text()) as { history?: unknown; drills?: unknown };
-      if (!data || typeof data !== 'object') throw new Error('not a MixWiz export file');
+      if (!data || typeof data !== 'object') throw new Error('not a Mix Wiz export file');
       let hands = 0;
       if (data.history != null) {
         if (await store.available()) hands = await store.importAll(JSON.stringify(data.history));
@@ -231,7 +231,7 @@ function DataSection() {
       let failed = 0;
       for (const d of drills) { try { saveDrill(d); } catch { failed++; } }
       const ok = drills.length - failed;
-      setMsg({ text: `Imported ${hands} hand${hands === 1 ? '' : 's'} and ${ok} drill${ok === 1 ? '' : 's'}.${skipped + failed ? ` Skipped ${skipped + failed} drill${skipped + failed === 1 ? '' : 's'} that ${skipped + failed === 1 ? 'is' : 'are'} not a valid MixWiz drill.` : ''}`, err: skipped + failed > 0 && ok === 0 && hands === 0 });
+      setMsg({ text: `Imported ${hands} hand${hands === 1 ? '' : 's'} and ${ok} drill${ok === 1 ? '' : 's'}.${skipped + failed ? ` Skipped ${skipped + failed} drill${skipped + failed === 1 ? '' : 's'} that ${skipped + failed === 1 ? 'is' : 'are'} not a valid Mix Wiz drill.` : ''}`, err: skipped + failed > 0 && ok === 0 && hands === 0 });
     } catch (e) {
       setMsg({ text: `Import failed: ${e instanceof Error ? e.message : String(e)}`, err: true });
     }

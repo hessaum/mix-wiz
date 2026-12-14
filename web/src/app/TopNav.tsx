@@ -1,4 +1,4 @@
-// Top bar (SPEC §2.1): ◆ MixWiz · GameChip (Alt+G) · Study ▾ Practice ▾ Review ▾ Lab ▾ · omnibox trigger · ? · ⚙.
+// Top bar (SPEC §2.1): ◆ Mix Wiz · GameChip (Alt+G) · Study ▾ Practice ▾ Review ▾ Lab ▾ · omnibox trigger · ? · ⚙.
 // At < 600 px: ◆, GameChip, context title, ⌕ (the BottomNav carries the areas). Owner: WP0a.
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { EntryFrom, Family, GameChipProps, GameSlug, Route } from '@contracts';
@@ -212,10 +212,10 @@ export function TopNav() {
         className={s.brand}
         href={href({ area: 'home' })}
         onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); navigate({ area: 'home' }); } }}
-        aria-label="MixWiz home"
+        aria-label="Mix Wiz home"
       >
         <Icon name="diamond" size={16} className={s.diamond} />
-        <span className={s.brandText}>MixWiz</span>
+        <span className={s.brandText}>Mix Wiz</span>
       </a>
       <GameChip value={game} onChange={setGame} />
       <nav className={s.nav} aria-label="Areas">

@@ -1,4 +1,8 @@
-# 2-7 Single Draw GTO Solver + Trainer
+# Mix Wiz
+
+Draw poker GTO solver and trainer (live at https://mixwiz.app).
+
+## 2-7 Single Draw GTO Solver + Trainer
 
 A Game-Theory-Optimal solver and web trainer for **2-7 Single Draw** (Deuce-to-Seven /
 Kansas City Lowball), covering Cash and MTT play across many stack depths.

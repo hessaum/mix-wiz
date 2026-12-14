@@ -1,5 +1,5 @@
-// WP6: MixWiz text format round trip (§2.10.3, §7.1). No site hand-history fixtures exist (src/routes/review/fixtures/hh/),
-// so only the MixWiz format is tested; any other text must come back "unsupported" without naming a site.
+// WP6: Mix Wiz text format round trip (§2.10.3, §7.1). No site hand-history fixtures exist (src/routes/review/fixtures/hh/),
+// so only the Mix Wiz format is tested; any other text must come back "unsupported" without naming a site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -71,23 +71,23 @@ test('statuses: parse errors carry the line number; other formats are unsupporte
 
   const other = parseHandHistory('Hand #123: Seat 1 posts small blind\n*** HOLE CARDS ***\nDealt to Hero [7s 5d 4c 3h 2s]')[0];
   assert.equal(other.status, 'unsupported');
-  assert.match(other.reason!, /only the MixWiz text format/);
+  assert.match(other.reason!, /only the Mix Wiz text format/);
 
   const mwDraw = parseHandHistory([
-    'MixWiz hand x1 · 2026-12-06 10:00 UTC', 'Solution: mw:deuce:cash:100:6', 'Hero: CO · 7s 5d 4c 3h 2s',
+    'Mix Wiz hand x1 · 2026-12-06 10:00 UTC', 'Solution: mw:deuce:cash:100:6', 'Hero: CO · 7s 5d 4c 3h 2s',
     'Table: Folds to CO', 'CO (hero): Raise to 3bb', 'BTN: Call', 'SB: Fold', 'BB: Fold', 'CO (hero): Pat', 'BTN: Draw 1',
   ].join('\n'))[0];
   assert.equal(mwDraw.status, 'unsupported');
   assert.match(mwDraw.reason!, /multiway post-draw not solved/);
 
-  const badugiHu = parseHandHistory(['MixWiz hand x2', 'Solution: hu:badugi:cash:100:full', 'Hero: LP · class-level', 'LP (hero): Fold'].join('\n'))[0];
+  const badugiHu = parseHandHistory(['Mix Wiz hand x2', 'Solution: hu:badugi:cash:100:full', 'Hero: LP · class-level', 'LP (hero): Fold'].join('\n'))[0];
   assert.equal(badugiHu.status, 'unsupported');
   assert.match(badugiHu.reason!, /game not solved for this family/);
 });
 
-test('hand-written MixWiz text (no annotations, description instead of key)', () => {
+test('hand-written Mix Wiz text (no annotations, description instead of key)', () => {
   const text = [
-    'MixWiz hand my_hand',
+    'Mix Wiz hand my_hand',
     'Game: 2-7 · HU · Cash 100bb · Full tree',
     'Hero: LP · 9s7d5c4h2c',
     'LP (hero): Open to 2.5',
@@ -135,4 +135,18 @@ test('site hand-history fixtures parse when present', () => {
     const out = parseHandHistory(readFileSync(new URL(f, dir), 'utf8'));
     assert.ok(out.length > 0 && out.every((p) => p.status !== 'unsupported'), f);
   }
+});
+
+test('pre-rename "MixWiz hand" header still parses', () => {
+  const header = (h: string) => [
+    h,
+    'Game: 2-7 · HU · Cash 100bb · Full tree',
+    'Hero: LP · 9s7d5c4h2c',
+    'LP (hero): Fold',
+  ].join('\n');
+  const [oldP] = parseHandHistory(header('MixWiz hand old_id'));
+  const [newP] = parseHandHistory(header('Mix Wiz hand old_id'));
+  assert.ok(oldP.ok, oldP.reason);
+  assert.equal(oldP.hand!.id, newP.hand!.id);
+  assert.deepEqual(oldP.line, newP.line);
 });

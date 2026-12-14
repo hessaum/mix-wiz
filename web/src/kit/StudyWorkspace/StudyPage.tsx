@@ -511,7 +511,7 @@ export function StudyPage({ route, navigate, global, entry, source = DATA_SOURCE
 
   useEffect(() => {
     if (source.id !== 'data') return;
-    document.title = `${gameLabel(sol.game)} · Study · MixWiz`;
+    document.title = `${gameLabel(sol.game)} · Study · Mix Wiz`;
   }, [sol.game, source.id]);
 
   return (

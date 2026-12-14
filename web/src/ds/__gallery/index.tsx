@@ -1,5 +1,5 @@
 // Design-system gallery at `#/?gallery=1` (SPEC §8.4 WP1): every ds component in all of its states, with demo data
-// shaped like real MixWiz solutions. The appearance switches at the top (theme, deck, density) only toggle the root
+// shaped like real Mix Wiz solutions. The appearance switches at the top (theme, deck, density) only toggle the root
 // classes for this page view; they do not write prefs. Owner: WP1.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameSlug } from '@contracts';
@@ -103,7 +103,7 @@ export default function DsGallery() {
           <span className={s.mark} aria-hidden><Icon name="diamond" size={20} /></span>
           <div>
             <h1 className={s.h1}>Design system</h1>
-            <p className={s.lede}>Every MixWiz ds component in all of its states. Values are demo data shaped like 2-7 cash 100.</p>
+            <p className={s.lede}>Every Mix Wiz ds component in all of its states. Values are demo data shaped like 2-7 cash 100.</p>
           </div>
         </div>
         <Appearance theme={theme} onTheme={setTheme} />

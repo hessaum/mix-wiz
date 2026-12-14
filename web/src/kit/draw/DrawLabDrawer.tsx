@@ -1,7 +1,7 @@
 // Draw Lab drawer (SPEC §2.5.8; `D` with an exact hand at a draw node): all 32 discard sets grouped by k. Each row shows
 // model equity vs the opponent's reach-weighted post range (worker `rankDiscards`, card model) and P(final ≤ target tier)
 // (worker `drawOutcomes`); the best set per k is highlighted. The solver's class-level frequency and EV for k sit in a
-// visually separate column: the solver decides how many cards; which cards is a MixWiz ranking.
+// visually separate column: the solver decides how many cards; which cards is a Mix Wiz ranking.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CardModel, DiscardRank, DrawLabProps } from '@contracts';
 import { CardPicker, Chip, Drawer, EmptyState } from '@ds';
@@ -147,7 +147,7 @@ function DrawLabBody({ game, hand, ctx, open, dead = [] }: DrawLabProps & { dead
   return (
     <>
       <p className={s.header}>
-        <strong>The solver decides how many cards (per class). Which cards is a MixWiz card-model ranking: no card removal, no later betting.</strong>
+        <strong>The solver decides how many cards (per class). Which cards is a Mix Wiz card-model ranking: no card removal, no later betting.</strong>
       </p>
       <div className={s.handRow}>
         <span className={s.handCards}>{hand.map((c) => <CardText key={c} card={c} />)}</span>
@@ -172,7 +172,7 @@ function DrawLabBody({ game, hand, ctx, open, dead = [] }: DrawLabProps & { dead
             </div>
           )}
           <div className={s.cols} aria-hidden>
-            <span className={s.colModel}><span>Keep · throw (MixWiz model)</span><span style={{ textAlign: 'right' }}>Equity</span><span style={{ textAlign: 'right' }}>≤ target</span></span>
+            <span className={s.colModel}><span>Keep · throw (Mix Wiz model)</span><span style={{ textAlign: 'right' }}>Equity</span><span style={{ textAlign: 'right' }}>≤ target</span></span>
             <span className={s.colSolver}>Solver (class-level)</span>
           </div>
           {table.map((rows, k) => {

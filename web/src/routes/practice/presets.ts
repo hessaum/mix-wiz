@@ -87,7 +87,7 @@ export function presetDrill(id: PresetId, want: GameSlug, over?: { potTypes?: st
 
 export interface PackLevel { key: string; label: string; ref: string; drill: Drill | null; disabledReason?: string }
 
-/** MixWiz packs of a game (§2.9.1): L1–L4 from HU presets, plus the TD ladder when the game has Triple Draw. */
+/** Mix Wiz packs of a game (§2.9.1): L1–L4 from HU presets, plus the TD ladder when the game has Triple Draw. */
 export function packsFor(game: GameSlug, has: { huFull: boolean; huPre: boolean; td: boolean }): { hu: PackLevel[]; td: PackLevel[] } {
   const ref = (id: PresetId, extra = '') => `${PRESET_PREFIX}${id}@${game}${extra}`;
   const hu: PackLevel[] = [

@@ -1,4 +1,4 @@
-// Practice home `#/practice` (SPEC §2.9.1): Continue, Quick start, MixWiz packs (generated from the catalog; progress,
+// Practice home `#/practice` (SPEC §2.9.1): Continue, Quick start, Mix Wiz packs (generated from the catalog; progress,
 // never gated), My drills (+ New, Import, search, tags), Recent sessions ([Review] → Review › Hands of the session).
 import { useMemo, useState } from 'react';
 import type { Drill, Family, GameSlug } from '@contracts';
@@ -79,7 +79,7 @@ export default function Home() {
       </header>
 
       <section className={s.section} aria-labelledby="packs-h">
-        <div className={s.sectionHead}><h2 id="packs-h" className={s.h2}>MixWiz packs · {gameLabel(game)}</h2><span className={s.dim}>progress, not gated</span></div>
+        <div className={s.sectionHead}><h2 id="packs-h" className={s.h2}>Mix Wiz packs · {gameLabel(game)}</h2><span className={s.dim}>progress, not gated</span></div>
         <div className={s.packs}>
           {packs.hu.map((l) => (
             <button key={l.key} type="button" className={s.pack} disabled={!!l.disabledReason} title={l.disabledReason}

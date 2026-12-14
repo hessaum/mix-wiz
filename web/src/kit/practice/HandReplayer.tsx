@@ -1,7 +1,7 @@
 // HandReplayer (SPEC §2.10, §2.9.4): a finished hand step by step (read-only table). ←/→ (or the buttons) step
 // through the hero's decisions; draw steps reveal the kept and drawn cards. Each step shows the grade, the solver mix
 // with the user's choice, and offers [S Study this spot] and [+ Drill this]. "Copy as text" copies the hand in the
-// MixWiz text format (`formatHandText`). Owner: WP5.
+// Mix Wiz text format (`formatHandText`). Owner: WP5.
 import type { KeyboardEvent } from 'react';
 import type { DecisionRecord, HandRecord } from '@contracts';
 import type { HandReplayerProps } from '@contracts';
